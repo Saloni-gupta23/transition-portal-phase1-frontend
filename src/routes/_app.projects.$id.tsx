@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, Download, Edit3, Share2 } from "lucide-react";
 import { PROJECTS, USERS } from "@/data/mock";
@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_app/projects/$id")({
 });
 
 function ProjectDetail() {
-  const { id } = useParams({ from: "/_app/projects/$id" });
+  const { id } = Route.useParams();
   const [updateOpen, setUpdateOpen] = useState(false);
 
   const project = PROJECTS.find((p) => p.id === id);
@@ -67,12 +67,12 @@ function ProjectDetail() {
 
         <Card>
           <div className="overflow-x-auto">
-            <div className="min-w-[1520px]">
+            <div className="min-w-[1780px]">
               <div
                 className="grid gap-px overflow-hidden rounded-xl bg-border"
                 style={{
                   gridTemplateColumns:
-                    "72px 110px 130px 180px 170px 150px 150px 110px 200px 150px 150px 130px",
+                    "72px 110px 130px 180px 170px 150px 150px 110px 230px 150px 150px 130px",
                 }}
               >
                 {[

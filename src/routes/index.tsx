@@ -30,7 +30,7 @@ function Welcome() {
     const t = setInterval(() => setI((x) => (x + 1) % GREETINGS.length), per);
     const done = setTimeout(() => {
       sessionStorage.setItem("pc.welcomed", "1");
-      navigate({ to: user ? "/dashboard" : "/login" });
+      navigate({ to: user ? "/projects" : "/login" });
     }, total);
     return () => {
       clearInterval(t);
