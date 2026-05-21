@@ -1,187 +1,233 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { Download, Filter, Plus, Search } from "lucide-react";
-import {
-  PROJECTS,
-  USERS,
-  type SSCType,
-  type OverallStatus,
-  type Role,
-} from "@/data/mock";
-import { useAuth, visibleSSCFilter } from "@/lib/auth";
-import { Button, Card, RagBadge, StatusBadge } from "@/components/ui-kit";
-import { PageHeader } from "@/components/AppLayout";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowLeft, Download, Edit3, Share2 } from "lucide-react";
+import { PROJECTS, USERS } from "@/data/mock";
+import { Button, Card, CardHeader, StatusDot } from "@/components/ui-kit";
+import { DOIPanel } from "@/components/DOIPanel";
+import { UpdateProjectPanel } from "@/components/UpdateProjectPanel";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/")({
-  component: ProjectsList,
+  component: ProjectDetail,
 });
 
-// Only these roles have C (Create) permission per the permissions matrix
-const CAN_CREATE_ROLES: Role[] = [
-  "TRANSITION_OWNER", // C, R, U, ARC, A
-  "TSSC_LEAD", // C, R, U — TSSC scope only
-  "CSSC_LEAD", // C, R, U — CSSC scope only
-  "ITSSC_LEAD", // C, R, U — ITSSC scope only
-];
+function ProjectDetail() {
+  const { id } = useParams({ from: "/_app/projects/$id" });
+  const [updateOpen, setUpdateOpen] = useState(false);
 
-function ProjectsList() {
-  const { user } = useAuth();
-  const sscScope = visibleSSCFilter(user?.role);
-  const canCreate = user ? CAN_CREATE_ROLES.includes(user.role) : false;
+  const project = PROJECTS.find((p) => p.id === id);
 
-  const [q, setQ] = useState("");
-  const [ssc, setSsc] = useState<"ALL" | SSCType>("ALL");
-  const [status, setStatus] = useState<"ALL" | OverallStatus>("ALL");
+  if (!project) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-12 text-center">
+        <h2 className="text-lg font-semibold">Project not found</h2>
+        <Link
+          to="/projects"
+          className="mt-3 inline-flex items-center gap-1 text-sm text-brand-deep hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back to projects
+        </Link>
+      </div>
+    );
+  }
 
-  const list = useMemo(
-    () =>
-      PROJECTS.filter((p) => sscScope === "ALL" || p.sscType === sscScope)
-        .filter((p) => ssc === "ALL" || p.sscType === ssc)
-        .filter((p) => status === "ALL" || p.overallStatus === status)
-        .filter((p) => {
-          if (!q) return true;
-          const s = q.toLowerCase();
-          return (
-            p.serviceArea.toLowerCase().includes(s) ||
-            p.jobPosition.toLowerCase().includes(s) ||
-            p.id.toLowerCase().includes(s) ||
-            p.unit.toLowerCase().includes(s)
-          );
-        }),
-    [q, ssc, status, sscScope]
-  );
+  const owner = USERS.find((u) => u.id === project.ownerId);
+  const support = USERS.find((u) => u.id === project.supportId);
 
   return (
-    <div>
-      <PageHeader
-        title="Projects"
-        subtitle={`${list.length} transition projects`}
-        actions={
-          <>
+    <>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <Link
+              to="/projects"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> All Projects
+            </Link>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">
+              {project.serviceArea}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {project.id} · {project.jobPosition} · {project.unit} → SSC India
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm">
+              <Share2 className="h-4 w-4" /> Share
+            </Button>
             <Button variant="outline" size="sm">
               <Download className="h-4 w-4" /> Export
             </Button>
-            {canCreate && (
-              <Link to="/projects/new">
-                <Button size="sm">
-                  <Plus className="h-4 w-4" /> New Transition
-                </Button>
-              </Link>
-            )}
-          </>
-        }
+            <Button size="sm" onClick={() => setUpdateOpen(true)}>
+              <Edit3 className="h-4 w-4" /> Update
+            </Button>
+          </div>
+        </div>
+
+        <Card>
+          <div className="overflow-x-auto">
+            <div className="min-w-[1780px]">
+              <div
+                className="grid gap-px overflow-hidden rounded-xl bg-border"
+                style={{
+                  gridTemplateColumns:
+                    "72px 110px 130px 180px 170px 150px 150px 110px 230px 150px 150px 130px",
+                }}
+              >
+                {[
+                  ["S. No", "1"],
+                  ["Unit", project.unit],
+                  ["Vertical", project.vertical],
+                  ["Service Area", project.serviceArea],
+                  ["Job position", project.jobPosition],
+                  ["Responsible TSSC", project.responsibleSSC],
+                  ["Responsible HQ", project.responsibleHQ],
+                  ["Required FTE", String(project.requiredFTE)],
+                  ["New capacity / relocation from HQ", project.capacityType],
+                  ["Planned Start at SSC", project.plannedStart],
+                  [
+                    "End date of SSC",
+                    project.hypercareEnd || project.cutoverDate,
+                  ],
+                  ["Status", project.overallStatus],
+                ].map(([label, value]) => (
+                  <div key={label} className="bg-card p-4">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                      {label}
+                    </div>
+                    <div className="mt-1 text-sm font-semibold break-words">
+                      {value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <DOIPanel project={project} />
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          <NarrativeCard
+            title="Results since last update"
+            items={project.results}
+            accent="bg-rag-green"
+          />
+          <NarrativeCard
+            title="Next steps until next update"
+            items={project.nextSteps}
+            accent="bg-teal"
+          />
+          <NarrativeCard
+            title="Critical open points & decisions"
+            items={
+              project.criticalPoints.length
+                ? project.criticalPoints
+                : ["No critical points"]
+            }
+            accent="bg-rag-red"
+          />
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="Team" />
+            <div className="grid gap-3 p-5 sm:grid-cols-2">
+              <Person
+                label="Transition Owner"
+                name={owner?.name ?? ""}
+                initials={owner?.initials ?? ""}
+              />
+              <Person
+                label="Transition Support"
+                name={support?.name ?? ""}
+                initials={support?.initials ?? ""}
+              />
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Key Dates" />
+            <div className="grid gap-3 p-5 sm:grid-cols-2">
+              <DateBox
+                label="Planned Start at SSC"
+                date={project.plannedStart}
+              />
+              <DateBox label="Cutover" date={project.cutoverDate} />
+              <DateBox label="Hypercare Start" date={project.hypercareStart} />
+              <DateBox label="Hypercare End" date={project.hypercareEnd} />
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <UpdateProjectPanel
+        project={project}
+        open={updateOpen}
+        onClose={() => setUpdateOpen(false)}
       />
+    </>
+  );
+}
 
-      <Card className="overflow-hidden">
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-4 py-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search projects"
-              className="h-9 w-64 rounded-md border border-border bg-card pl-8 pr-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-            />
+function NarrativeCard({
+  title,
+  items,
+  accent,
+}: {
+  title: string;
+  items: string[];
+  accent: string;
+}) {
+  return (
+    <Card>
+      <div className="flex items-center gap-2 border-b border-border px-5 py-4">
+        <span className={cn("h-2.5 w-2.5 rounded-full", accent)} />
+        <h3 className="text-sm font-semibold">{title}</h3>
+      </div>
+      <div className="space-y-3 p-5">
+        {items.map((item, i) => (
+          <div key={i} className="flex gap-3 text-sm text-foreground/90">
+            <StatusDot status="milestone" />
+            <p>{item}</p>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-            <select
-              value={ssc}
-              onChange={(e) => setSsc(e.target.value as never)}
-              className="h-9 rounded-md border border-border bg-card px-2 text-sm"
-            >
-              <option value="ALL">All SSC Types</option>
-              <option value="TSSC">TSSC</option>
-              <option value="CSSC">CSSC</option>
-              <option value="ITSSC">ITSSC</option>
-            </select>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as never)}
-              className="h-9 rounded-md border border-border bg-card px-2 text-sm"
-            >
-              <option value="ALL">All statuses</option>
-              <option>Yet to Start</option>
-              <option>In Process</option>
-              <option>Hold</option>
-              <option>Cut Over</option>
-            </select>
-          </div>
-        </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
 
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-surface text-xs uppercase tracking-wider text-muted-foreground">
-              <tr className="text-left">
-                <th className="px-4 py-3 font-medium">Project</th>
-                <th className="px-4 py-3 font-medium">Unit / Vertical</th>
-                <th className="px-4 py-3 font-medium">SSC</th>
-                <th className="px-4 py-3 font-medium">FTE</th>
-                <th className="px-4 py-3 font-medium">DOI</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">RAG</th>
-                <th className="px-4 py-3 font-medium">Cutover</th>
-                <th className="px-4 py-3 font-medium">Owner</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((p) => {
-                const owner = USERS.find((u) => u.id === p.ownerId);
-                return (
-                  <tr
-                    key={p.id}
-                    className="group border-t border-border hover:bg-muted/30"
-                  >
-                    <td className="px-4 py-3">
-                      <Link
-                        to="/projects/$id"
-                        params={{ id: p.id }}
-                        className="block"
-                      >
-                        <div className="font-medium group-hover:text-brand-deep">
-                          {p.serviceArea}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {p.id} · {p.jobPosition}
-                        </div>
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div>{p.unit}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {p.vertical}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex h-6 items-center rounded bg-brand-soft px-2 text-[11px] font-bold text-brand-deep">
-                        {p.sscType}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">{p.requiredFTE}</td>
-                    <td className="px-4 py-3">{p.currentDOI}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={p.overallStatus} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <RagBadge rag={p.rag} />
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      {new Date(p.cutoverDate).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </td>
-                    <td className="px-4 py-3 text-xs">{owner?.name}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+function Person({
+  label,
+  name,
+  initials,
+}: {
+  label: string;
+  name: string;
+  initials: string;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-hero text-xs font-semibold text-brand-foreground">
+          {initials}
         </div>
-      </Card>
+        <div className="font-semibold">{name}</div>
+      </div>
+    </div>
+  );
+}
+
+function DateBox({ label, date }: { label: string; date: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-2 text-sm font-semibold">{date}</div>
     </div>
   );
 }

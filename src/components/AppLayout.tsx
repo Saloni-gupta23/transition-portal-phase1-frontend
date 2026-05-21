@@ -1,7 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
-  LayoutDashboard,
   FolderKanban,
   Plus,
   Bell,
@@ -18,20 +17,17 @@ import { ROLE_LABEL, type Role } from "@/data/mock";
 interface NavItem {
   to: string;
   label: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof FolderKanban;
   roles?: Role[];
 }
 
 const NAV: NavItem[] = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/projects", label: "Dashboard", icon: FolderKanban },
   {
     to: "/projects/new",
     label: "Create Transition",
     icon: Plus,
-    // C permission: TRANSITION_OWNER, TSSC_LEAD, CSSC_LEAD, ITSSC_LEAD only
-    // SSC_HEAD = R,U,A (no C) | TRANSITION_SUPPORT = R,U (no C) | GLOBAL_BOARD = R,U,A (no C) | VIEWER = R (no C)
-    roles: ["TRANSITION_OWNER", "TSSC_LEAD", "CSSC_LEAD", "ITSSC_LEAD"],
+    roles: ["TRANSITION_OWNER", "SSC_HEAD"],
   },
 ];
 
@@ -47,7 +43,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-background">
-      {/* Sidebar */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-all duration-200 md:flex ${
           collapsed ? "w-16" : "w-64"
@@ -67,12 +62,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
             )}
           </button>
         </div>
+
         <nav className="flex-1 overflow-y-auto px-2 py-2">
           {items.map((it) => {
-            const active =
-              path === it.to ||
-              (it.to !== "/dashboard" && path.startsWith(it.to));
+            const active = path === it.to || path.startsWith(it.to);
             const Icon = it.icon;
+
             return (
               <Link
                 key={it.to}
@@ -89,6 +84,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+
         {!collapsed && (
           <div className="border-t border-border p-3 text-xs text-muted-foreground">
             <div className="font-medium text-foreground">v1.0 · India SSC</div>
@@ -97,22 +93,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
         )}
       </aside>
 
-      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar */}
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur md:px-6">
           <div className="md:hidden">
             <PhoenixLogo />
           </div>
-          <div className="relative hidden flex-1 max-w-md md:block">
+
+          <div className="relative hidden max-w-md flex-1 md:block">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               placeholder="Search projects…"
               className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
             />
           </div>
+
           <div className="ml-auto flex items-center gap-2">
-            {/* Role switcher (demo) */}
             <div className="relative">
               <button
                 onClick={() => setRoleMenuOpen((o) => !o)}
@@ -124,6 +119,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </span>
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>
+
               {roleMenuOpen && (
                 <div className="absolute right-0 mt-1 w-56 rounded-md border border-border bg-popover p-1 shadow-elevated">
                   {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
@@ -141,6 +137,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </div>
               )}
             </div>
+
             <button
               className="relative rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="Notifications"
@@ -148,16 +145,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Bell className="h-4 w-4" />
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand" />
             </button>
+
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-hero text-[11px] font-semibold text-brand-foreground">
                 {user?.initials}
               </div>
+
               <div className="hidden text-xs leading-tight sm:block">
                 <div className="font-medium">{user?.name}</div>
                 <div className="text-muted-foreground">
                   {user ? ROLE_LABEL[user.role] : ""}
                 </div>
               </div>
+
               <button
                 onClick={logout}
                 className="ml-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -169,7 +169,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 md:px-8 md:py-8 animate-fade-in">
+        <main className="animate-fade-in flex-1 px-4 py-6 md:px-8 md:py-8">
           {children}
         </main>
       </div>
