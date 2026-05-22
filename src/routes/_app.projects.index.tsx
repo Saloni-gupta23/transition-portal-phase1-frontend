@@ -1,12 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Search, Funnel, Plus, Minus } from "lucide-react";
+import { Search, Funnel, Plus, Minus, Pencil } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/AppLayout";
-import { StatusBadge } from "@/components/ui-kit";
+import { DashboardCellEditor } from "@/components/DashboardCellEditor";
 import { PROJECTS, type Project, type SSCType } from "@/data/mock";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
 import { DOI_STAGES } from "@/data/doiData";
-import { getStagePageData } from "@/data/doiStageData";
+import {
+  getStagePageData,
+  loadStageData,
+  saveStageData,
+  type DOIStageFormData,
+} from "@/data/doiStageData";
 
 export const Route = createFileRoute("/_app/projects/")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -28,6 +33,26 @@ const DOI_COLUMNS = [
   { key: "monitoring", label: "DOI-5" },
 ] as const;
 
+type EditableField =
+  | "unit"
+  | "vertical"
+  | "serviceArea"
+  | "jobPosition"
+  | "responsibleSSC"
+  | "responsibleHQ"
+  | "requiredFTE"
+  | "capacityType"
+  | "plannedStart"
+  | "hypercareEnd";
+
+type EditState = {
+  projectId: string;
+  field: EditableField;
+  label: string;
+  value: string;
+  inputType?: "text" | "date";
+} | null;
+
 function ProjectsPage() {
   const { user } = useAuth();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -37,11 +62,23 @@ function ProjectsPage() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<string>("ALL");
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
+  const [editState, setEditState] = useState<EditState>(null);
+  const [draftProjects, setDraftProjects] = useState<
+    Record<string, Partial<Project>>
+  >({});
+  const [doiRefresh, setDoiRefresh] = useState(0);
 
   const sscType = routeSSCType ?? "ALL";
 
+  const mergedProjects = useMemo(() => {
+    return PROJECTS.map((project) => ({
+      ...project,
+      ...(draftProjects[project.id] ?? {}),
+    }));
+  }, [draftProjects]);
+
   const projects = useMemo(() => {
-    return PROJECTS.filter((project) => {
+    return mergedProjects.filter((project) => {
       const matchesVisible =
         visibleFilter === "ALL" || project.sscType === visibleFilter;
       const matchesSSC = sscType === "ALL" || project.sscType === sscType;
@@ -51,9 +88,10 @@ function ProjectsPage() {
         `${project.unit} ${project.vertical} ${project.serviceArea} ${project.jobPosition} ${project.responsibleSSC} ${project.responsibleHQ}`.toLowerCase();
       const matchesQuery =
         query.trim() === "" || text.includes(query.toLowerCase());
+
       return matchesVisible && matchesSSC && matchesStatus && matchesQuery;
     });
-  }, [visibleFilter, sscType, status, query]);
+  }, [mergedProjects, visibleFilter, sscType, status, query]);
 
   const expandedIndex = DOI_COLUMNS.findIndex(
     (stage) => stage.key === expandedStage
@@ -67,6 +105,74 @@ function ProjectsPage() {
   const activeStageTitle = expandedStage
     ? DOI_STAGES.find((stage) => stage.key === expandedStage)?.title
     : null;
+
+  function openEditor(
+    projectId: string,
+    field: EditableField,
+    label: string,
+    value: string | number | undefined,
+    inputType: "text" | "date" = "text"
+  ) {
+    setEditState({
+      projectId,
+      field,
+      label,
+      value: value == null ? "" : String(value),
+      inputType,
+    });
+  }
+
+  function handleSaveEdit(value: string) {
+    if (!editState) return;
+
+    setDraftProjects((curr) => ({
+      ...curr,
+      [editState.projectId]: {
+        ...(curr[editState.projectId] ?? {}),
+        [editState.field]:
+          editState.field === "requiredFTE" ? Number(value || 0) : value,
+      },
+    }));
+
+    setEditState(null);
+  }
+
+  function isWorkPackageChecked(
+    projectId: string,
+    stageKey: string,
+    wpId: number
+  ) {
+    const data = loadStageData(projectId, stageKey);
+    if (!data?.checked) return true;
+    return data.checked[wpId] !== false;
+  }
+
+  function toggleWorkPackage(
+    projectId: string,
+    stageKey: string,
+    wpId: number
+  ) {
+    const current = loadStageData(projectId, stageKey);
+
+    const currentlyChecked = !current?.checked
+      ? true
+      : current.checked[wpId] !== false;
+
+    const next: DOIStageFormData = {
+      checked: {
+        ...(current?.checked ?? {}),
+        [wpId]: !currentlyChecked,
+      },
+      startDate: current?.startDate ?? "",
+      endDate: current?.endDate ?? "",
+      results: current?.results ?? "",
+      nextSteps: current?.nextSteps ?? "",
+      criticalPoints: current?.criticalPoints ?? "",
+    };
+
+    saveStageData(projectId, stageKey, next);
+    setDoiRefresh((v) => v + 1);
+  }
 
   return (
     <div>
@@ -174,6 +280,7 @@ function ProjectsPage() {
                 {DOI_COLUMNS.map((stage, index) => {
                   const open = expandedStage === stage.key;
                   const insertBeforeThis = expandedIndex === index;
+
                   return (
                     <>
                       {insertBeforeThis && activeStageData && activeStage && (
@@ -192,7 +299,18 @@ function ProjectsPage() {
                               key={`header-${activeStage.key}-${wp.id}`}
                               className="min-w-[280px] border-r border-slate-400 bg-[#d9e4f8] px-5 py-4 text-left text-[12px] font-bold leading-relaxed text-black"
                             >
-                              {wp.label}
+                              <div className="space-y-2">
+                                <div>{wp.label}</div>
+                                <div className="inline-flex items-center gap-2 text-[11px] font-medium normal-case tracking-normal text-black">
+                                  <input
+                                    type="checkbox"
+                                    checked
+                                    readOnly
+                                    className="h-4 w-4 rounded border-slate-400"
+                                  />
+                                  Auto checked
+                                </div>
+                              </div>
                             </th>
                           ))}
                         </>
@@ -254,19 +372,77 @@ function ProjectsPage() {
             <tbody>
               {projects.map((project, index) => (
                 <ProjectRow
-                  key={project.id}
+                  key={`${project.id}-${doiRefresh}`}
                   project={project}
                   index={index}
                   expandedIndex={expandedIndex}
                   activeStage={activeStage}
                   activeStageData={activeStageData}
+                  onEdit={openEditor}
+                  isWorkPackageChecked={isWorkPackageChecked}
+                  onToggleWorkPackage={toggleWorkPackage}
                 />
               ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      <DashboardCellEditor
+        open={!!editState}
+        title="Update dashboard cell"
+        label={editState?.label ?? ""}
+        initialValue={editState?.value ?? ""}
+        inputType={editState?.inputType ?? "text"}
+        onClose={() => setEditState(null)}
+        onSave={handleSaveEdit}
+      />
     </div>
+  );
+}
+
+function StatusDot({ status }: { status: Project["overallStatus"] }) {
+  const cls =
+    status === "In Process"
+      ? "bg-[#99c80f] border-[#8ab30d]"
+      : status === "Cut Over"
+        ? "bg-[#99c80f] border-[#8ab30d]"
+        : status === "Hold"
+          ? "bg-[#f3af12] border-[#e29f0c]"
+          : "bg-white border-[#d6dbe1]";
+
+  return (
+    <span
+      className={`inline-block h-5 w-5 rounded-full border shadow-[0_1px_3px_rgba(0,0,0,0.12)] ${cls}`}
+      aria-label={status}
+      title={status}
+    />
+  );
+}
+
+function EditableCell({
+  value,
+  onEdit,
+  className,
+}: {
+  value: string | number | undefined;
+  onEdit: () => void;
+  className: string;
+}) {
+  return (
+    <td className={className}>
+      <div className="flex items-start justify-between gap-2">
+        <span>{value}</span>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label="Edit cell"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </td>
   );
 }
 
@@ -276,56 +452,145 @@ function ProjectRow({
   expandedIndex,
   activeStage,
   activeStageData,
+  onEdit,
+  isWorkPackageChecked,
+  onToggleWorkPackage,
 }: {
   project: Project;
   index: number;
   expandedIndex: number;
   activeStage: (typeof DOI_COLUMNS)[number] | null;
   activeStageData: ReturnType<typeof getStagePageData>;
+  onEdit: (
+    projectId: string,
+    field: EditableField,
+    label: string,
+    value: string | number | undefined,
+    inputType?: "text" | "date"
+  ) => void;
+  isWorkPackageChecked: (
+    projectId: string,
+    stageKey: string,
+    wpId: number
+  ) => boolean;
+  onToggleWorkPackage: (
+    projectId: string,
+    stageKey: string,
+    wpId: number
+  ) => void;
 }) {
   return (
     <tr className="border-b border-border bg-card align-top transition-colors hover:bg-muted/20">
       <td className="border-r border-border px-3 py-4 text-sm font-medium text-foreground">
-        {index + 1}
+        <div className="flex items-start justify-between gap-2">
+          <Link
+            to="/projects/$id"
+            params={{ id: project.id }}
+            className="font-bold text-[#0000FF] hover:text-[#2B547E] hover:underline"
+          >
+            {index + 1}
+          </Link>
+        </div>
       </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground">
-        {project.unit}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground break-words">
-        {project.vertical}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground break-words">
-        <Link
-          to="/projects/$id"
-          params={{ id: project.id }}
-          className="font-medium text-brand-deep hover:underline"
-        >
-          {project.serviceArea}
-        </Link>
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground break-words">
-        {project.jobPosition}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground break-words">
-        {project.responsibleSSC}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground break-words">
-        {project.responsibleHQ}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground">
-        {project.requiredFTE}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground break-words">
-        {project.capacityType}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground">
-        {project.plannedStart}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm text-foreground">
-        {project.hypercareEnd || project.cutoverDate}
-      </td>
-      <td className="border-r border-border px-3 py-4 text-sm">
-        <StatusBadge status={project.overallStatus} />
+
+      <EditableCell
+        value={project.unit}
+        onEdit={() => onEdit(project.id, "unit", "Unit", project.unit)}
+        className="border-r border-border px-3 py-4 text-sm text-foreground"
+      />
+      <EditableCell
+        value={project.vertical}
+        onEdit={() =>
+          onEdit(project.id, "vertical", "Vertical", project.vertical)
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground break-words"
+      />
+      <EditableCell
+        value={project.serviceArea}
+        onEdit={() =>
+          onEdit(project.id, "serviceArea", "Service Area", project.serviceArea)
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground break-words"
+      />
+      <EditableCell
+        value={project.jobPosition}
+        onEdit={() =>
+          onEdit(project.id, "jobPosition", "Job position", project.jobPosition)
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground break-words"
+      />
+      <EditableCell
+        value={project.responsibleSSC}
+        onEdit={() =>
+          onEdit(
+            project.id,
+            "responsibleSSC",
+            "Responsible TSSC",
+            project.responsibleSSC
+          )
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground break-words"
+      />
+      <EditableCell
+        value={project.responsibleHQ}
+        onEdit={() =>
+          onEdit(
+            project.id,
+            "responsibleHQ",
+            "Responsible HQ",
+            project.responsibleHQ
+          )
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground break-words"
+      />
+      <EditableCell
+        value={project.requiredFTE}
+        onEdit={() =>
+          onEdit(project.id, "requiredFTE", "Required FTE", project.requiredFTE)
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground"
+      />
+      <EditableCell
+        value={project.capacityType}
+        onEdit={() =>
+          onEdit(
+            project.id,
+            "capacityType",
+            "New capacity / relocation from HQ",
+            project.capacityType
+          )
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground break-words"
+      />
+      <EditableCell
+        value={project.plannedStart}
+        onEdit={() =>
+          onEdit(
+            project.id,
+            "plannedStart",
+            "Planned Start at SSC",
+            project.plannedStart,
+            "date"
+          )
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground"
+      />
+      <EditableCell
+        value={project.hypercareEnd || project.cutoverDate}
+        onEdit={() =>
+          onEdit(
+            project.id,
+            "hypercareEnd",
+            "End date of SSC",
+            project.hypercareEnd || project.cutoverDate,
+            "date"
+          )
+        }
+        className="border-r border-border px-3 py-4 text-sm text-foreground"
+      />
+
+      <td className="border-r border-border px-3 py-4 text-center text-sm">
+        <StatusDot status={project.overallStatus} />
       </td>
 
       {DOI_COLUMNS.map((stage, indexInLoop) => {
@@ -348,14 +613,43 @@ function ProjectRow({
                 <td className="min-w-[130px] border-r border-border bg-[#08b444] px-4 py-5 text-sm text-black">
                   {project.hypercareEnd || project.cutoverDate}
                 </td>
-                {activeStageData.workPackages.map((wp) => (
-                  <td
-                    key={`${project.id}-${activeStage.key}-${wp.id}`}
-                    className="min-w-[280px] border-r border-border px-5 py-5 text-center text-xl text-black"
-                  >
-                    x
-                  </td>
-                ))}
+
+                {activeStageData.workPackages.map((wp) => {
+                  const checked = isWorkPackageChecked(
+                    project.id,
+                    activeStage.key,
+                    wp.id
+                  );
+
+                  return (
+                    <td
+                      key={`${project.id}-${activeStage.key}-${wp.id}`}
+                      className="min-w-[280px] border-r border-border px-5 py-5 text-black"
+                    >
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex-1 text-center text-xl font-semibold">
+                          {checked ? "x" : ""}
+                        </div>
+
+                        <label className="inline-flex shrink-0 items-center justify-end gap-2 text-xs font-medium text-muted-foreground">
+                          <span>Done</span>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              onToggleWorkPackage(
+                                project.id,
+                                activeStage.key,
+                                wp.id
+                              )
+                            }
+                            className="h-4 w-4 rounded border-border"
+                          />
+                        </label>
+                      </div>
+                    </td>
+                  );
+                })}
               </>
             )}
 
