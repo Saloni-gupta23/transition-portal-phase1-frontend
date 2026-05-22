@@ -1,11 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import { PageHeader } from "@/components/AppLayout";
 import { StepIndicator } from "@/components/create-transition/StepIndicator";
-import { DOIPlanner } from "@/components/create-transition/DOIPlanner";
-import type { DOIPlan } from "@/components/create-transition/DOIPlanner";
+import {
+  DOIPlanner,
+  type DOIPlan,
+} from "@/components/create-transition/DOIPlanner";
 import { ReviewSummary } from "@/components/create-transition/ReviewSummary";
 import {
   Field,
@@ -27,27 +29,69 @@ export const Route = createFileRoute("/_app/projects/new")({
   component: NewProject,
 });
 
-// ── Form shape ─────────────────────────────────────────────────────────────
+const SERVICE_AREA_OPTIONS = [
+  "Approbation Management",
+  "Component Change Coordination",
+  "Technical Documentation (R&D)",
+  "Product Data Management",
+  "Electromechanical Development",
+  "Electromechanical Laboratory",
+  "Electronics Laboratory",
+  "Business Intelligence - Competitor Conversion",
+  "Business Intelligence - Market analysis",
+  "Customer Service 1st level",
+  "Product compliance: customer service",
+  "After sales / complaint mgmt",
+  "Product compliance: data quality analytics",
+  "Production Documentation",
+  "Customer Service ClipX planning software",
+  "Customer Service ClipX System",
+  "E-learning",
+  "Industrial Engineering",
+  "Product Management",
+  "Project Management",
+  "Cyber Security Testing",
+  "Cyber Security  Development",
+  "Firmware/Software development",
+  "Firmware/Software testing",
+  "Technical Documentation (Customer) / Technical Application / Engineering/ Editoring",
+  "Assistancy",
+  "Slide Factory",
+  "Component Change Coordination & PCN Processing",
+  "Technical Illustration",
+  "Computer Generated Imagery, Image processing",
+  "Substance Analytics and calibration Laboratory incl Data mgmt",
+  "Quality Management and audit",
+  "Software / Firmware development testing",
+  "Software / Firmware development",
+  "Quality Management",
+  "Operative Purchasing (Disposition international)",
+  "Project Management Support",
+  "Quality Management / Production Support",
+] as const;
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="text-lg font-semibold tracking-tight text-foreground">
+      {children}
+    </h2>
+  );
+}
+
 export interface NewTransitionForm {
-  // Step 0 – Service
   unit: string;
   vertical: string;
   serviceArea: string;
   jobPosition: string;
   sscType: string;
-
-  // Step 1 – Capacity & Dates  (cutoverDate / hypercareStart / hypercareEnd / rag REMOVED)
   requiredFTE: number;
   capacityType: string;
   plannedStart: string;
   overallStatus: string;
-
-  // Step 2 – DOI Plan
   doiPlan: DOIPlan;
-
-  // Step 3 – Team
   responsibleSSC: string;
   responsibleHQ: string;
+  notes?: string;
 }
 
 const EMPTY_FORM: NewTransitionForm = {
@@ -63,9 +107,9 @@ const EMPTY_FORM: NewTransitionForm = {
   doiPlan: {},
   responsibleSSC: "",
   responsibleHQ: "",
+  notes: "",
 };
 
-// ── Component ───────────────────────────────────────────────────────────────
 function NewProject() {
   const nav = useNavigate();
   const [step, setStep] = useState(0);
@@ -80,25 +124,34 @@ function NewProject() {
   const prev = () => setStep((s) => Math.max(s - 1, 0));
 
   const handleCreate = () => {
-    // In a real app: call projectService.createProject(form) here
     nav({ to: "/projects" });
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="animate-fade-in space-y-6">
       <PageHeader
         title="Create Transition"
         subtitle="Capture the essential information to onboard a new SSC India transition"
       />
 
-      {/* Step indicator */}
       <StepIndicator current={step} />
 
       <Card>
-        <div className="p-6 space-y-4">
-          {/* ── Step 0 – Service Details ────────────────────────────── */}
+        <CardHeader
+          title={
+            [
+              "Service Details",
+              "Capacity & Dates",
+              "DOI Plan",
+              "Team",
+              "Review",
+            ][step]
+          }
+        />
+
+        <div className="p-5 md:p-6">
           {step === 0 && (
-            <>
+            <div className="space-y-4">
               <SectionTitle>Service Details</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Unit" required>
@@ -118,17 +171,18 @@ function NewProject() {
                   />
                 </Field>
                 <Field label="Service Area" required>
-                  <TextInput
+                  <SelectInput
                     value={form.serviceArea}
                     onChange={(v) => set("serviceArea", v)}
-                    placeholder="e.g., Accounts Payable"
+                    options={SERVICE_AREA_OPTIONS}
+                    placeholder="Select service area"
                   />
                 </Field>
-                <Field label="Job Position / Service Profile" required>
+                <Field label="Job Position" required>
                   <TextInput
                     value={form.jobPosition}
                     onChange={(v) => set("jobPosition", v)}
-                    placeholder="e.g., AP Specialist"
+                    placeholder="Enter job position"
                   />
                 </Field>
                 <Field label="SSC Type" required>
@@ -139,14 +193,21 @@ function NewProject() {
                     placeholder="Select SSC type"
                   />
                 </Field>
+                <Field label="Notes" full>
+                  <Textarea
+                    value={form.notes ?? ""}
+                    onChange={(v) => set("notes", v)}
+                    placeholder="Optional notes"
+                    rows={4}
+                  />
+                </Field>
               </div>
-            </>
+            </div>
           )}
 
-          {/* ── Step 1 – Capacity & Dates ───────────────────────────── */}
           {step === 1 && (
-            <>
-              <SectionTitle>Capacity &amp; Dates</SectionTitle>
+            <div className="space-y-4">
+              <SectionTitle>Capacity & Dates</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Capacity Type" required>
                   <SelectInput
@@ -183,28 +244,26 @@ function NewProject() {
                   />
                 </Field>
               </div>
-            </>
+            </div>
           )}
 
-          {/* ── Step 2 – DOI Plan ───────────────────────────────────── */}
           {step === 2 && (
-            <>
+            <div className="space-y-4">
               <SectionTitle>DOI Stage Plan</SectionTitle>
-              <p className="text-sm text-muted-foreground -mt-2 mb-2">
-                Set the planned start and end date for each of the 5 DOI stages.
-                These can be updated later from the project detail page.
+              <p className="-mt-2 mb-2 text-sm text-muted-foreground">
+                Set the planned start and end date for each DOI stage and
+                complete stage workflows.
               </p>
               <DOIPlanner
                 plan={form.doiPlan}
                 onChange={(plan) => set("doiPlan", plan)}
                 projectStart={form.plannedStart}
               />
-            </>
+            </div>
           )}
 
-          {/* ── Step 3 – Team ───────────────────────────────────────── */}
           {step === 3 && (
-            <>
+            <div className="space-y-4">
               <SectionTitle>Team Assignment</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Responsible SSC India" required>
@@ -224,48 +283,34 @@ function NewProject() {
                   />
                 </Field>
               </div>
-            </>
+            </div>
           )}
 
-          {/* ── Step 4 – Review ─────────────────────────────────────── */}
-          {step === 4 && (
-            <>
-              <SectionTitle>Review &amp; Confirm</SectionTitle>
-              <ReviewSummary form={form} />
-            </>
-          )}
+          {step === 4 && <ReviewSummary form={form} />}
         </div>
 
-        {/* Action bar */}
-        <div className="flex items-center justify-between border-t border-border bg-surface px-6 py-4">
+        <div className="flex items-center justify-between border-t border-border px-5 py-4 md:px-6">
           <Button
             variant="ghost"
-            size="sm"
-            onClick={prev}
-            disabled={step === 0}
+            onClick={step === 0 ? () => nav({ to: "/projects" }) : prev}
           >
-            <ArrowLeft className="h-4 w-4" /> Back
+            <ArrowLeft className="h-4 w-4" />
+            {step === 0 ? "Back to dashboard" : "Back"}
           </Button>
+
           {step < 4 ? (
-            <Button size="sm" onClick={next}>
-              Continue <ArrowRight className="h-4 w-4" />
+            <Button onClick={next}>
+              Continue
+              <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (
-            <Button size="sm" onClick={handleCreate}>
-              <Plus className="h-4 w-4" /> Create Project
+            <Button onClick={handleCreate}>
+              <Check className="h-4 w-4" />
+              Create Transition
             </Button>
           )}
         </div>
       </Card>
     </div>
-  );
-}
-
-// ── Local sub-components ────────────────────────────────────────────────────
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-2 mb-4">
-      {children}
-    </h2>
   );
 }
