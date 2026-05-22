@@ -1,14 +1,22 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Search, Funnel, Plus, Minus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/AppLayout";
 import { StatusBadge } from "@/components/ui-kit";
-import { PROJECTS, type Project } from "@/data/mock";
+import { PROJECTS, type Project, type SSCType } from "@/data/mock";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
 import { DOI_STAGES } from "@/data/doiData";
 import { getStagePageData } from "@/data/doiStageData";
 
 export const Route = createFileRoute("/_app/projects/")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    sscType:
+      search.sscType === "TSSC" ||
+      search.sscType === "CSSC" ||
+      search.sscType === "ITSSC"
+        ? (search.sscType as SSCType)
+        : "ALL",
+  }),
   component: ProjectsPage,
 });
 
@@ -22,12 +30,15 @@ const DOI_COLUMNS = [
 
 function ProjectsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const { sscType: routeSSCType } = Route.useSearch();
   const visibleFilter = visibleSSCFilter(user?.role);
 
   const [query, setQuery] = useState("");
-  const [sscType, setSscType] = useState<string>("ALL");
   const [status, setStatus] = useState<string>("ALL");
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
+
+  const sscType = routeSSCType ?? "ALL";
 
   const projects = useMemo(() => {
     return PROJECTS.filter((project) => {
@@ -88,7 +99,14 @@ function ProjectsPage() {
 
               <select
                 value={sscType}
-                onChange={(e) => setSscType(e.target.value)}
+                onChange={(e) =>
+                  navigate({
+                    search: (prev) => ({
+                      ...prev,
+                      sscType: e.target.value as SSCType | "ALL",
+                    }),
+                  })
+                }
                 className="h-11 rounded-2xl border border-border bg-background px-4 text-sm outline-none focus:border-ring"
               >
                 <option value="ALL">All SSC Types</option>
