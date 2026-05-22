@@ -70,7 +70,7 @@ export function ProjectsTable({
               Job position
             </th>
             <th className="w-[130px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              Responsible TSSC
+              Responsible SSC
             </th>
             <th className="w-[130px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
               Responsible HQ

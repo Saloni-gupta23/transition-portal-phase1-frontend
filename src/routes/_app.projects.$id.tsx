@@ -81,7 +81,7 @@ function ProjectDetail() {
                   ["Vertical", project.vertical],
                   ["Service Area", project.serviceArea],
                   ["Job position", project.jobPosition],
-                  ["Responsible TSSC", project.responsibleSSC],
+                  ["Responsible SSC", project.responsibleSSC],
                   ["Responsible HQ", project.responsibleHQ],
                   ["Required FTE", String(project.requiredFTE)],
                   ["New capacity / relocation from HQ", project.capacityType],

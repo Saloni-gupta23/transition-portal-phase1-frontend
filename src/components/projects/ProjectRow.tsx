@@ -91,7 +91,7 @@ export function ProjectRow({
           onEdit(
             project.id,
             "responsibleSSC",
-            "Responsible TSSC",
+            "Responsible SSC",
             project.responsibleSSC
           )
         }
