@@ -74,7 +74,7 @@ export function ReviewSummary({ form }: ReviewSummaryProps) {
       {/* Service Details */}
       <SectionCard title="Service Details">
         <Row label="Job Position" value={form.jobPosition} />
-        <Row label="Business Unit" value={form.unit} />
+        <Row label="Unit" value={form.unit} />
         <Row label="Vertical" value={form.vertical} />
         <Row label="Service Area" value={form.serviceArea} />
         <Row label="SSC Type" value={form.sscType} />

@@ -85,7 +85,7 @@ export const DOI_STAGE_PAGES: DOIStagePageData[] = [
         label:
           "HQ unit confirmed the absorption of the expected relevant costs (charging costs).",
         description:
-          "The relevant HQ business unit has formally confirmed they will absorb the charging costs.",
+          "The relevant HQ unit has formally confirmed they will absorb the charging costs.",
       },
       {
         id: 5,
