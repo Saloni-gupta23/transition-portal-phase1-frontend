@@ -16,10 +16,10 @@ export interface ApiTransition {
   cutover_date: string;
   hypercare_start_date: string;
   hypercare_end_date: string;
-  required_fte: number;
+  required_fte: number | null;
   capacity_type: string;
   current_doi: number;
-  responsible_tssc_user_id: number;
+  responsible_tssc_user_id: number | null;
   responsible_hq_name: string;
   results_text: string;
   next_steps_text: string;
@@ -30,17 +30,38 @@ export interface ApiTransition {
   updated_at: string;
 }
 
+export interface DropdownOptions {
+  units: string[];
+  verticals: string[];
+  serviceAreas: string[];
+  sscTypes: string[];
+  capacityTypes: string[];
+  overallStatuses: string[];
+  ragOptions: string[];
+}
+
+export interface ApiUser {
+  id: number;
+  full_name: string;
+  email: string;
+  role: string;
+}
+
 export interface CreateTransitionPayload {
-  unit: string;
-  vertical: string;
-  service_area: string;
-  job_position: string;
-  ssc_type: string;
-  required_fte: number;
-  capacity_type: string;
-  planned_start_date: string;
-  overall_status: string;
-  responsible_hq_name: string;
+  unit?: string;
+  vertical?: string;
+  service_area?: string;
+  job_position?: string;
+  ssc_type?: string;
+  required_fte?: number;
+  capacity_type?: string;
+  planned_start_date?: string;
+  cutover_date?: string;
+  hypercare_start_date?: string;
+  hypercare_end_date?: string;
+  overall_status?: string;
+  rag_status?: string;
+  responsible_hq_name?: string;
   responsible_tssc_user_id?: number;
   notes?: string;
   doiPlan?: Record<
@@ -53,11 +74,31 @@ export interface CreateTransitionPayload {
   >;
 }
 
+export interface UpdateTransitionPayload {
+  unit?: string;
+  vertical?: string;
+  service_area?: string;
+  job_position?: string;
+  ssc_type?: string;
+  required_fte?: number;
+  capacity_type?: string;
+  planned_start_date?: string;
+  cutover_date?: string;
+  hypercare_start_date?: string;
+  hypercare_end_date?: string;
+  overall_status?: string;
+  rag_status?: string;
+  responsible_hq_name?: string;
+  responsible_tssc_user_id?: number;
+  results_text?: string;
+  next_steps_text?: string;
+  critical_points_text?: string;
+  current_doi?: number;
+}
+
 export interface TransitionFilters {
   ssc_type?: string;
   status?: string;
-  vertical?: string;
-  unit?: string;
   q?: string;
 }
 
@@ -68,6 +109,20 @@ interface ApiResponse<T> {
 }
 
 export const transitionService = {
+  getDropdownOptions: async (): Promise<DropdownOptions> => {
+    const res = await api.get<ApiResponse<DropdownOptions>>(
+      "/transitions/dropdown-options"
+    );
+    return res.data;
+  },
+
+  getUsersList: async (): Promise<ApiUser[]> => {
+    const res = await api.get<ApiResponse<ApiUser[]>>(
+      "/transitions/users-list"
+    );
+    return res.data;
+  },
+
   getAll: async (filters?: TransitionFilters): Promise<ApiTransition[]> => {
     const res = await api.get<ApiResponse<ApiTransition[]>>(
       "/transitions",
@@ -91,7 +146,7 @@ export const transitionService = {
 
   update: async (
     id: number | string,
-    payload: Partial<CreateTransitionPayload>
+    payload: UpdateTransitionPayload
   ): Promise<void> => {
     await api.put(`/transitions/${id}`, payload);
   },

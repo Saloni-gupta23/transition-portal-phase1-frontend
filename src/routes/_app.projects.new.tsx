@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import { PageHeader } from "@/components/AppLayout";
 import { StepIndicator } from "@/components/create-transition/StepIndicator";
@@ -10,65 +10,57 @@ import {
 } from "@/components/create-transition/DOIPlanner";
 import { ReviewSummary } from "@/components/create-transition/ReviewSummary";
 import {
-  Field,
-  TextInput,
-  SelectInput,
-  Textarea,
-} from "@/components/create-transition/TransitionFormFields";
-import {
-  BUSINESS_UNITS,
-  VERTICALS,
-  SSC_TYPES,
-  CAPACITY_TYPES,
-  RESPONSIBLE_SSC_MEMBERS,
-  RESPONSIBLE_HQ_MEMBERS,
-  OVERALL_STATUSES,
-} from "@/data/transitionData";
+  transitionService,
+  type DropdownOptions,
+  type ApiUser,
+} from "@/services/transitionService";
 
 export const Route = createFileRoute("/_app/projects/new")({
   component: NewProject,
 });
 
-const SERVICE_AREA_OPTIONS = [
-  "Approbation Management",
-  "Component Change Coordination",
-  "Technical Documentation (R&D)",
-  "Product Data Management",
-  "Electromechanical Development",
-  "Electromechanical Laboratory",
-  "Electronics Laboratory",
-  "Business Intelligence - Competitor Conversion",
-  "Business Intelligence - Market analysis",
-  "Customer Service 1st level",
-  "Product compliance: customer service",
-  "After sales / complaint mgmt",
-  "Product compliance: data quality analytics",
-  "Production Documentation",
-  "Customer Service ClipX planning software",
-  "Customer Service ClipX System",
-  "E-learning",
-  "Industrial Engineering",
-  "Product Management",
-  "Project Management",
-  "Cyber Security Testing",
-  "Cyber Security  Development",
-  "Firmware/Software development",
-  "Firmware/Software testing",
-  "Technical Documentation (Customer) / Technical Application / Engineering/ Editoring",
-  "Assistancy",
-  "Slide Factory",
-  "Component Change Coordination & PCN Processing",
-  "Technical Illustration",
-  "Computer Generated Imagery, Image processing",
-  "Substance Analytics and calibration Laboratory incl Data mgmt",
-  "Quality Management and audit",
-  "Software / Firmware development testing",
-  "Software / Firmware development",
-  "Quality Management",
-  "Operative Purchasing (Disposition international)",
-  "Project Management Support",
-  "Quality Management / Production Support",
-] as const;
+export interface NewTransitionForm {
+  unit: string;
+  vertical: string;
+  serviceArea: string;
+  jobPosition: string;
+  sscType: string;
+  requiredFTE: string;
+  capacityType: string;
+  plannedStart: string;
+  overallStatus: string;
+  responsibleSSCUserId: string;
+  responsibleHQ: string;
+  doiPlan: DOIPlan;
+}
+
+const EMPTY_FORM: NewTransitionForm = {
+  unit: "",
+  vertical: "",
+  serviceArea: "",
+  jobPosition: "",
+  sscType: "",
+  requiredFTE: "",
+  capacityType: "",
+  plannedStart: "",
+  overallStatus: "",
+  responsibleSSCUserId: "",
+  responsibleHQ: "",
+  doiPlan: {},
+};
+
+const INPUT =
+  "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
+const SELECT =
+  "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
+
+function Label({ children }: { children: React.ReactNode }) {
+  return (
+    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      {children}
+    </label>
+  );
+}
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -78,42 +70,33 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-export interface NewTransitionForm {
-  unit: string;
-  vertical: string;
-  serviceArea: string;
-  jobPosition: string;
-  sscType: string;
-  requiredFTE: number;
-  capacityType: string;
-  plannedStart: string;
-  overallStatus: string;
-  doiPlan: DOIPlan;
-  responsibleSSC: string;
-  responsibleHQ: string;
-  notes?: string;
-}
-
-const EMPTY_FORM: NewTransitionForm = {
-  unit: "",
-  vertical: "",
-  serviceArea: "",
-  jobPosition: "",
-  sscType: "",
-  requiredFTE: 1,
-  capacityType: "",
-  plannedStart: "",
-  overallStatus: "Yet to Start",
-  doiPlan: {},
-  responsibleSSC: "",
-  responsibleHQ: "",
-  notes: "",
-};
-
 function NewProject() {
   const nav = useNavigate();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<NewTransitionForm>(EMPTY_FORM);
+  const [options, setOptions] = useState<DropdownOptions | null>(null);
+  const [users, setUsers] = useState<ApiUser[]>([]);
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [opts, userList] = await Promise.all([
+          transitionService.getDropdownOptions(),
+          transitionService.getUsersList(),
+        ]);
+        setOptions(opts);
+        setUsers(userList);
+      } catch (e) {
+        console.error("Failed to load options", e);
+      } finally {
+        setLoadingOptions(false);
+      }
+    };
+    load();
+  }, []);
 
   const set = <K extends keyof NewTransitionForm>(
     key: K,
@@ -123,9 +106,52 @@ function NewProject() {
   const next = () => setStep((s) => Math.min(s + 1, 4));
   const prev = () => setStep((s) => Math.max(s - 1, 0));
 
-  const handleCreate = () => {
-    nav({ to: "/projects" });
+  const handleCreate = async () => {
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const payload = {
+        unit: form.unit || undefined,
+        vertical: form.vertical || undefined,
+        service_area: form.serviceArea || undefined,
+        job_position: form.jobPosition || undefined,
+        ssc_type: form.sscType || undefined,
+        required_fte: form.requiredFTE ? Number(form.requiredFTE) : undefined,
+        capacity_type: form.capacityType || undefined,
+        planned_start_date: form.plannedStart || undefined,
+        overall_status: form.overallStatus || "Yet to Start",
+        responsible_tssc_user_id: form.responsibleSSCUserId
+          ? Number(form.responsibleSSCUserId)
+          : undefined,
+        responsible_hq_name: form.responsibleHQ || undefined,
+        doiPlan:
+          Object.keys(form.doiPlan).length > 0 ? form.doiPlan : undefined,
+      };
+      await transitionService.create(payload);
+      nav({ to: "/projects" });
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to create transition."
+      );
+      setSubmitting(false);
+    }
   };
+
+  if (loadingOptions) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
+      </div>
+    );
+  }
+
+  const stepTitles = [
+    "Service Details",
+    "Capacity & Dates",
+    "DOI Plan",
+    "Team",
+    "Review",
+  ];
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -133,120 +159,157 @@ function NewProject() {
         title="Create Transition"
         subtitle="Capture the essential information to onboard a new SSC India transition"
       />
-
       <StepIndicator current={step} />
-
       <Card>
-        <CardHeader
-          title={
-            [
-              "Service Details",
-              "Capacity & Dates",
-              "DOI Plan",
-              "Team",
-              "Review",
-            ][step]
-          }
-        />
-
+        <CardHeader title={stepTitles[step]} />
         <div className="p-5 md:p-6">
+          {/* ── Step 0: Service Details ── */}
           {step === 0 && (
             <div className="space-y-4">
               <SectionTitle>Service Details</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Unit" required>
-                  <SelectInput
+                <div>
+                  <Label>Unit</Label>
+                  <select
+                    className={SELECT}
                     value={form.unit}
-                    onChange={(v) => set("unit", v)}
-                    options={BUSINESS_UNITS}
-                    placeholder="Select unit"
-                  />
-                </Field>
-                <Field label="Vertical" required>
-                  <SelectInput
+                    onChange={(e) => set("unit", e.target.value)}
+                  >
+                    <option value="">Select unit</option>
+                    {(options?.units ?? []).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <Label>Vertical</Label>
+                  <select
+                    className={SELECT}
                     value={form.vertical}
-                    onChange={(v) => set("vertical", v)}
-                    options={VERTICALS}
-                    placeholder="Select vertical"
-                  />
-                </Field>
-                <Field label="Service Area" required>
-                  <SelectInput
+                    onChange={(e) => set("vertical", e.target.value)}
+                  >
+                    <option value="">Select vertical</option>
+                    {(options?.verticals ?? []).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-2">
+                  <Label>Service Area</Label>
+                  <select
+                    className={SELECT}
                     value={form.serviceArea}
-                    onChange={(v) => set("serviceArea", v)}
-                    options={SERVICE_AREA_OPTIONS}
-                    placeholder="Select service area"
-                  />
-                </Field>
-                <Field label="Job Position" required>
-                  <TextInput
+                    onChange={(e) => set("serviceArea", e.target.value)}
+                  >
+                    <option value="">Select service area</option>
+                    {(options?.serviceAreas ?? []).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <Label>Job Position</Label>
+                  <input
+                    type="text"
+                    className={INPUT}
                     value={form.jobPosition}
-                    onChange={(v) => set("jobPosition", v)}
+                    onChange={(e) => set("jobPosition", e.target.value)}
                     placeholder="Enter job position"
                   />
-                </Field>
-                <Field label="SSC Type" required>
-                  <SelectInput
+                </div>
+
+                <div>
+                  <Label>SSC Type</Label>
+                  <select
+                    className={SELECT}
                     value={form.sscType}
-                    onChange={(v) => set("sscType", v)}
-                    options={SSC_TYPES}
-                    placeholder="Select SSC type"
-                  />
-                </Field>
-                <Field label="Notes" full>
-                  <Textarea
-                    value={form.notes ?? ""}
-                    onChange={(v) => set("notes", v)}
-                    placeholder="Optional notes"
-                    rows={4}
-                  />
-                </Field>
+                    onChange={(e) => set("sscType", e.target.value)}
+                  >
+                    <option value="">Select SSC type</option>
+                    {(options?.sscTypes ?? []).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
           )}
 
+          {/* ── Step 1: Capacity & Dates ── */}
           {step === 1 && (
             <div className="space-y-4">
-              <SectionTitle>Capacity & Dates</SectionTitle>
+              <SectionTitle>Capacity &amp; Dates</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Capacity Type" required>
-                  <SelectInput
+                <div>
+                  <Label>Capacity Type</Label>
+                  <select
+                    className={SELECT}
                     value={form.capacityType}
-                    onChange={(v) => set("capacityType", v)}
-                    options={CAPACITY_TYPES}
-                    placeholder="Select type"
-                  />
-                </Field>
-                <Field
-                  label="Required FTE"
-                  required
-                  hint="Full-time equivalents needed"
-                >
-                  <SelectInput
-                    value={String(form.requiredFTE)}
-                    onChange={(v) => set("requiredFTE", Number(v))}
-                    options={["0.5", "1"]}
-                    placeholder="Select FTE"
-                  />
-                </Field>
-                <Field label="Planned Start at SSC" required>
-                  <TextInput
+                    onChange={(e) => set("capacityType", e.target.value)}
+                  >
+                    <option value="">Select type</option>
+                    {(options?.capacityTypes ?? []).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <Label>Required FTE</Label>
+                  <select
+                    className={SELECT}
+                    value={form.requiredFTE}
+                    onChange={(e) => set("requiredFTE", e.target.value)}
+                  >
+                    <option value="">Select FTE</option>
+                    <option value="0.5">0.5</option>
+                    <option value="1">1</option>
+                  </select>
+                </div>
+
+                <div>
+                  <Label>Planned Start at SSC</Label>
+                  <input
                     type="date"
+                    className={INPUT}
                     value={form.plannedStart}
-                    onChange={(v) => set("plannedStart", v)}
+                    onChange={(e) => set("plannedStart", e.target.value)}
                   />
-                </Field>
-                <Field label="Overall Status">
-                  <SelectInput
+                </div>
+
+                <div>
+                  <Label>Overall Status</Label>
+                  <select
+                    className={SELECT}
                     value={form.overallStatus}
-                    onChange={(v) => set("overallStatus", v)}
-                    options={OVERALL_STATUSES}
-                  />
-                </Field>
+                    onChange={(e) => set("overallStatus", e.target.value)}
+                  >
+                    <option value="">Select status</option>
+                    {(options?.overallStatuses ?? []).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
           )}
 
+          {/* ── Step 2: DOI Plan ── */}
           {step === 2 && (
             <div className="space-y-4">
               <SectionTitle>DOI Stage Plan</SectionTitle>
@@ -262,32 +325,54 @@ function NewProject() {
             </div>
           )}
 
+          {/* ── Step 3: Team ── */}
           {step === 3 && (
             <div className="space-y-4">
               <SectionTitle>Team Assignment</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Responsible SSC India" required>
-                  <SelectInput
-                    value={form.responsibleSSC}
-                    onChange={(v) => set("responsibleSSC", v)}
-                    options={RESPONSIBLE_SSC_MEMBERS}
-                    placeholder="Select member"
-                  />
-                </Field>
-                <Field label="Responsible HQ" required>
-                  <SelectInput
+                <div>
+                  <Label>Responsible SSC India</Label>
+                  <select
+                    className={SELECT}
+                    value={form.responsibleSSCUserId}
+                    onChange={(e) =>
+                      set("responsibleSSCUserId", e.target.value)
+                    }
+                  >
+                    <option value="">Select member</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={String(u.id)}>
+                        {u.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <Label>Responsible HQ</Label>
+                  <input
+                    type="text"
+                    className={INPUT}
                     value={form.responsibleHQ}
-                    onChange={(v) => set("responsibleHQ", v)}
-                    options={RESPONSIBLE_HQ_MEMBERS}
-                    placeholder="Select member"
+                    onChange={(e) => set("responsibleHQ", e.target.value)}
+                    placeholder="Enter HQ responsible name"
                   />
-                </Field>
+                </div>
               </div>
             </div>
           )}
 
-          {step === 4 && <ReviewSummary form={form} />}
+          {/* ── Step 4: Review ── */}
+          {step === 4 && (
+            <ReviewSummary form={form} options={options} users={users} />
+          )}
         </div>
+
+        {submitError && (
+          <div className="mx-5 mb-4 rounded-lg border border-rag-red/30 bg-rag-red/10 px-4 py-2 text-sm text-rag-red">
+            {submitError}
+          </div>
+        )}
 
         <div className="flex items-center justify-between border-t border-border px-5 py-4 md:px-6">
           <Button
@@ -297,16 +382,21 @@ function NewProject() {
             <ArrowLeft className="h-4 w-4" />
             {step === 0 ? "Back to dashboard" : "Back"}
           </Button>
-
           {step < 4 ? (
             <Button onClick={next}>
-              Continue
-              <ArrowRight className="h-4 w-4" />
+              Continue <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (
-            <Button onClick={handleCreate}>
-              <Check className="h-4 w-4" />
-              Create Transition
+            <Button onClick={handleCreate} disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Creating…
+                </>
+              ) : (
+                <>
+                  <Check className="h-4 w-4" /> Create Transition
+                </>
+              )}
             </Button>
           )}
         </div>

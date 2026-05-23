@@ -1,11 +1,14 @@
 import { DOI_STAGES, STAGE_SOFT_COLORS, STAGE_GRADIENT } from "@/data/doiData";
 import { getStagePageData } from "@/data/doiStageData";
 import type { NewTransitionForm } from "@/routes/_app.projects.new";
+import type { DropdownOptions, ApiUser } from "@/services/transitionService";
 import { cn } from "@/lib/utils";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 
 interface ReviewSummaryProps {
   form: NewTransitionForm;
+  options: DropdownOptions | null;
+  users: ApiUser[];
 }
 
 function Row({ label, value }: { label: string; value?: string | number }) {
@@ -40,10 +43,15 @@ function SectionCard({
   );
 }
 
-export function ReviewSummary({ form }: ReviewSummaryProps) {
+export function ReviewSummary({ form, users }: ReviewSummaryProps) {
   const doiPlanned = DOI_STAGES.filter(
     (s) => form.doiPlan[s.key]?.startDate && form.doiPlan[s.key]?.endDate
   ).length;
+
+  const sscUserName = form.responsibleSSCUserId
+    ? (users.find((u) => u.id === Number(form.responsibleSSCUserId))
+        ?.full_name ?? "—")
+    : "—";
 
   return (
     <div className="space-y-4">
@@ -53,7 +61,7 @@ export function ReviewSummary({ form }: ReviewSummaryProps) {
           <span>
             {DOI_STAGES.length - doiPlanned} DOI stage
             {DOI_STAGES.length - doiPlanned !== 1 ? "s" : ""} are missing dates.
-            The project will be created with incomplete DOI planning.
+            The transition will be created with incomplete DOI planning.
           </span>
         </div>
       )}
@@ -65,22 +73,22 @@ export function ReviewSummary({ form }: ReviewSummaryProps) {
       )}
 
       <SectionCard title="Service Details">
-        <Row label="Job Position" value={form.jobPosition} />
         <Row label="Unit" value={form.unit} />
         <Row label="Vertical" value={form.vertical} />
         <Row label="Service Area" value={form.serviceArea} />
+        <Row label="Job Position" value={form.jobPosition} />
         <Row label="SSC Type" value={form.sscType} />
       </SectionCard>
 
       <SectionCard title="Capacity & Dates">
-        <Row label="Required FTE" value={form.requiredFTE} />
         <Row label="Capacity Type" value={form.capacityType} />
+        <Row label="Required FTE" value={form.requiredFTE} />
         <Row label="Planned Start" value={form.plannedStart} />
         <Row label="Overall Status" value={form.overallStatus} />
       </SectionCard>
 
       <SectionCard title="Team">
-        <Row label="Responsible SSC" value={form.responsibleSSC} />
+        <Row label="Responsible SSC" value={sscUserName} />
         <Row label="Responsible HQ" value={form.responsibleHQ} />
       </SectionCard>
 
@@ -95,7 +103,6 @@ export function ReviewSummary({ form }: ReviewSummaryProps) {
             const completed = workflows.filter(
               (wp) => dates?.checked?.[wp.id]
             ).length;
-
             return (
               <div
                 key={stage.key}
@@ -124,8 +131,7 @@ export function ReviewSummary({ form }: ReviewSummaryProps) {
                           <span className="font-medium text-foreground">
                             {dates.startDate}
                           </span>
-                          {" · "}
-                          To{" "}
+                          {" · "}To{" "}
                           <span className="font-medium text-foreground">
                             {dates.endDate}
                           </span>

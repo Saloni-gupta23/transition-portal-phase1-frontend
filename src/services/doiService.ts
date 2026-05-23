@@ -6,7 +6,7 @@ export interface ApiDOIWorkflow {
   workflow_seq: number;
   workflow_label: string;
   is_completed: boolean;
-  updated_by: number;
+  updated_by: number | null;
   updated_at: string;
 }
 
@@ -16,11 +16,11 @@ export interface ApiDOIStage {
   stage_no: number;
   stage_key: string;
   stage_title: string;
-  start_date: string;
-  end_date: string;
-  results_text: string;
-  next_steps_text: string;
-  critical_points_text: string;
+  start_date: string | null;
+  end_date: string | null;
+  results_text: string | null;
+  next_steps_text: string | null;
+  critical_points_text: string | null;
   completion_pct: number;
   is_submitted: boolean;
   workflows: ApiDOIWorkflow[];
@@ -32,11 +32,6 @@ export interface UpdateDOIStagePayload {
   results_text?: string;
   next_steps_text?: string;
   critical_points_text?: string;
-  workflows?: Array<{
-    workflow_id: number;
-    workflow_label: string;
-    complete: boolean;
-  }>;
 }
 
 interface ApiResponse<T> {
@@ -77,14 +72,15 @@ export const doiService = {
     return res.data;
   },
 
+  // workflowSeq is the workflow_seq number (1-based)
   toggleWorkflow: async (
     transitionId: number | string,
     stageKey: string,
-    workflowId: number,
+    workflowSeq: number,
     complete: boolean
   ): Promise<void> => {
     await api.patch(
-      `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowId}`,
+      `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}`,
       { complete }
     );
   },
