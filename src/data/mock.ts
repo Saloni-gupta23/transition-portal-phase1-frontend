@@ -75,7 +75,8 @@ export const USERS: User[] = [
   },
 ];
 
-export const ROLE_LABEL: Record<Role, string> = {
+// Matches backend role_key values exactly
+export const ROLE_LABEL: Record<string, string> = {
   GLOBAL_BOARD: "Global SSC Board",
   SSC_HEAD: "SSC India Head",
   TRANSITION_OWNER: "Transition Owner",
@@ -97,9 +98,9 @@ export type CapacityType =
 
 export interface WorkPackageProgress {
   name: string;
-  start: number; // month index 0..11
+  start: number;
   end: number;
-  progress: number; // 0..100
+  progress: number;
   status: "red" | "amber" | "green" | "white";
 }
 
@@ -113,7 +114,7 @@ export interface Project {
   requiredFTE: number;
   capacityType: CapacityType;
   overallStatus: OverallStatus;
-  currentDOI: number; // 1..5
+  currentDOI: number;
   rag: RAG;
   plannedStart: string;
   cutoverDate: string;
@@ -138,6 +139,7 @@ const wp = (
   status: WorkPackageProgress["status"]
 ): WorkPackageProgress => ({ name, start, end, progress, status });
 
+// Keep mock data as fallback while backend integration is in progress
 export const PROJECTS: Project[] = [
   {
     id: "PRJ-001",

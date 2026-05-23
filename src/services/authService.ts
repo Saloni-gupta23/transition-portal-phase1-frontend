@@ -1,60 +1,74 @@
-/**
- * services/authService.ts
- *
- * All auth-related API calls.
- * Called by lib/auth.tsx (replaces the current mock implementation).
- */
+import { api } from "./api";
 
-import { apiClient, setToken, clearToken } from "./apiClient";
-import type { User } from "@/data/mock"; // reuse the User type until you migrate it
-
-interface LoginResponse {
-  token: string;
-  user: User;
+export interface LoginResponse {
+  success: boolean;
+  message: string;
+  data: {
+    token: string;
+    user: {
+      id: number;
+      name: string;
+      email: string;
+      role: string;
+      mustResetPassword: boolean;
+    };
+  };
 }
 
-/**
- * Sign in with email + password.
- * Stores the returned JWT in localStorage.
- */
-export async function login(email: string, password: string): Promise<User> {
-  const data = await apiClient.post<LoginResponse>("/api/auth/login", {
-    email,
-    password,
-  });
-  setToken(data.token);
-  return data.user;
+export interface MeResponse {
+  success: boolean;
+  data: {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+    mustResetPassword: boolean;
+    isBootstrapUser: boolean;
+  };
 }
 
-/**
- * Sign out — tells the server to audit the logout,
- * then wipes the local token.
- */
-export async function logout(): Promise<void> {
-  try {
-    await apiClient.post("/api/auth/logout", {});
-  } finally {
-    clearToken();
-  }
-}
+export const authService = {
+  login: async (email: string, password: string): Promise<LoginResponse> => {
+    const res = await api.post<LoginResponse>("/auth/login", {
+      email,
+      password,
+    });
+    if (res.data?.token) {
+      localStorage.setItem("pc.token", res.data.token);
+      localStorage.setItem("pc.session.userId", String(res.data.user.id));
+      localStorage.setItem("pc.user", JSON.stringify(res.data.user));
+    }
+    return res;
+  },
 
-/**
- * Fetch the currently authenticated user's profile.
- * Useful on app boot to verify the token is still valid.
- */
-export async function getMe(): Promise<User> {
-  return apiClient.get<User>("/api/auth/me");
-}
+  logout: async () => {
+    try {
+      await api.post("/auth/logout", {});
+    } finally {
+      localStorage.removeItem("pc.token");
+      localStorage.removeItem("pc.session.userId");
+      localStorage.removeItem("pc.user");
+    }
+  },
 
-/**
- * Change password.
- */
-export async function changePassword(
-  currentPassword: string,
-  newPassword: string
-): Promise<void> {
-  await apiClient.post("/api/auth/change-password", {
-    currentPassword,
-    newPassword,
-  });
-}
+  me: async (): Promise<MeResponse> => {
+    return api.get<MeResponse>("/auth/me");
+  },
+
+  resetPassword: async (newPassword: string) => {
+    return api.post("/auth/reset-password", { newPassword });
+  },
+
+  getStoredUser: () => {
+    try {
+      const raw = localStorage.getItem("pc.user");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  isAuthenticated: (): boolean => {
+    return !!localStorage.getItem("pc.token");
+  },
+};

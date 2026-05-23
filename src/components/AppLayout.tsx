@@ -8,20 +8,22 @@ import {
   ChevronsLeft,
   ChevronsRight,
   LogOut,
-  ChevronDown,
   Wrench,
   Monitor,
   Users,
+  Settings,
 } from "lucide-react";
 import { PhoenixLogo } from "./PhoenixLogo";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
-import { ROLE_LABEL, PROJECTS, type Role, type SSCType } from "@/data/mock";
+import { ROLE_LABEL, PROJECTS, type SSCType } from "@/data/mock";
+import type { Role } from "@/lib/auth";
 
 interface NavItem {
   to: string;
   label: string;
   icon: typeof LayoutDashboard;
   roles?: Role[];
+  dividerBefore?: boolean;
 }
 
 const NAV: NavItem[] = [
@@ -30,14 +32,27 @@ const NAV: NavItem[] = [
     to: "/projects/new",
     label: "Create Transition",
     icon: Plus,
-    roles: ["TRANSITION_OWNER", "SSC_HEAD"],
+    roles: [
+      "TRANSITION_OWNER",
+      "SSC_HEAD",
+      "TSSC_LEAD",
+      "ITSSC_LEAD",
+      "CSSC_LEAD",
+    ],
+    dividerBefore: true,
+  },
+  {
+    to: "/settings",
+    label: "Settings",
+    icon: Settings,
+    dividerBefore: true,
   },
 ];
 
 function getVisibleSSCOptions(role?: Role): SSCType[] {
-  if (role === "TSSCLEAD") return ["TSSC"];
-  if (role === "CSSCLEAD") return ["CSSC"];
-  if (role === "ITSSCLEAD") return ["ITSSC"];
+  if (role === "TSSC_LEAD") return ["TSSC"];
+  if (role === "CSSC_LEAD") return ["CSSC"];
+  if (role === "ITSSC_LEAD") return ["ITSSC"];
   return ["TSSC", "CSSC", "ITSSC"];
 }
 
@@ -48,27 +63,27 @@ function getSSCMeta(option: SSCType) {
 }
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { user, logout, switchRole } = useAuth();
+  const { user, logout } = useAuth();
   const location = useRouterState({ select: (s) => s.location });
   const path = location.pathname;
   const currentSSC = (location.search as { sscType?: SSCType }).sscType;
   const [collapsed, setCollapsed] = useState(false);
-  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
 
   const items = NAV.filter(
     (n) => !n.roles || (user && n.roles.includes(user.role))
   );
+
   const sscOptions = useMemo(
     () => getVisibleSSCOptions(user?.role),
     [user?.role]
   );
+
   const sscScope = visibleSSCFilter(user?.role);
 
   const sscCounts = useMemo(() => {
     const visibleProjects = PROJECTS.filter((p) =>
       sscScope === "ALL" ? true : p.sscType === sscScope
     );
-
     return {
       TSSC: visibleProjects.filter((p) => p.sscType === "TSSC").length,
       CSSC: visibleProjects.filter((p) => p.sscType === "CSSC").length,
@@ -76,13 +91,20 @@ export function AppLayout({ children }: { children: ReactNode }) {
     } as Record<SSCType, number>;
   }, [sscScope]);
 
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = "/login";
+  };
+
   return (
     <div className="flex min-h-screen w-full bg-background">
+      {/* ── Sidebar ── */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-all duration-200 md:flex ${
           collapsed ? "w-16" : "w-64"
         }`}
       >
+        {/* Logo row */}
         <div className="flex h-16 items-center justify-between px-4">
           {!collapsed && <PhoenixLogo />}
           <button
@@ -98,17 +120,29 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
 
+        {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-2 py-2">
           {items.map((it, idx) => {
-            const active =
-              it.to === "/projects"
+            const isSettings = it.to === "/settings";
+            const active = isSettings
+              ? path === "/settings"
+              : it.to === "/projects"
                 ? path === "/projects" && !currentSSC
                 : path === it.to || path.startsWith(it.to);
+
             const Icon = it.icon;
-            const afterDashboard = idx === 0;
+            const isDashboard = idx === 0;
 
             return (
               <div key={it.to}>
+                {/* Divider before certain items */}
+                {it.dividerBefore && !collapsed && (
+                  <div className="my-2 border-t border-border" />
+                )}
+                {it.dividerBefore && collapsed && (
+                  <div className="my-2 border-t border-border mx-2" />
+                )}
+
                 <Link
                   to={it.to}
                   search={it.to === "/projects" ? {} : undefined}
@@ -118,16 +152,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
                       : "text-foreground/70 hover:bg-muted hover:text-foreground"
                   }`}
                 >
-                  <Icon className={`h-4 w-4 ${active ? "text-brand" : ""}`} />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${active ? "text-brand" : ""}`}
+                  />
                   {!collapsed && <span className="truncate">{it.label}</span>}
                 </Link>
 
-                {afterDashboard && !collapsed && (
-                  <div className="mb-3 mt-3 border-t border-border pt-3">
+                {/* Service Centers section — only after Dashboard */}
+                {isDashboard && !collapsed && (
+                  <div className="mb-1 mt-3 border-t border-border pt-3">
                     <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                       Service Centers
                     </div>
-
                     <div className="space-y-1">
                       {sscOptions.map((option) => {
                         const meta = getSSCMeta(option);
@@ -135,7 +171,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         const optionActive =
                           path === "/projects" && currentSSC === option;
                         const count = sscCounts[option];
-
                         return (
                           <Link
                             key={option}
@@ -148,13 +183,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
                             }`}
                           >
                             <span
-                              className={`flex h-8 w-8 items-center justify-center rounded-md ${optionActive ? "bg-white/70" : "bg-muted/70"}`}
+                              className={`flex h-8 w-8 items-center justify-center rounded-md ${
+                                optionActive ? "bg-white/70" : "bg-muted/70"
+                              }`}
                             >
                               <OptionIcon className="h-4 w-4" />
                             </span>
                             <span className="flex-1 font-medium">{option}</span>
                             <span
-                              className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-[11px] font-semibold ${optionActive ? "bg-brand text-white" : "bg-muted text-foreground/70"}`}
+                              className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-[11px] font-semibold ${
+                                optionActive
+                                  ? "bg-brand text-white"
+                                  : "bg-muted text-foreground/70"
+                              }`}
                             >
                               {count}
                             </span>
@@ -164,11 +205,39 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                 )}
+
+                {/* Collapsed SSC icons after Dashboard */}
+                {isDashboard && collapsed && (
+                  <div className="mt-2 space-y-1">
+                    {sscOptions.map((option) => {
+                      const meta = getSSCMeta(option);
+                      const OptionIcon = meta.icon;
+                      const optionActive =
+                        path === "/projects" && currentSSC === option;
+                      return (
+                        <Link
+                          key={option}
+                          to="/projects"
+                          search={{ sscType: option }}
+                          className={`flex items-center justify-center rounded-md p-2 transition-colors ${
+                            optionActive
+                              ? "bg-brand-soft text-brand-deep"
+                              : "text-foreground/70 hover:bg-muted"
+                          }`}
+                          title={option}
+                        >
+                          <OptionIcon className="h-4 w-4" />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}
         </nav>
 
+        {/* Footer */}
         {!collapsed && (
           <div className="border-t border-border p-3 text-xs text-muted-foreground">
             <div className="font-medium text-foreground">v1.0 · India SSC</div>
@@ -177,7 +246,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         )}
       </aside>
 
+      {/* ── Main ── */}
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* Header */}
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur md:px-6">
           <div className="md:hidden">
             <PhoenixLogo />
@@ -189,35 +260,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
               className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
             />
           </div>
+
           <div className="ml-auto flex items-center gap-2">
-            <div className="relative">
-              <button
-                onClick={() => setRoleMenuOpen((o) => !o)}
-                className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
-              >
-                <span className="hidden sm:inline">View as</span>
-                <span className="text-brand-deep">
-                  {user ? ROLE_LABEL[user.role] : ""}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5" />
-              </button>
-              {roleMenuOpen && (
-                <div className="absolute right-0 mt-1 w-56 rounded-md border border-border bg-popover p-1 shadow-elevated">
-                  {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => {
-                        switchRole(r);
-                        setRoleMenuOpen(false);
-                      }}
-                      className="block w-full rounded px-2.5 py-1.5 text-left text-xs hover:bg-muted"
-                    >
-                      {ROLE_LABEL[r]}
-                    </button>
-                  ))}
-                </div>
-              )}
+            {/* Role badge */}
+            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium">
+              <span className="hidden sm:inline text-muted-foreground">
+                Role:
+              </span>
+              <span className="text-brand-deep">
+                {user ? (ROLE_LABEL[user.role] ?? user.role) : ""}
+              </span>
             </div>
+
             <button
               className="relative rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="Notifications"
@@ -225,6 +279,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Bell className="h-4 w-4" />
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand" />
             </button>
+
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-hero text-[11px] font-semibold text-brand-foreground">
                 {user?.initials}
@@ -232,11 +287,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div className="hidden text-xs leading-tight sm:block">
                 <div className="font-medium">{user?.name}</div>
                 <div className="text-muted-foreground">
-                  {user ? ROLE_LABEL[user.role] : ""}
+                  {user ? (ROLE_LABEL[user.role] ?? user.role) : ""}
                 </div>
               </div>
+              <Link
+                to="/settings"
+                className="ml-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Settings"
+              >
+                <Settings className="h-3.5 w-3.5" />
+              </Link>
               <button
-                onClick={logout}
+                onClick={handleLogout}
                 className="ml-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 aria-label="Logout"
               >

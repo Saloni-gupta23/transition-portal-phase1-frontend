@@ -149,32 +149,6 @@ export function DOIStageMatrix({ project, stageKey }: DOIStageMatrixProps) {
               </td>
             ))}
           </tr>
-
-          <tr>
-            <td
-              className="border px-4 py-5 text-left text-[18px] font-semibold"
-              style={{ backgroundColor: GREEN, borderColor: BORDER }}
-            >
-              X
-            </td>
-            <td
-              className="border px-4 py-5"
-              style={{ backgroundColor: GREEN, borderColor: BORDER }}
-            />
-            <td
-              className="border px-4 py-5"
-              style={{ backgroundColor: GREEN, borderColor: BORDER }}
-            />
-            {columns.map((column) => (
-              <td
-                key={column.id}
-                className="border px-4 py-5 text-center text-[18px]"
-                style={{ borderColor: BORDER }}
-              >
-                {allChecked || saved?.checked?.[column.id] ? "x" : ""}
-              </td>
-            ))}
-          </tr>
         </tbody>
       </table>
     </div>

@@ -1,111 +1,3 @@
-// /**
-//  * lib/auth.tsx
-//  *
-//  * Drop-in replacement for the mock auth.
-//  * Now calls the real backend via authService.
-//  *
-//  * What changed vs the mock version:
-//  *  - login() now takes email + password and hits /api/auth/login
-//  *  - logout() calls /api/auth/logout then clears the token
-//  *  - On mount, verifies the stored token is still valid via /api/auth/me
-//  *  - switchRole() is REMOVED — not for production
-//  *  - canEdit() and visibleSSCFilter() remain unchanged
-//  */
-
-// import {
-//   createContext,
-//   useContext,
-//   useEffect,
-//   useState,
-//   type ReactNode,
-// } from "react";
-// import * as authService from "@/services/authService";
-// import { getToken } from "@/services/apiClient";
-// import type { Role, User } from "@/data/mock";
-
-// interface AuthCtx {
-//   user: User | null;
-//   isLoading: boolean;
-//   login: (email: string, password: string) => Promise<void>;
-//   logout: () => Promise<void>;
-// }
-
-// const Ctx = createContext<AuthCtx | null>(null);
-
-// export function AuthProvider({ children }: { children: ReactNode }) {
-//   const [user, setUser] = useState<User | null>(null);
-//   const [isLoading, setIsLoading] = useState(true);
-
-//   // On mount: if a token exists, verify it and restore the session
-//   useEffect(() => {
-//     const token = getToken();
-//     if (!token) {
-//       setIsLoading(false);
-//       return;
-//     }
-
-//     authService
-//       .getMe()
-//       .then((u) => setUser(u))
-//       .catch(() => {
-//         // Token invalid or expired — let the apiClient's 401 handler redirect
-//         setUser(null);
-//       })
-//       .finally(() => setIsLoading(false));
-//   }, []);
-
-//   const login = async (email: string, password: string) => {
-//     const u = await authService.login(email, password);
-//     setUser(u);
-//   };
-
-//   const logout = async () => {
-//     await authService.logout();
-//     setUser(null);
-//   };
-
-//   return (
-//     <Ctx.Provider value={{ user, isLoading, login, logout }}>
-//       {children}
-//     </Ctx.Provider>
-//   );
-// }
-
-// export function useAuth() {
-//   const v = useContext(Ctx);
-//   if (!v) throw new Error("useAuth must be used inside AuthProvider");
-//   return v;
-// }
-
-// export function canEdit(role: Role | undefined): boolean {
-//   if (!role) return false;
-//   return [
-//     "TRANSITION_OWNER",
-//     "TRANSITION_SUPPORT",
-//     "TSSC_LEAD",
-//     "CSSC_LEAD",
-//     "ITSSC_LEAD",
-//     "SSC_HEAD",
-//   ].includes(role);
-// }
-
-// export function visibleSSCFilter(
-//   role: Role | undefined
-// ): "ALL" | "TSSC" | "CSSC" | "ITSSC" {
-//   if (role === "TSSC_LEAD") return "TSSC";
-//   if (role === "CSSC_LEAD") return "CSSC";
-//   if (role === "ITSSC_LEAD") return "ITSSC";
-//   return "ALL";
-// }
-
-//! (without api)
-
-/**
- * lib/auth.tsx
- *
- * 100% mock auth — no API calls.
- * Supports role switching via the "View as" dropdown in AppLayout.
- */
 import {
   createContext,
   useContext,
@@ -113,13 +5,27 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import { USERS, type User, type Role } from "@/data/mock";
+import { authService } from "@/services/authService";
 
-const SESSION_KEY = "pc.session.userId";
+export type Role =
+  | "GLOBAL_BOARD"
+  | "SSC_HEAD"
+  | "TRANSITION_OWNER"
+  | "TRANSITION_SUPPORT"
+  | "TSSC_LEAD"
+  | "CSSC_LEAD"
+  | "ITSSC_LEAD"
+  | "VIEWER";
 
-/* ─── Role helpers ───────────────────────────────────────────────────────── */
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  initials: string;
+  mustResetPassword: boolean;
+}
 
-/** Roles that can edit DOI stages / create projects */
 const EDIT_ROLES: Role[] = [
   "GLOBAL_BOARD",
   "SSC_HEAD",
@@ -135,7 +41,6 @@ export function canEdit(role?: Role): boolean {
   return EDIT_ROLES.includes(role);
 }
 
-/** Which SSC types a role can see. "ALL" = no filter. */
 export function visibleSSCFilter(
   role?: Role
 ): "ALL" | "TSSC" | "CSSC" | "ITSSC" {
@@ -146,62 +51,88 @@ export function visibleSSCFilter(
   return "ALL";
 }
 
-/* ─── Context ────────────────────────────────────────────────────────────── */
+function makeInitials(name: string): string {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
 
 interface AuthContextValue {
   user: User | null;
-  login: (email: string) => void;
-  logout: () => void;
-  switchRole: (role: Role) => void;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  resetPassword: (newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  /* Rehydrate from localStorage on mount */
+  // Rehydrate from localStorage on mount
   useEffect(() => {
-    const id = localStorage.getItem(SESSION_KEY);
-    if (id) {
-      const found = USERS.find((u) => u.id === id) ?? USERS[3]; // default: Anis Mohanty
-      setUser(found);
+    const stored = authService.getStoredUser();
+    if (stored && authService.isAuthenticated()) {
+      setUser({
+        id: stored.id,
+        name: stored.name,
+        email: stored.email,
+        role: stored.role as Role,
+        initials: makeInitials(stored.name),
+        mustResetPassword: stored.mustResetPassword,
+      });
     }
+    setLoading(false);
   }, []);
 
-  /** Log in by matching email — falls back to first user if not found */
-  const login = (email: string) => {
-    const found = USERS.find((u) => u.email === email) ?? USERS[3];
-    setUser(found);
-    localStorage.setItem(SESSION_KEY, found.id);
+  const login = async (email: string, password: string) => {
+    const res = await authService.login(email, password);
+    const u = res.data.user;
+    const newUser: User = {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role as Role,
+      initials: makeInitials(u.name),
+      mustResetPassword: u.mustResetPassword,
+    };
+    setUser(newUser);
   };
 
-  /** Clear session */
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem(SESSION_KEY);
+  const logout = async () => {
+    try {
+      await authService.logout();
+    } finally {
+      setUser(null);
+    }
   };
 
-  /**
-   * Switch the active role for demo purposes.
-   * Finds the first user with that role; if none exists, mutates a
-   * clone of the current user so the UI always has a valid user object.
-   */
-  const switchRole = (role: Role) => {
-    const match = USERS.find((u) => u.role === role);
-    if (match) {
-      setUser(match);
-      localStorage.setItem(SESSION_KEY, match.id);
-    } else if (user) {
-      // Role exists in ROLE_LABEL but has no user — synthesise one
-      const synthetic: User = { ...user, role };
-      setUser(synthetic);
-      // Keep the same session id so _app.tsx guard stays happy
+  const resetPassword = async (newPassword: string) => {
+    await authService.resetPassword(newPassword);
+    if (user) {
+      const updated: User = { ...user, mustResetPassword: false };
+      setUser(updated);
+      // Update localStorage too
+      const stored = authService.getStoredUser();
+      if (stored) {
+        localStorage.setItem(
+          "pc.user",
+          JSON.stringify({ ...stored, mustResetPassword: false })
+        );
+      }
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, switchRole }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, logout, resetPassword }}
+    >
       {children}
     </AuthContext.Provider>
   );

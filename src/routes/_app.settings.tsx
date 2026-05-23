@@ -1,0 +1,194 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { Card, CardHeader, Button } from "@/components/ui-kit";
+import { PageHeader } from "@/components/AppLayout";
+import { CheckCircle2, AlertCircle, LogOut } from "lucide-react";
+import { ROLE_LABEL } from "@/data/mock";
+
+export const Route = createFileRoute("/_app/settings")({
+  component: SettingsPage,
+});
+
+function SettingsPage() {
+  const { user, logout, resetPassword } = useAuth();
+  const navigate = useNavigate();
+  const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccess(false);
+    if (newPassword !== confirm) {
+      setError("Passwords do not match.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await resetPassword(newPassword);
+      setSuccess(true);
+      setNewPassword("");
+      setConfirm("");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to reset password."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setLogoutLoading(true);
+    try {
+      await logout();
+    } finally {
+      navigate({ to: "/login" });
+    }
+  };
+
+  const roleLabel = user?.role ? (ROLE_LABEL[user.role] ?? user.role) : "—";
+
+  return (
+    <div className="animate-fade-in space-y-6">
+      <PageHeader
+        title="Settings"
+        subtitle="Manage your account and security preferences"
+      />
+
+      {user?.mustResetPassword && (
+        <div className="flex items-start gap-3 rounded-xl border border-rag-amber/30 bg-rag-amber/10 px-4 py-3 text-sm text-yellow-700 dark:text-yellow-400">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rag-amber" />
+          You are using a temporary password. Please set a new password below
+          before continuing.
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Account Info */}
+        <Card>
+          <CardHeader
+            title="Account Info"
+            subtitle="Your profile and role details"
+          />
+          <div className="divide-y divide-border px-5 pb-2">
+            {[
+              ["Full Name", user?.name ?? "—"],
+              ["Email", user?.email ?? "—"],
+              ["Role", roleLabel],
+              [
+                "Password Status",
+                user?.mustResetPassword
+                  ? "Temporary — please reset"
+                  : "Custom password set",
+              ],
+            ].map(([label, value]) => (
+              <div
+                key={label}
+                className="flex items-start justify-between py-3"
+              >
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {label}
+                </span>
+                <span
+                  className={`text-sm font-semibold text-right max-w-[60%] break-words ${
+                    label === "Password Status" && user?.mustResetPassword
+                      ? "text-rag-amber"
+                      : "text-foreground"
+                  }`}
+                >
+                  {value}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Change Password */}
+        <Card>
+          <CardHeader
+            title="Change Password"
+            subtitle="Set a new password for your account"
+          />
+          <form onSubmit={handleReset} className="space-y-4 px-5 pb-5">
+            <div>
+              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                New Password <span className="text-rag-red">*</span>
+              </label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                placeholder="Min. 8 characters"
+                className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Confirm Password <span className="text-rag-red">*</span>
+              </label>
+              <input
+                type="password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                required
+                placeholder="Repeat new password"
+                className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+              />
+            </div>
+
+            {error && (
+              <div className="flex items-center gap-2 rounded-lg border border-rag-red/30 bg-rag-red/10 px-3 py-2 text-sm text-rag-red">
+                <AlertCircle className="h-4 w-4 shrink-0" /> {error}
+              </div>
+            )}
+            {success && (
+              <div className="flex items-center gap-2 rounded-lg border border-rag-green/30 bg-rag-green/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="h-4 w-4 shrink-0" /> Password changed
+                successfully!
+              </div>
+            )}
+
+            <Button type="submit" disabled={loading}>
+              {loading ? "Saving…" : "Save New Password"}
+            </Button>
+          </form>
+        </Card>
+      </div>
+
+      {/* Sign Out */}
+      <Card>
+        <CardHeader title="Session" subtitle="Manage your active session" />
+        <div className="flex items-center justify-between px-5 pb-5">
+          <div>
+            <p className="text-sm font-medium text-foreground">
+              Sign out of your account
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              You will be redirected to the login page.
+            </p>
+          </div>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={handleLogout}
+            disabled={logoutLoading}
+          >
+            <LogOut className="h-4 w-4" />
+            {logoutLoading ? "Signing out…" : "Sign Out"}
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
