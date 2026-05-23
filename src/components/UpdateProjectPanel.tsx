@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { X, Save, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
+import { doiService, type ApiDOIStage } from "@/services/doiService";
+import { DOI_STAGES } from "@/data/doiData";
 
 const OVERALL_STATUSES = [
   "Yet to Start",
@@ -10,20 +12,17 @@ const OVERALL_STATUSES = [
   "Hold",
   "Cut Over",
 ] as const;
-const RAG_OPTIONS = ["Green", "Amber", "Red"] as const;
 
 const INPUT =
+  "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
+const SELECT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
 const TEXTAREA =
   "w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 resize-none transition-colors";
 
 interface EditState {
   overallStatus: string;
-  rag: string;
   plannedStart: string;
-  cutoverDate: string;
-  hypercareStart: string;
-  hypercareEnd: string;
   responsibleHQ: string;
   results: string;
   nextSteps: string;
@@ -33,12 +32,10 @@ interface EditState {
 interface UpdateProjectPanelProps {
   project: {
     id: string;
+    apiId: number;
+    serviceArea: string;
     overallStatus: string;
-    rag: string;
     plannedStart: string;
-    cutoverDate: string;
-    hypercareStart: string;
-    hypercareEnd: string;
     responsibleSSC: string;
     responsibleHQ: string;
     results: string[];
@@ -60,13 +57,12 @@ export function UpdateProjectPanel({
   const [mounted, setMounted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [doiStages, setDoiStages] = useState<ApiDOIStage[]>([]);
+  const [togglingWf, setTogglingWf] = useState<string | null>(null);
+
   const [form, setForm] = useState<EditState>({
     overallStatus: project.overallStatus ?? "",
-    rag: project.rag ?? "",
     plannedStart: project.plannedStart ?? "",
-    cutoverDate: project.cutoverDate ?? "",
-    hypercareStart: project.hypercareStart ?? "",
-    hypercareEnd: project.hypercareEnd ?? "",
     responsibleHQ: project.responsibleHQ ?? "",
     results: Array.isArray(project.results) ? project.results.join("\n") : "",
     nextSteps: Array.isArray(project.nextSteps)
@@ -85,11 +81,7 @@ export function UpdateProjectPanel({
     if (!open) return;
     setForm({
       overallStatus: project.overallStatus ?? "",
-      rag: project.rag ?? "",
       plannedStart: project.plannedStart ?? "",
-      cutoverDate: project.cutoverDate ?? "",
-      hypercareStart: project.hypercareStart ?? "",
-      hypercareEnd: project.hypercareEnd ?? "",
       responsibleHQ: project.responsibleHQ ?? "",
       results: Array.isArray(project.results) ? project.results.join("\n") : "",
       nextSteps: Array.isArray(project.nextSteps)
@@ -100,7 +92,12 @@ export function UpdateProjectPanel({
         : "",
     });
     setSaved(false);
-  }, [open, project]);
+    // Load DOI stages
+    doiService
+      .getAllStages(project.apiId)
+      .then(setDoiStages)
+      .catch(console.error);
+  }, [open, project.apiId]);
 
   useEffect(() => {
     if (!open) return;
@@ -123,11 +120,7 @@ export function UpdateProjectPanel({
     try {
       await onSave?.({
         overallStatus: form.overallStatus,
-        rag: form.rag,
         plannedStart: form.plannedStart,
-        cutoverDate: form.cutoverDate,
-        hypercareStart: form.hypercareStart,
-        hypercareEnd: form.hypercareEnd,
         responsibleHQ: form.responsibleHQ,
         results: form.results.split("\n").filter(Boolean),
         nextSteps: form.nextSteps.split("\n").filter(Boolean),
@@ -142,10 +135,34 @@ export function UpdateProjectPanel({
     }
   };
 
+  const handleToggleWorkflow = async (
+    stageKey: string,
+    workflowSeq: number,
+    currentValue: boolean
+  ) => {
+    const key = `${stageKey}-${workflowSeq}`;
+    setTogglingWf(key);
+    try {
+      await doiService.toggleWorkflow(
+        project.apiId,
+        stageKey,
+        workflowSeq,
+        !currentValue
+      );
+      const updated = await doiService.getAllStages(project.apiId);
+      setDoiStages(updated);
+    } catch (e) {
+      console.error("Toggle failed", e);
+    } finally {
+      setTogglingWf(null);
+    }
+  };
+
   if (!mounted) return null;
 
   return createPortal(
     <>
+      {/* Backdrop */}
       <div
         aria-hidden="true"
         onClick={onClose}
@@ -156,12 +173,14 @@ export function UpdateProjectPanel({
             : "opacity-0 pointer-events-none"
         )}
       />
+
+      {/* Drawer */}
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Update Project"
         className={cn(
-          "fixed top-0 right-0 bottom-0 z-50 w-full sm:w-[480px]",
+          "fixed top-0 right-0 bottom-0 z-50 w-full sm:w-[520px]",
           "flex flex-col bg-card shadow-2xl",
           "transition-transform duration-300 ease-in-out",
           open ? "translate-x-0" : "translate-x-full"
@@ -186,38 +205,23 @@ export function UpdateProjectPanel({
           </button>
         </div>
 
-        {/* Body */}
+        {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
+          {/* Status */}
           <Section title="Status">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Overall Status">
                 <select
                   value={form.overallStatus}
                   onChange={(e) => set("overallStatus", e.target.value)}
-                  className={INPUT}
+                  className={SELECT}
                 >
                   {OVERALL_STATUSES.map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>
               </Field>
-              <Field label="RAG">
-                <select
-                  value={form.rag}
-                  onChange={(e) => set("rag", e.target.value)}
-                  className={INPUT}
-                >
-                  {RAG_OPTIONS.map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          </Section>
-
-          <Section title="Key Dates">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Planned Start">
+              <Field label="Planned Start at SSC">
                 <input
                   type="date"
                   value={form.plannedStart}
@@ -225,36 +229,10 @@ export function UpdateProjectPanel({
                   className={INPUT}
                 />
               </Field>
-              <Field label="Cutover Date">
-                <input
-                  type="date"
-                  value={form.cutoverDate}
-                  min={form.plannedStart}
-                  onChange={(e) => set("cutoverDate", e.target.value)}
-                  className={INPUT}
-                />
-              </Field>
-              <Field label="Hypercare Start">
-                <input
-                  type="date"
-                  value={form.hypercareStart}
-                  min={form.cutoverDate}
-                  onChange={(e) => set("hypercareStart", e.target.value)}
-                  className={INPUT}
-                />
-              </Field>
-              <Field label="Hypercare End">
-                <input
-                  type="date"
-                  value={form.hypercareEnd}
-                  min={form.hypercareStart}
-                  onChange={(e) => set("hypercareEnd", e.target.value)}
-                  className={INPUT}
-                />
-              </Field>
             </div>
           </Section>
 
+          {/* Ownership */}
           <Section title="Ownership">
             <Field label="Responsible HQ">
               <input
@@ -267,6 +245,95 @@ export function UpdateProjectPanel({
             </Field>
           </Section>
 
+          {/* DOI Workflows */}
+          <Section title="DOI Workflows">
+            <p className="mb-3 text-xs text-muted-foreground">
+              Toggle workflow completion for each DOI stage.
+            </p>
+            <div className="space-y-4">
+              {DOI_STAGES.map((stageDef) => {
+                const apiStage = doiStages.find(
+                  (s) => s.stage_key === stageDef.key
+                );
+                const workflows = apiStage?.workflows ?? [];
+                const done = workflows.filter((w) => w.is_completed).length;
+                const total = workflows.length;
+
+                return (
+                  <div
+                    key={stageDef.key}
+                    className="rounded-xl border border-border overflow-hidden"
+                  >
+                    {/* Stage header */}
+                    <div className="flex items-center justify-between bg-surface px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                          DOI {stageDef.stage}
+                        </span>
+                        <span className="text-[11px] font-semibold text-foreground">
+                          {stageDef.title}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-medium text-muted-foreground">
+                        {done}/{total} complete
+                      </span>
+                    </div>
+
+                    {/* Workflow rows */}
+                    {workflows.length === 0 ? (
+                      <div className="px-4 py-3 text-xs text-muted-foreground">
+                        No workflows loaded.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-border">
+                        {workflows.map((wf) => {
+                          const key = `${stageDef.key}-${wf.workflow_seq}`;
+                          const isToggling = togglingWf === key;
+                          return (
+                            <label
+                              key={wf.workflow_seq}
+                              className={cn(
+                                "flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors",
+                                wf.is_completed
+                                  ? "bg-rag-green/5"
+                                  : "hover:bg-muted/30"
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={wf.is_completed}
+                                disabled={isToggling}
+                                onChange={() =>
+                                  handleToggleWorkflow(
+                                    stageDef.key,
+                                    wf.workflow_seq,
+                                    wf.is_completed
+                                  )
+                                }
+                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-brand focus:ring-ring/30"
+                              />
+                              <span
+                                className={cn(
+                                  "text-xs leading-relaxed",
+                                  wf.is_completed
+                                    ? "text-muted-foreground line-through"
+                                    : "text-foreground"
+                                )}
+                              >
+                                {wf.workflow_label}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </Section>
+
+          {/* Narrative */}
           <Section title="Narrative Update">
             <div className="space-y-3">
               <NarrativeField

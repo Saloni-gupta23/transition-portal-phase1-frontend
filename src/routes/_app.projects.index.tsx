@@ -31,7 +31,6 @@ export const Route = createFileRoute("/_app/projects/")({
   component: ProjectsPage,
 });
 
-// Map ApiTransition to the shape ProjectsTable/ProjectRow expects
 function mapTransition(t: ApiTransition) {
   return {
     id: String(t.id),
@@ -85,7 +84,6 @@ function ProjectsPage() {
 
   const sscType = routeSSCType ?? "ALL";
 
-  // Load transitions
   const loadTransitions = useCallback(async () => {
     setLoading(true);
     try {
@@ -106,7 +104,6 @@ function ProjectsPage() {
     loadTransitions();
   }, [loadTransitions]);
 
-  // Load DOI stages for a transition when expanded
   const loadDoiStages = useCallback(
     async (transitionId: number) => {
       if (doiStagesCache[transitionId]) return;
@@ -120,7 +117,6 @@ function ProjectsPage() {
     [doiStagesCache]
   );
 
-  // When a stage column is expanded, load DOI data for all visible transitions
   useEffect(() => {
     if (!expandedStage) return;
     transitions.forEach((t) => loadDoiStages(t.id));
@@ -133,15 +129,11 @@ function ProjectsPage() {
     ? (DOI_COLUMNS.find((s) => s.key === expandedStage) ?? null)
     : null;
 
-  // Build activeStageData from DOI stages cache — use first transition's stage as template
-  // since workflow labels are the same across all transitions
   const activeStageData = useMemo(() => {
     if (!expandedStage) return null;
-    const firstTransitionWithStages = Object.values(doiStagesCache)[0];
-    if (!firstTransitionWithStages) return null;
-    const stage = firstTransitionWithStages.find(
-      (s) => s.stage_key === expandedStage
-    );
+    const firstStages = Object.values(doiStagesCache)[0];
+    if (!firstStages) return null;
+    const stage = firstStages.find((s) => s.stage_key === expandedStage);
     if (!stage) return null;
     return {
       workPackages: stage.workflows.map((wf) => ({
@@ -156,7 +148,6 @@ function ProjectsPage() {
     ? (DOI_STAGES.find((s) => s.key === expandedStage)?.title ?? null)
     : null;
 
-  // Check if a workflow is completed for a given project+stage
   const isWorkPackageChecked = useCallback(
     (projectId: string, stageKey: string, wpId: number): boolean => {
       const apiId = Number(projectId);
@@ -170,7 +161,6 @@ function ProjectsPage() {
     [doiStagesCache]
   );
 
-  // Toggle workflow via API
   const toggleWorkPackage = useCallback(
     async (projectId: string, stageKey: string, wpId: number) => {
       const apiId = Number(projectId);
@@ -209,7 +199,7 @@ function ProjectsPage() {
         );
       } catch (e) {
         console.error("Toggle failed", e);
-        // Revert on error
+        // Revert
         setDoiStagesCache((prev) => {
           const prevStages = prev[apiId] ?? [];
           return {
@@ -234,7 +224,6 @@ function ProjectsPage() {
     [doiStagesCache]
   );
 
-  // Open cell editor
   function openEditor(
     projectId: string,
     field: EditableField,
@@ -251,19 +240,16 @@ function ProjectsPage() {
     });
   }
 
-  // Save inline cell edit via API
   async function handleSaveEdit(value: string) {
     if (!editState) return;
-
     const apiId = Number(editState.projectId);
 
-    // Map frontend field names to backend field names
     const fieldMap: Record<EditableField, string> = {
       unit: "unit",
       vertical: "vertical",
       serviceArea: "service_area",
       jobPosition: "job_position",
-      responsibleSSC: "responsible_hq_name", // mapped to HQ name for now
+      responsibleSSC: "responsible_hq_name",
       responsibleHQ: "responsible_hq_name",
       requiredFTE: "required_fte",
       capacityType: "capacity_type",
@@ -282,7 +268,6 @@ function ProjectsPage() {
         [backendField]:
           editState.field === "requiredFTE" ? Number(value || 0) : value,
       });
-      // Refresh transitions
       await loadTransitions();
     } catch (e) {
       console.error("Update failed", e);
@@ -315,7 +300,10 @@ function ProjectsPage() {
           </div>
         ) : projects.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
-            <p className="text-sm">No transitions found.</p>
+            <p className="text-sm font-medium">No transitions found.</p>
+            <p className="mt-1 text-xs">
+              Create your first transition to get started.
+            </p>
           </div>
         ) : (
           <ProjectsTable
@@ -338,6 +326,7 @@ function ProjectsPage() {
         open={!!editState}
         title="Update field"
         label={editState?.label ?? ""}
+        field={editState?.field ?? ""}
         initialValue={editState?.value ?? ""}
         inputType={editState?.inputType ?? "text"}
         onClose={() => setEditState(null)}
