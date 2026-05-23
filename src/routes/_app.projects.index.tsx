@@ -27,6 +27,7 @@ export const Route = createFileRoute("/_app/projects/")({
       search.sscType === "ITSSC"
         ? (search.sscType as SSCType)
         : "ALL",
+    q: typeof search.q === "string" ? search.q : "",
   }),
   component: ProjectsPage,
 });
@@ -68,21 +69,25 @@ function mapTransition(t: ApiTransition) {
 function ProjectsPage() {
   const { user } = useAuth();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { sscType: routeSSCType } = Route.useSearch();
-  const visibleFilter = visibleSSCFilter(user?.role);
+  const { sscType: routeSSCType, q: routeQ } = Route.useSearch();
 
   const [transitions, setTransitions] = useState<ApiTransition[]>([]);
   const [loading, setLoading] = useState(true);
   const [doiStagesCache, setDoiStagesCache] = useState<
     Record<number, ApiDOIStage[]>
   >({});
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(routeQ ?? "");
   const [status, setStatus] = useState<string>("ALL");
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const [editState, setEditState] = useState<EditState>(null);
   const [doiRefresh, setDoiRefresh] = useState(0);
 
   const sscType = routeSSCType ?? "ALL";
+
+  // Sync search query from URL (from header search)
+  useEffect(() => {
+    if (routeQ && routeQ !== query) setQuery(routeQ);
+  }, [routeQ]);
 
   const loadTransitions = useCallback(async () => {
     setLoading(true);
@@ -169,7 +174,6 @@ function ProjectsPage() {
       const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
       const currentlyChecked = wf?.is_completed ?? false;
 
-      // Optimistic update
       setDoiStagesCache((prev) => {
         const prevStages = prev[apiId] ?? [];
         return {
@@ -199,7 +203,6 @@ function ProjectsPage() {
         );
       } catch (e) {
         console.error("Toggle failed", e);
-        // Revert
         setDoiStagesCache((prev) => {
           const prevStages = prev[apiId] ?? [];
           return {
@@ -243,7 +246,6 @@ function ProjectsPage() {
   async function handleSaveEdit(value: string) {
     if (!editState) return;
     const apiId = Number(editState.projectId);
-
     const fieldMap: Record<EditableField, string> = {
       unit: "unit",
       vertical: "vertical",
@@ -256,13 +258,11 @@ function ProjectsPage() {
       plannedStart: "planned_start_date",
       hypercareEnd: "hypercare_end_date",
     };
-
     const backendField = fieldMap[editState.field];
     if (!backendField) {
       setEditState(null);
       return;
     }
-
     try {
       await transitionService.update(apiId, {
         [backendField]:
@@ -281,7 +281,6 @@ function ProjectsPage() {
         title="Dashboard"
         subtitle="Transition master list across SSC projects"
       />
-
       <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-card">
         <ProjectsToolbar
           query={query}
@@ -293,7 +292,6 @@ function ProjectsPage() {
           status={status}
           onStatusChange={setStatus}
         />
-
         {loading ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="h-6 w-6 animate-spin text-brand" />
@@ -301,9 +299,7 @@ function ProjectsPage() {
         ) : projects.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
             <p className="text-sm font-medium">No transitions found.</p>
-            <p className="mt-1 text-xs">
-              Create your first transition to get started.
-            </p>
+            <p className="mt-1 text-xs">Try a different search or filter.</p>
           </div>
         ) : (
           <ProjectsTable
@@ -321,7 +317,6 @@ function ProjectsPage() {
           />
         )}
       </div>
-
       <DashboardCellEditor
         open={!!editState}
         title="Update field"

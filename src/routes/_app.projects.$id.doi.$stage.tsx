@@ -6,23 +6,16 @@ import {
   ClipboardList,
   FileText,
   Lock,
-  Target,
+  Loader2,
 } from "lucide-react";
-import { PROJECTS } from "@/data/mock";
 import {
   DOI_STAGES,
   getStageByKey,
   STAGE_GRADIENT,
   STAGE_SOFT_COLORS,
 } from "@/data/doiData";
-import {
-  getStagePageData,
-  loadStageData,
-  saveStageData,
-} from "@/data/doiStageData";
 import { PageHeader } from "@/components/AppLayout";
 import { useAuth, canEdit } from "@/lib/auth";
-import { Card } from "@/components/ui-kit";
 import { DOIStageToast } from "@/components/doi/DOIStageToast";
 import { DOIStageTimeline } from "@/components/doi/DOIStageTimeline";
 import { DOIStageHeader } from "@/components/doi/DOIStageHeader";
@@ -30,11 +23,8 @@ import { DOIStageChecklist } from "@/components/doi/DOIStageChecklist";
 import { DOIStageQuickNav } from "@/components/doi/DOIStageQuickNav";
 import { DOIStageActionBar } from "@/components/doi/DOIStageActionBar";
 import { DOINarrativeField } from "@/components/doi/DOINarrativeField";
-import {
-  buildDOIStageFormData,
-  getCompletionPct,
-  getSeededNarratives,
-} from "@/lib/doiStagePage";
+import { doiService, type ApiDOIStage } from "@/services/doiService";
+import { getStagePageData } from "@/data/doiStageData";
 
 export const Route = createFileRoute("/_app/projects/$id/doi/$stage")({
   component: DOIStagePage,
@@ -46,51 +36,48 @@ function DOIStagePage() {
   const navigate = useNavigate();
   const editable = canEdit(user?.role);
 
-  const project = PROJECTS.find((p) => p.id === id);
   const stageDef = getStageByKey(stageKey);
   const stagePageData = getStagePageData(stageKey);
 
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
-  const [startDate, setStartDate] = useState(
-    new Date().toISOString().split("T")[0]
-  );
+  const [apiStage, setApiStage] = useState<ApiDOIStage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [results, setResults] = useState("");
   const [nextSteps, setNextSteps] = useState("");
   const [criticalPoints, setCriticalPoints] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [saveAnim, setSaveAnim] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
+  const [saveAnim, setSaveAnim] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const stage = await doiService.getStage(id, stageKey);
+      setApiStage(stage);
+      setStartDate(stage.start_date ?? "");
+      setEndDate(stage.end_date ?? "");
+      setResults(stage.results_text ?? "");
+      setNextSteps(stage.next_steps_text ?? "");
+      setCriticalPoints(stage.critical_points_text ?? "");
+    } catch (e) {
+      console.error("Failed to load stage", e);
+    } finally {
+      setLoading(false);
+    }
+  }, [id, stageKey]);
 
   useEffect(() => {
-    if (!project || !stagePageData) return;
-
-    const stored = loadStageData(id, stageKey);
-
-    if (stored) {
-      if (stored.checked) setChecked(stored.checked);
-      if (stored.startDate) setStartDate(stored.startDate);
-      if (stored.endDate) setEndDate(stored.endDate);
-      if (stored.results !== undefined) setResults(stored.results);
-      if (stored.nextSteps !== undefined) setNextSteps(stored.nextSteps);
-      if (stored.criticalPoints !== undefined) {
-        setCriticalPoints(stored.criticalPoints);
-      }
-    } else {
-      const seeded = getSeededNarratives(project);
-      setResults(seeded.results);
-      setNextSteps(seeded.nextSteps);
-      setCriticalPoints(seeded.criticalPoints);
-    }
-  }, [id, stageKey, project, stagePageData]);
+    load();
+  }, [load]);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     setToastVisible(true);
   }, []);
 
-  if (!project || !stageDef || !stagePageData) {
+  if (!stageDef || !stagePageData) {
     return (
       <div className="rounded-xl border border-border bg-card p-12 text-center">
         <h2 className="text-lg font-semibold">Stage not found</h2>
@@ -105,74 +92,96 @@ function DOIStagePage() {
     );
   }
 
-  const workPackages = stagePageData.workPackages;
-  const totalItems = workPackages.length;
-  const { checkedCount, completionPct } = getCompletionPct(checked, totalItems);
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
+      </div>
+    );
+  }
+
+  const workflows = apiStage?.workflows ?? [];
+  const totalItems = workflows.length;
+  const checkedCount = workflows.filter((w) => w.is_completed).length;
+  const completionPct =
+    totalItems > 0 ? Math.round((checkedCount / totalItems) * 100) : 0;
 
   const accentGradient = STAGE_GRADIENT[stageDef.accent];
   const softColor = STAGE_SOFT_COLORS[stageDef.accent];
 
-  function handleToggle(wpId: number) {
-    if (!editable) return;
-    setChecked((prev) => ({ ...prev, [wpId]: !prev[wpId] }));
-    setSaved(false);
+  // Build workPackages from real API workflows
+  const workPackages = workflows.map((wf) => ({
+    id: wf.workflow_seq,
+    label: wf.workflow_label,
+    description:
+      stagePageData.workPackages.find((wp) => wp.id === wf.workflow_seq)
+        ?.description ?? "",
+  }));
+
+  // Build checked map from API
+  const checked: Record<number, boolean> = {};
+  workflows.forEach((wf) => {
+    checked[wf.workflow_seq] = wf.is_completed;
+  });
+
+  async function handleToggle(wpId: number) {
+    if (!editable || !apiStage) return;
+    const current = checked[wpId] ?? false;
+    try {
+      await doiService.toggleWorkflow(Number(id), stageKey, wpId, !current);
+      await load();
+      setSaved(false);
+    } catch (e) {
+      console.error("Toggle failed", e);
+    }
   }
 
-  function handleSave() {
-    saveStageData(
-      id,
-      stageKey,
-      buildDOIStageFormData({
-        checked,
-        startDate,
-        endDate,
-        results,
-        nextSteps,
-        criticalPoints,
-      })
-    );
-
-    setSaved(true);
-    setSaveAnim(true);
-    showToast("Draft saved successfully");
-    setTimeout(() => setSaveAnim(false), 1500);
+  async function handleSave() {
+    try {
+      await doiService.updateStage(Number(id), stageKey, {
+        start_date: startDate || undefined,
+        end_date: endDate || undefined,
+        results_text: results || undefined,
+        next_steps_text: nextSteps || undefined,
+        critical_points_text: criticalPoints || undefined,
+      });
+      setSaved(true);
+      setSaveAnim(true);
+      showToast("Draft saved successfully");
+      setTimeout(() => setSaveAnim(false), 1500);
+    } catch (e) {
+      console.error("Save failed", e);
+    }
   }
 
-  function handleSubmit() {
-    saveStageData(
-      id,
-      stageKey,
-      buildDOIStageFormData({
-        checked,
-        startDate,
-        endDate,
-        results,
-        nextSteps,
-        criticalPoints,
-      })
-    );
-
-    showToast(`${stageDef.title} submitted!`);
-
-    setTimeout(() => {
-      if (stagePageData.nextRoute) {
-        navigate({
-          to: "/projects/$id/doi/$stage",
-          params: { id, stage: stagePageData.nextRoute },
-        });
-      } else {
-        navigate({ to: "/projects/$id", params: { id } });
-      }
-    }, 1200);
+  async function handleSubmit() {
+    await handleSave();
+    try {
+      await doiService.submitStage(Number(id), stageKey);
+      showToast(`${stageDef.title} submitted!`);
+      setTimeout(() => {
+        if (stagePageData.nextRoute) {
+          navigate({
+            to: "/projects/$id/doi/$stage",
+            params: { id, stage: stagePageData.nextRoute },
+          });
+        } else {
+          navigate({ to: "/projects/$id", params: { id } });
+        }
+      }, 1200);
+    } catch (e) {
+      console.error("Submit failed", e);
+    }
   }
 
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader
         title={`DOI · ${stageDef.title}`}
-        subtitle={project.serviceArea}
+        subtitle={`Transition #${id}`}
       />
 
+      {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link to="/projects" className="hover:text-foreground">
           Projects
@@ -183,7 +192,7 @@ function DOIStagePage() {
           params={{ id }}
           className="hover:text-foreground"
         >
-          {project.serviceArea}
+          Transition #{id}
         </Link>
         <span>/</span>
         <span className="font-medium text-foreground">
@@ -191,6 +200,7 @@ function DOIStagePage() {
         </span>
       </div>
 
+      {/* Timeline */}
       <DOIStageTimeline
         id={id}
         stageKey={stageKey}
@@ -198,6 +208,7 @@ function DOIStagePage() {
         accentGradient={accentGradient}
       />
 
+      {/* Header card with progress ring + dates */}
       <DOIStageHeader
         stageKey={stageKey}
         stageNumber={stageDef.stage}
@@ -222,6 +233,7 @@ function DOIStagePage() {
         }}
       />
 
+      {/* Workflow checklist */}
       <DOIStageChecklist
         workPackages={workPackages}
         checked={checked}
@@ -234,6 +246,7 @@ function DOIStagePage() {
         onToggle={handleToggle}
       />
 
+      {/* Narratives */}
       <div>
         <div className="mb-3 flex items-center gap-2">
           <FileText className="h-4 w-4 text-muted-foreground" />
@@ -244,10 +257,9 @@ function DOIStagePage() {
             </span>
           )}
         </div>
-
         <div className="grid gap-4 lg:grid-cols-3">
           <DOINarrativeField
-            icon={<Target className="h-4 w-4" />}
+            icon={<FileText className="h-4 w-4" />}
             title="Results since last update"
             accent="success"
             value={results}
@@ -285,12 +297,14 @@ function DOIStagePage() {
         </div>
       </div>
 
+      {/* Quick nav between all DOI stages */}
       <DOIStageQuickNav
         id={id}
         stageKey={stageKey}
         currentStageNumber={stageDef.stage}
       />
 
+      {/* Action bar — save / submit / prev / next */}
       <DOIStageActionBar
         id={id}
         prevRoute={stagePageData.prevRoute}
@@ -302,6 +316,7 @@ function DOIStagePage() {
         onSubmit={handleSubmit}
       />
 
+      {/* Toast notification */}
       <DOIStageToast
         message={toastMsg}
         visible={toastVisible}

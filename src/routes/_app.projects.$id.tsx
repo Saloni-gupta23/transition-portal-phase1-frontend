@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
-import { ArrowLeft, Download, Edit3, Share2, Loader2 } from "lucide-react";
+import { ArrowLeft, Edit3, Loader2 } from "lucide-react";
 import { Button, Card, CardHeader, StatusDot } from "@/components/ui-kit";
 import { DOIPanel } from "@/components/DOIPanel";
 import { UpdateProjectPanel } from "@/components/UpdateProjectPanel";
@@ -30,7 +30,6 @@ function mapToProject(t: ApiTransition, doiStages: ApiDOIStage[]) {
         | "red",
     }))
   );
-
   return {
     id: String(t.id),
     apiId: t.id,
@@ -68,7 +67,6 @@ function stageStartMonth(stage: ApiDOIStage): number {
   if (!stage.start_date) return 0;
   return new Date(stage.start_date).getMonth();
 }
-
 function stageEndMonth(stage: ApiDOIStage): number {
   if (!stage.end_date) return stageStartMonth(stage) + 1;
   return Math.min(new Date(stage.end_date).getMonth() + 1, 12);
@@ -133,7 +131,7 @@ function ProjectDetail() {
   return (
     <>
       <div className="space-y-6">
-        {/* ── Header ── */}
+        {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <Link
@@ -151,12 +149,6 @@ function ProjectDetail() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm">
-              <Share2 className="h-4 w-4" /> Share
-            </Button>
-            <Button variant="outline" size="sm">
-              <Download className="h-4 w-4" /> Export
-            </Button>
             {editable && (
               <Button size="sm" onClick={() => setUpdateOpen(true)}>
                 <Edit3 className="h-4 w-4" /> Update
@@ -165,7 +157,7 @@ function ProjectDetail() {
           </div>
         </div>
 
-        {/* ── Info Grid ── */}
+        {/* Info grid */}
         <Card>
           <div className="overflow-x-auto">
             <div className="min-w-[1400px]">
@@ -207,10 +199,10 @@ function ProjectDetail() {
           </div>
         </Card>
 
-        {/* ── DOI Panel ── */}
+        {/* DOI Panel */}
         <DOIPanel project={project} doiStages={doiStages} onRefresh={load} />
 
-        {/* ── Narratives ── */}
+        {/* Narratives */}
         <div className="grid gap-4 lg:grid-cols-3">
           <NarrativeCard
             title="Results since last update"
@@ -241,7 +233,7 @@ function ProjectDetail() {
           />
         </div>
 
-        {/* ── Team & Key Dates ── */}
+        {/* Team & Dates */}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader title="Team" />
@@ -273,7 +265,6 @@ function ProjectDetail() {
         </div>
       </div>
 
-      {/* ── Update Drawer ── */}
       {editable && (
         <UpdateProjectPanel
           project={project}
@@ -281,12 +272,7 @@ function ProjectDetail() {
           onClose={() => setUpdateOpen(false)}
           onSave={async (updated) => {
             await transitionService.update(transition.id, {
-              unit: updated.unit,
-              vertical: updated.vertical,
-              service_area: updated.serviceArea,
-              job_position: updated.jobPosition,
               overall_status: updated.overallStatus,
-              rag_status: updated.rag,
               planned_start_date: updated.plannedStart,
               cutover_date: updated.cutoverDate,
               hypercare_start_date: updated.hypercareStart,

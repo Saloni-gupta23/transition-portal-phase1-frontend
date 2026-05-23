@@ -1,10 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useEffect, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Plus,
-  Bell,
-  Search,
   ChevronsLeft,
   ChevronsRight,
   LogOut,
@@ -12,11 +10,14 @@ import {
   Monitor,
   Users,
   Settings,
+  Search,
 } from "lucide-react";
 import { PhoenixLogo } from "./PhoenixLogo";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
-import { ROLE_LABEL, PROJECTS, type SSCType } from "@/data/mock";
+import { ROLE_LABEL, type SSCType } from "@/data/mock";
 import type { Role } from "@/lib/auth";
+import { transitionService } from "@/services/transitionService";
+import { useNavigate } from "@tanstack/react-router";
 
 interface NavItem {
   to: string;
@@ -41,12 +42,7 @@ const NAV: NavItem[] = [
     ],
     dividerBefore: true,
   },
-  {
-    to: "/settings",
-    label: "Settings",
-    icon: Settings,
-    dividerBefore: true,
-  },
+  { to: "/settings", label: "Settings", icon: Settings, dividerBefore: true },
 ];
 
 function getVisibleSSCOptions(role?: Role): SSCType[] {
@@ -64,47 +60,74 @@ function getSSCMeta(option: SSCType) {
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const location = useRouterState({ select: (s) => s.location });
   const path = location.pathname;
   const currentSSC = (location.search as { sscType?: SSCType }).sscType;
   const [collapsed, setCollapsed] = useState(false);
-
-  const items = NAV.filter(
-    (n) => !n.roles || (user && n.roles.includes(user.role))
-  );
+  const [sscCounts, setSscCounts] = useState<Record<SSCType, number>>({
+    TSSC: 0,
+    CSSC: 0,
+    ITSSC: 0,
+  });
+  const [searchQuery, setSearchQuery] = useState("");
 
   const sscOptions = useMemo(
     () => getVisibleSSCOptions(user?.role),
     [user?.role]
   );
+  const visibleFilter = visibleSSCFilter(user?.role);
 
-  const sscScope = visibleSSCFilter(user?.role);
+  // Load real SSC counts from API
+  useEffect(() => {
+    const loadCounts = async () => {
+      try {
+        const allTypes: SSCType[] =
+          visibleFilter === "ALL"
+            ? ["TSSC", "CSSC", "ITSSC"]
+            : [visibleFilter as SSCType];
 
-  const sscCounts = useMemo(() => {
-    const visibleProjects = PROJECTS.filter((p) =>
-      sscScope === "ALL" ? true : p.sscType === sscScope
-    );
-    return {
-      TSSC: visibleProjects.filter((p) => p.sscType === "TSSC").length,
-      CSSC: visibleProjects.filter((p) => p.sscType === "CSSC").length,
-      ITSSC: visibleProjects.filter((p) => p.sscType === "ITSSC").length,
-    } as Record<SSCType, number>;
-  }, [sscScope]);
+        const counts: Record<SSCType, number> = { TSSC: 0, CSSC: 0, ITSSC: 0 };
+        await Promise.all(
+          allTypes.map(async (type) => {
+            const data = await transitionService.getAll({ ssc_type: type });
+            counts[type] = data.length;
+          })
+        );
+        setSscCounts(counts);
+      } catch (e) {
+        console.error("Failed to load SSC counts", e);
+      }
+    };
+    loadCounts();
+  }, [visibleFilter]);
+
+  const items = NAV.filter(
+    (n) => !n.roles || (user && n.roles.includes(user.role))
+  );
 
   const handleLogout = async () => {
     await logout();
     window.location.href = "/login";
   };
 
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    navigate({
+      to: "/projects",
+      search: { q: searchQuery.trim() } as any,
+    });
+  };
+
   return (
     <div className="flex min-h-screen w-full bg-background">
-      {/* ── Sidebar ── */}
+      {/* Sidebar */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-all duration-200 md:flex ${
           collapsed ? "w-16" : "w-64"
         }`}
       >
-        {/* Logo row */}
         <div className="flex h-16 items-center justify-between px-4">
           {!collapsed && <PhoenixLogo />}
           <button
@@ -120,7 +143,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-2 py-2">
           {items.map((it, idx) => {
             const isSettings = it.to === "/settings";
@@ -129,18 +151,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
               : it.to === "/projects"
                 ? path === "/projects" && !currentSSC
                 : path === it.to || path.startsWith(it.to);
-
             const Icon = it.icon;
             const isDashboard = idx === 0;
 
             return (
               <div key={it.to}>
-                {/* Divider before certain items */}
-                {it.dividerBefore && !collapsed && (
-                  <div className="my-2 border-t border-border" />
-                )}
-                {it.dividerBefore && collapsed && (
-                  <div className="my-2 border-t border-border mx-2" />
+                {it.dividerBefore && (
+                  <div
+                    className={`my-2 border-t border-border ${collapsed ? "mx-2" : ""}`}
+                  />
                 )}
 
                 <Link
@@ -158,7 +177,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   {!collapsed && <span className="truncate">{it.label}</span>}
                 </Link>
 
-                {/* Service Centers section — only after Dashboard */}
+                {/* SSC section after Dashboard */}
                 {isDashboard && !collapsed && (
                   <div className="mb-1 mt-3 border-t border-border pt-3">
                     <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -170,7 +189,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         const OptionIcon = meta.icon;
                         const optionActive =
                           path === "/projects" && currentSSC === option;
-                        const count = sscCounts[option];
                         return (
                           <Link
                             key={option}
@@ -183,9 +201,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                             }`}
                           >
                             <span
-                              className={`flex h-8 w-8 items-center justify-center rounded-md ${
-                                optionActive ? "bg-white/70" : "bg-muted/70"
-                              }`}
+                              className={`flex h-8 w-8 items-center justify-center rounded-md ${optionActive ? "bg-white/70" : "bg-muted/70"}`}
                             >
                               <OptionIcon className="h-4 w-4" />
                             </span>
@@ -197,7 +213,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                                   : "bg-muted text-foreground/70"
                               }`}
                             >
-                              {count}
+                              {sscCounts[option]}
                             </span>
                           </Link>
                         );
@@ -206,7 +222,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   </div>
                 )}
 
-                {/* Collapsed SSC icons after Dashboard */}
                 {isDashboard && collapsed && (
                   <div className="mt-2 space-y-1">
                     {sscOptions.map((option) => {
@@ -237,7 +252,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        {/* Footer */}
         {!collapsed && (
           <div className="border-t border-border p-3 text-xs text-muted-foreground">
             <div className="font-medium text-foreground">v1.0 · India SSC</div>
@@ -246,23 +260,28 @@ export function AppLayout({ children }: { children: ReactNode }) {
         )}
       </aside>
 
-      {/* ── Main ── */}
+      {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Header */}
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur md:px-6">
           <div className="md:hidden">
             <PhoenixLogo />
           </div>
-          <div className="relative hidden max-w-md flex-1 md:block">
+
+          {/* Functional search bar */}
+          <form
+            onSubmit={handleSearch}
+            className="relative hidden max-w-md flex-1 md:block"
+          >
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
-              placeholder="Search projects, risks, users…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search transitions…"
               className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
             />
-          </div>
+          </form>
 
           <div className="ml-auto flex items-center gap-2">
-            {/* Role badge */}
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium">
               <span className="hidden sm:inline text-muted-foreground">
                 Role:
@@ -271,14 +290,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 {user ? (ROLE_LABEL[user.role] ?? user.role) : ""}
               </span>
             </div>
-
-            <button
-              className="relative rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Notifications"
-            >
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand" />
-            </button>
 
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-hero text-[11px] font-semibold text-brand-foreground">
