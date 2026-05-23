@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X, Save, CheckCircle2 } from "lucide-react";
+import { X, Save, CheckCircle2, Bold, Italic, Palette } from "lucide-react";
 import { Button } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { doiService, type ApiDOIStage } from "@/services/doiService";
@@ -17,8 +17,16 @@ const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
 const SELECT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
-const TEXTAREA =
-  "w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 resize-none transition-colors";
+
+const COLORS = [
+  { label: "Default", value: "inherit" },
+  { label: "Red", value: "#c0392b" },
+  { label: "Amber", value: "#d97706" },
+  { label: "Green", value: "#16a34a" },
+  { label: "Blue", value: "#2563eb" },
+  { label: "Purple", value: "#7c3aed" },
+  { label: "Gray", value: "#6b7280" },
+];
 
 interface EditState {
   overallStatus: string;
@@ -36,7 +44,6 @@ interface UpdateProjectPanelProps {
     serviceArea: string;
     overallStatus: string;
     plannedStart: string;
-    responsibleSSC: string;
     responsibleHQ: string;
     results: string[];
     nextSteps: string[];
@@ -57,26 +64,24 @@ export function UpdateProjectPanel({
   const [mounted, setMounted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
   const [doiStages, setDoiStages] = useState<ApiDOIStage[]>([]);
   const [togglingWf, setTogglingWf] = useState<string | null>(null);
 
   const [form, setForm] = useState<EditState>({
-    overallStatus: project.overallStatus ?? "",
-    plannedStart: project.plannedStart ?? "",
-    responsibleHQ: project.responsibleHQ ?? "",
-    results: Array.isArray(project.results) ? project.results.join("\n") : "",
-    nextSteps: Array.isArray(project.nextSteps)
-      ? project.nextSteps.join("\n")
-      : "",
-    criticalPoints: Array.isArray(project.criticalPoints)
-      ? project.criticalPoints.join("\n")
-      : "",
+    overallStatus: "",
+    plannedStart: "",
+    responsibleHQ: "",
+    results: "",
+    nextSteps: "",
+    criticalPoints: "",
   });
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // Re-init form every time panel opens — pull fresh values from project prop
   useEffect(() => {
     if (!open) return;
     setForm({
@@ -92,12 +97,12 @@ export function UpdateProjectPanel({
         : "",
     });
     setSaved(false);
-    // Load DOI stages
+    setError("");
     doiService
       .getAllStages(project.apiId)
       .then(setDoiStages)
       .catch(console.error);
-  }, [open, project.apiId]);
+  }, [open, project]);
 
   useEffect(() => {
     if (!open) return;
@@ -117,6 +122,7 @@ export function UpdateProjectPanel({
 
   const handleSave = async () => {
     setSaving(true);
+    setError("");
     try {
       await onSave?.({
         overallStatus: form.overallStatus,
@@ -127,9 +133,14 @@ export function UpdateProjectPanel({
         criticalPoints: form.criticalPoints.split("\n").filter(Boolean),
       });
       setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-    } catch (e) {
-      console.error("Save failed", e);
+      setTimeout(() => {
+        setSaved(false);
+        onClose();
+      }, 1000);
+    } catch (e: unknown) {
+      setError(
+        e instanceof Error ? e.message : "Save failed. Please try again."
+      );
     } finally {
       setSaving(false);
     }
@@ -162,7 +173,6 @@ export function UpdateProjectPanel({
 
   return createPortal(
     <>
-      {/* Backdrop */}
       <div
         aria-hidden="true"
         onClick={onClose}
@@ -173,12 +183,9 @@ export function UpdateProjectPanel({
             : "opacity-0 pointer-events-none"
         )}
       />
-
-      {/* Drawer */}
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Update Project"
         className={cn(
           "fixed top-0 right-0 bottom-0 z-50 w-full sm:w-[520px]",
           "flex flex-col bg-card shadow-2xl",
@@ -199,13 +206,12 @@ export function UpdateProjectPanel({
           <button
             onClick={onClose}
             className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Scrollable body */}
+        {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
           {/* Status */}
           <Section title="Status">
@@ -257,14 +263,11 @@ export function UpdateProjectPanel({
                 );
                 const workflows = apiStage?.workflows ?? [];
                 const done = workflows.filter((w) => w.is_completed).length;
-                const total = workflows.length;
-
                 return (
                   <div
                     key={stageDef.key}
                     className="rounded-xl border border-border overflow-hidden"
                   >
-                    {/* Stage header */}
                     <div className="flex items-center justify-between bg-surface px-4 py-2.5">
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -275,11 +278,9 @@ export function UpdateProjectPanel({
                         </span>
                       </div>
                       <span className="text-[10px] font-medium text-muted-foreground">
-                        {done}/{total} complete
+                        {done}/{workflows.length} complete
                       </span>
                     </div>
-
-                    {/* Workflow rows */}
                     {workflows.length === 0 ? (
                       <div className="px-4 py-3 text-xs text-muted-foreground">
                         No workflows loaded.
@@ -288,7 +289,6 @@ export function UpdateProjectPanel({
                       <div className="divide-y divide-border">
                         {workflows.map((wf) => {
                           const key = `${stageDef.key}-${wf.workflow_seq}`;
-                          const isToggling = togglingWf === key;
                           return (
                             <label
                               key={wf.workflow_seq}
@@ -302,7 +302,7 @@ export function UpdateProjectPanel({
                               <input
                                 type="checkbox"
                                 checked={wf.is_completed}
-                                disabled={isToggling}
+                                disabled={togglingWf === key}
                                 onChange={() =>
                                   handleToggleWorkflow(
                                     stageDef.key,
@@ -310,7 +310,7 @@ export function UpdateProjectPanel({
                                     wf.is_completed
                                   )
                                 }
-                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-brand focus:ring-ring/30"
+                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-brand"
                               />
                               <span
                                 className={cn(
@@ -333,24 +333,24 @@ export function UpdateProjectPanel({
             </div>
           </Section>
 
-          {/* Narrative */}
+          {/* Narrative — plain textarea (sync friendly) */}
           <Section title="Narrative Update">
             <div className="space-y-3">
-              <NarrativeField
+              <NarrativeTextarea
                 label="Results since last update"
                 accent="bg-rag-green"
                 value={form.results}
                 onChange={(v) => set("results", v)}
                 placeholder="One result per line"
               />
-              <NarrativeField
+              <NarrativeTextarea
                 label="Next steps until next update"
                 accent="bg-brand"
                 value={form.nextSteps}
                 onChange={(v) => set("nextSteps", v)}
                 placeholder="One action item per line"
               />
-              <NarrativeField
+              <NarrativeTextarea
                 label="Critical open points & decisions"
                 accent="bg-rag-red"
                 value={form.criticalPoints}
@@ -363,10 +363,11 @@ export function UpdateProjectPanel({
 
         {/* Footer */}
         <div className="shrink-0 border-t border-border px-5 py-4">
+          {error && <p className="mb-2 text-xs text-rag-red">{error}</p>}
           <div className="flex items-center justify-between gap-2">
             {saved ? (
               <span className="flex items-center gap-1.5 text-sm text-rag-green font-medium animate-fade-in">
-                <CheckCircle2 className="h-4 w-4" /> Saved
+                <CheckCircle2 className="h-4 w-4" /> Saved!
               </span>
             ) : (
               <span className="hidden sm:block text-xs text-muted-foreground">
@@ -387,6 +388,38 @@ export function UpdateProjectPanel({
       </aside>
     </>,
     document.body
+  );
+}
+
+function NarrativeTextarea({
+  label,
+  accent,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  accent: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-border">
+      <div className={cn("h-0.5 w-full", accent)} />
+      <div className="px-3 py-2">
+        <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+          {label}
+        </label>
+        <textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          rows={3}
+          className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 resize-none transition-colors"
+        />
+      </div>
+    </div>
   );
 }
 
@@ -420,38 +453,6 @@ function Field({
         {label}
       </label>
       {children}
-    </div>
-  );
-}
-
-function NarrativeField({
-  label,
-  accent,
-  value,
-  onChange,
-  placeholder,
-}: {
-  label: string;
-  accent: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-}) {
-  return (
-    <div className="overflow-hidden rounded-lg border border-border">
-      <div className={cn("h-0.5 w-full", accent)} />
-      <div className="px-3 py-2">
-        <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-          {label}
-        </label>
-        <textarea
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          rows={3}
-          className={TEXTAREA}
-        />
-      </div>
     </div>
   );
 }
