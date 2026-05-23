@@ -1,9 +1,8 @@
-// components/DOIGantt.tsx
 import { Link } from "@tanstack/react-router";
-import type { Project, WorkPackageProgress } from "@/data/mock";
 import { DOI_STAGES, STAGE_GRADIENT } from "@/data/doiData";
 import { StatusDot } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
+import type { ApiDOIStage } from "@/services/doiService";
 
 const MONTHS = [
   "Jan",
@@ -21,142 +20,109 @@ const MONTHS = [
 ];
 const BRAND_TEAL = "#34a8b2";
 
-function barClass(status: string) {
-  switch (status) {
-    case "green":
-      return "bg-[#34a8b2]/70";
-    case "amber":
-      return "bg-rag-amber/70";
-    case "red":
-      return "bg-rag-red/70";
-    default:
-      return "bg-muted";
-  }
-}
-
-function dotStatus(s: string): "green" | "amber" | "red" | "white" {
-  if (s === "green") return "green";
-  if (s === "amber") return "amber";
-  if (s === "red") return "red";
-  return "white";
-}
-
-const WP_LABEL_MAP: [string, string][] = [
-  [
-    "strategic planning",
-    "Service identification: Potential & Process analyses, SSC Masterplan, Service Profile",
-  ],
-  ["budget", "Release of service implementation budget"],
-  [
-    "operative planning",
-    "Kick-off of transitions with SSC locations & Creation of job descriptions, Release of recruitment",
-  ],
-  ["recruiting", "Recruiting"],
-  ["training", "Preparation of training material, IT & space"],
-  ["process", "Preparation of process & documentation"],
-  ["documentation", "Preparation of process & documentation"],
-  [
-    "knowledge transfer",
-    "Onboarding / Training / Knowledge transfer & Cut-over",
-  ],
-  ["onboarding", "Onboarding / Training / Knowledge transfer & Cut-over"],
-  ["cut-over", "Onboarding / Training / Knowledge transfer & Cut-over"],
-  ["cut over", "Onboarding / Training / Knowledge transfer & Cut-over"],
-  ["hypercare", "Hypercare / Stabilization"],
-  ["stabiliz", "Hypercare / Stabilization"],
-  ["monitoring", "Tracking service effectivity & improvement"],
-];
-
-function wpLabel(name: string): string {
-  const lower = String(name || "").toLowerCase();
-  for (const [key, label] of WP_LABEL_MAP) {
-    if (lower.includes(key)) return label;
-  }
-  return name || "Unnamed work package";
-}
-
-const STAGE_WP_MAP: Record<number, string[]> = {
-  1: ["strategic planning"],
-  2: ["budget"],
-  3: ["operative planning"],
-  4: [
-    "recruiting",
-    "training",
-    "process",
-    "documentation",
-    "knowledge transfer",
-    "onboarding",
-    "cut-over",
-    "cut over",
-    "hypercare",
-    "stabiliz",
-  ],
-  5: ["monitoring"],
-};
-
-function stageForWP(name: string): number {
-  const lower = String(name || "").toLowerCase();
-  for (const [stage, keywords] of Object.entries(STAGE_WP_MAP)) {
-    if (keywords.some((k) => lower.includes(k))) return Number(stage);
-  }
-  return 4;
-}
-
-function sanitizeWorkPackages(project: Project): WorkPackageProgress[] {
-  if (!Array.isArray(project?.workPackages)) return [];
-
-  return project.workPackages.map((wp) => {
-    const start = Number.isFinite(wp?.start)
-      ? Math.max(0, Math.min(11, wp.start))
-      : 0;
-    const rawEnd = Number.isFinite(wp?.end)
-      ? Math.max(0, Math.min(12, wp.end))
-      : start + 1;
-    const end = rawEnd <= start ? Math.min(12, start + 1) : rawEnd;
-    const progress = Number.isFinite(wp?.progress)
-      ? Math.max(0, Math.min(100, wp.progress))
-      : 0;
-    const status = wp?.status ?? "white";
-    const name = wp?.name ?? "Unnamed work package";
-
-    return { ...wp, name, start, end, progress, status };
-  });
-}
-
 interface DOIGanttProps {
-  project: Project;
+  project: {
+    id: string;
+    plannedStart?: string;
+    [key: string]: any;
+  };
+  doiStages: ApiDOIStage[];
 }
 
-export function DOIGantt({ project }: DOIGanttProps) {
-  const wps = sanitizeWorkPackages(project);
+// Convert a date string to a 0-11 month index
+function dateToMonth(dateStr: string | null | undefined): number {
+  if (!dateStr) return 0;
+  return new Date(dateStr).getMonth();
+}
 
-  type GroupedStage = {
-    stage: (typeof DOI_STAGES)[number];
-    wps: WorkPackageProgress[];
-  };
+function dateToMonthEnd(
+  dateStr: string | null | undefined,
+  fallbackStart: number
+): number {
+  if (!dateStr) return Math.min(fallbackStart + 1, 12);
+  return Math.min(new Date(dateStr).getMonth() + 1, 12);
+}
 
-  const grouped: GroupedStage[] = DOI_STAGES.map((stage) => ({
-    stage,
-    wps: wps.filter((wp) => stageForWP(wp.name) === stage.stage),
-  })).filter((g) => g.wps.length > 0);
-
-  const deduped: GroupedStage[] = grouped.map(({ stage, wps: stageWps }) => {
-    const seen = new Set<string>();
-    const unique = stageWps.filter((wp) => {
-      const label = wpLabel(wp.name);
-      if (seen.has(label)) return false;
-      seen.add(label);
-      return true;
-    });
-    return { stage, wps: unique };
-  });
-
-  if (deduped.length === 0) {
+export function DOIGantt({ project, doiStages }: DOIGanttProps) {
+  if (!doiStages || doiStages.length === 0) {
     return (
       <div className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
-        No DOI work packages available for this project.
+        No DOI stage data available yet.
       </div>
     );
+  }
+
+  // Build rows: one row per workflow across all stages
+  const rows: Array<{
+    stage: (typeof DOI_STAGES)[0];
+    apiStage: ApiDOIStage;
+    workflowLabel: string;
+    workflowSeq: number;
+    isCompleted: boolean;
+    startMonth: number;
+    endMonth: number;
+  }> = [];
+
+  for (const apiStage of doiStages) {
+    const stageDef = DOI_STAGES.find((s) => s.key === apiStage.stage_key);
+    if (!stageDef) continue;
+
+    const startMonth = dateToMonth(apiStage.start_date);
+    const endMonth = dateToMonthEnd(apiStage.end_date, startMonth);
+
+    if (apiStage.workflows.length === 0) {
+      // Show the stage itself as a row even without workflows
+      rows.push({
+        stage: stageDef,
+        apiStage,
+        workflowLabel: stageDef.title,
+        workflowSeq: 0,
+        isCompleted: apiStage.is_submitted,
+        startMonth,
+        endMonth,
+      });
+    } else {
+      for (const wf of apiStage.workflows) {
+        rows.push({
+          stage: stageDef,
+          apiStage,
+          workflowLabel: wf.workflow_label,
+          workflowSeq: wf.workflow_seq,
+          isCompleted: wf.is_completed,
+          startMonth,
+          endMonth,
+        });
+      }
+    }
+  }
+
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+        No workflow data available. Add dates to DOI stages to see the Gantt
+        chart.
+      </div>
+    );
+  }
+
+  // Group rows by stage for rowspan
+  type GroupedRow = {
+    stage: (typeof DOI_STAGES)[0];
+    apiStage: ApiDOIStage;
+    workflows: typeof rows;
+  };
+  const grouped: GroupedRow[] = [];
+  for (const row of rows) {
+    const last = grouped[grouped.length - 1];
+    if (last && last.stage.key === row.stage.key) {
+      last.workflows.push(row);
+    } else {
+      grouped.push({
+        stage: row.stage,
+        apiStage: row.apiStage,
+        workflows: [row],
+      });
+    }
   }
 
   return (
@@ -165,25 +131,20 @@ export function DOIGantt({ project }: DOIGanttProps) {
         <thead>
           <tr>
             <th
-              scope="col"
               className="w-[150px] border-r border-white/20 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-white"
               style={{ backgroundColor: BRAND_TEAL }}
             >
-              Degree of
-              <br />
-              Implementation (DOI)
+              DOI Stage
             </th>
             <th
-              scope="col"
-              className="w-[210px] border-r border-white/20 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-white"
+              className="w-[220px] border-r border-white/20 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-white"
               style={{ backgroundColor: BRAND_TEAL }}
             >
-              Work packages
+              Workflow
             </th>
             {MONTHS.map((m) => (
               <th
                 key={m}
-                scope="col"
                 className="border-r border-white/20 px-0 py-2.5 text-center text-[10px] font-bold uppercase tracking-wider text-white last:border-r-0"
                 style={{ backgroundColor: BRAND_TEAL }}
               >
@@ -191,7 +152,6 @@ export function DOIGantt({ project }: DOIGanttProps) {
               </th>
             ))}
             <th
-              scope="col"
               className="w-[44px] px-2 py-2.5 text-center text-[10px] font-bold uppercase tracking-wider text-white"
               style={{ backgroundColor: BRAND_TEAL }}
             >
@@ -199,21 +159,21 @@ export function DOIGantt({ project }: DOIGanttProps) {
             </th>
           </tr>
         </thead>
-
         <tbody>
-          {deduped.map(({ stage, wps: stageWps }) => {
+          {grouped.map(({ stage, apiStage, workflows }) => {
             const isCurrent = stage.stage === project.currentDOI;
             const isComplete = stage.stage < project.currentDOI;
             const grad = STAGE_GRADIENT[stage.accent];
 
-            return stageWps.map((wp, wpIdx) => (
+            return workflows.map((row, wIdx) => (
               <tr
-                key={`${stage.key}-${wpIdx}-${wp.name}`}
+                key={`${stage.key}-${row.workflowSeq}`}
                 className="border-t border-border/50 transition-colors hover:bg-muted/20"
               >
-                {wpIdx === 0 && (
+                {/* Stage cell — only on first workflow row */}
+                {wIdx === 0 && (
                   <td
-                    rowSpan={stageWps.length}
+                    rowSpan={workflows.length}
                     className="align-middle border-r border-border/50 bg-card p-0"
                   >
                     <Link
@@ -256,43 +216,58 @@ export function DOIGantt({ project }: DOIGanttProps) {
                           {stage.title}
                         </span>
                       </div>
+                      {apiStage.start_date && (
+                        <div className="pl-2 mt-1 text-[10px] text-muted-foreground">
+                          {apiStage.start_date} → {apiStage.end_date ?? "?"}
+                        </div>
+                      )}
                     </Link>
                   </td>
                 )}
 
+                {/* Workflow label */}
                 <td className="border-r border-border/50 bg-card px-3 py-2 text-[11px] leading-snug text-foreground">
-                  {wpLabel(wp.name)}
+                  {row.workflowLabel}
                 </td>
 
+                {/* Month bars */}
                 {Array.from({ length: 12 }).map((_, m) => {
-                  const inRange = m >= wp.start && m < wp.end;
+                  const inRange = apiStage.start_date
+                    ? m >= row.startMonth && m < row.endMonth
+                    : false;
+                  const color = row.isCompleted
+                    ? "#34a8b2"
+                    : isCurrent
+                      ? "#34a8b280"
+                      : "#d1d5db";
+
                   return (
                     <td
                       key={m}
                       className="relative h-8 border-r border-border/30 bg-card p-0 last:border-r-0"
                     >
                       {inRange && (
-                        <div className="absolute inset-x-0.5 inset-y-1.5">
-                          <div
-                            className={cn(
-                              "relative h-full overflow-hidden rounded-sm",
-                              barClass(wp.status)
-                            )}
-                          >
-                            <div
-                              className="absolute inset-y-0 left-0 bg-foreground/15"
-                              style={{ width: `${wp.progress}%` }}
-                            />
-                          </div>
-                        </div>
+                        <div
+                          className="absolute inset-x-0.5 inset-y-1.5 rounded-sm"
+                          style={{ backgroundColor: color }}
+                        />
                       )}
                     </td>
                   );
                 })}
 
+                {/* Status dot */}
                 <td className="bg-card px-1 text-center align-middle">
                   <div className="flex justify-center">
-                    <StatusDot status={dotStatus(wp.status)} />
+                    <StatusDot
+                      status={
+                        row.isCompleted
+                          ? "green"
+                          : isCurrent
+                            ? "amber"
+                            : "white"
+                      }
+                    />
                   </div>
                 </td>
               </tr>
@@ -301,24 +276,16 @@ export function DOIGantt({ project }: DOIGanttProps) {
         </tbody>
       </table>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-border/50 bg-surface px-3 py-2.5 text-[11px] text-muted-foreground">
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-4 border-t border-border/50 bg-surface px-3 py-2.5 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <StatusDot status="green" /> On track
+          <StatusDot status="green" /> Completed
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <StatusDot status="amber" /> Delivery under risk
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot status="red" /> Delivery not achievable
+          <StatusDot status="amber" /> In progress
         </span>
         <span className="inline-flex items-center gap-1.5">
           <StatusDot status="white" /> Not started
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot status="go" /> Go Live
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot status="milestone" /> Milestone completed
         </span>
       </div>
     </div>

@@ -1,10 +1,6 @@
-// components/UpdateProjectPanel.tsx
-// Fixed: uses ReactDOM.createPortal so the drawer always renders at <body> level,
-// never affects page layout. Full-screen on mobile, 480px on sm+.
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Save, CheckCircle2 } from "lucide-react";
-import type { Project } from "@/data/mock";
 import { Button } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 
@@ -28,24 +24,31 @@ interface EditState {
   cutoverDate: string;
   hypercareStart: string;
   hypercareEnd: string;
-  responsibleSSC: string;
   responsibleHQ: string;
   results: string;
   nextSteps: string;
   criticalPoints: string;
 }
 
-type PartialProject = Partial<Project>;
-
 interface UpdateProjectPanelProps {
-  project: Project;
+  project: {
+    id: string;
+    overallStatus: string;
+    rag: string;
+    plannedStart: string;
+    cutoverDate: string;
+    hypercareStart: string;
+    hypercareEnd: string;
+    responsibleSSC: string;
+    responsibleHQ: string;
+    results: string[];
+    nextSteps: string[];
+    criticalPoints: string[];
+    [key: string]: any;
+  };
   open: boolean;
   onClose: () => void;
-  onSave?: (updated: PartialProject) => void;
-}
-
-function storageKey(id: string) {
-  return `pc.project.edit.${id}`;
+  onSave?: (updated: Partial<any>) => Promise<void>;
 }
 
 export function UpdateProjectPanel({
@@ -55,42 +58,50 @@ export function UpdateProjectPanel({
   onSave,
 }: UpdateProjectPanelProps) {
   const [mounted, setMounted] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [form, setForm] = useState<EditState>({
-    overallStatus: project.overallStatus,
-    rag: project.rag,
-    plannedStart: project.plannedStart,
-    cutoverDate: project.cutoverDate,
-    hypercareStart: project.hypercareStart,
-    hypercareEnd: project.hypercareEnd,
-    responsibleSSC: project.responsibleSSC,
-    responsibleHQ: project.responsibleHQ,
-    results: project.results.join("\n"),
-    nextSteps: project.nextSteps.join("\n"),
-    criticalPoints: project.criticalPoints.join("\n"),
+    overallStatus: project.overallStatus ?? "",
+    rag: project.rag ?? "",
+    plannedStart: project.plannedStart ?? "",
+    cutoverDate: project.cutoverDate ?? "",
+    hypercareStart: project.hypercareStart ?? "",
+    hypercareEnd: project.hypercareEnd ?? "",
+    responsibleHQ: project.responsibleHQ ?? "",
+    results: Array.isArray(project.results) ? project.results.join("\n") : "",
+    nextSteps: Array.isArray(project.nextSteps)
+      ? project.nextSteps.join("\n")
+      : "",
+    criticalPoints: Array.isArray(project.criticalPoints)
+      ? project.criticalPoints.join("\n")
+      : "",
   });
 
-  // Portal mount guard
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Rehydrate from localStorage on open
   useEffect(() => {
     if (!open) return;
-    try {
-      const raw = localStorage.getItem(storageKey(project.id));
-      if (raw) {
-        const data = JSON.parse(raw) as Partial<EditState>;
-        setForm((f) => ({ ...f, ...data }));
-      }
-    } catch {
-      /* ignore */
-    }
+    setForm({
+      overallStatus: project.overallStatus ?? "",
+      rag: project.rag ?? "",
+      plannedStart: project.plannedStart ?? "",
+      cutoverDate: project.cutoverDate ?? "",
+      hypercareStart: project.hypercareStart ?? "",
+      hypercareEnd: project.hypercareEnd ?? "",
+      responsibleHQ: project.responsibleHQ ?? "",
+      results: Array.isArray(project.results) ? project.results.join("\n") : "",
+      nextSteps: Array.isArray(project.nextSteps)
+        ? project.nextSteps.join("\n")
+        : "",
+      criticalPoints: Array.isArray(project.criticalPoints)
+        ? project.criticalPoints.join("\n")
+        : "",
+    });
     setSaved(false);
-  }, [open, project.id]);
+  }, [open, project]);
 
-  // Close on Escape + lock body scroll
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
@@ -107,31 +118,34 @@ export function UpdateProjectPanel({
   const set = <K extends keyof EditState>(key: K, val: EditState[K]) =>
     setForm((f) => ({ ...f, [key]: val }));
 
-  const handleSave = () => {
-    localStorage.setItem(storageKey(project.id), JSON.stringify(form));
-    const updated: PartialProject = {
-      overallStatus: form.overallStatus as Project["overallStatus"],
-      rag: form.rag as Project["rag"],
-      plannedStart: form.plannedStart,
-      cutoverDate: form.cutoverDate,
-      hypercareStart: form.hypercareStart,
-      hypercareEnd: form.hypercareEnd,
-      responsibleSSC: form.responsibleSSC,
-      responsibleHQ: form.responsibleHQ,
-      results: form.results.split("\n").filter(Boolean),
-      nextSteps: form.nextSteps.split("\n").filter(Boolean),
-      criticalPoints: form.criticalPoints.split("\n").filter(Boolean),
-    };
-    onSave?.(updated);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await onSave?.({
+        overallStatus: form.overallStatus,
+        rag: form.rag,
+        plannedStart: form.plannedStart,
+        cutoverDate: form.cutoverDate,
+        hypercareStart: form.hypercareStart,
+        hypercareEnd: form.hypercareEnd,
+        responsibleHQ: form.responsibleHQ,
+        results: form.results.split("\n").filter(Boolean),
+        nextSteps: form.nextSteps.split("\n").filter(Boolean),
+        criticalPoints: form.criticalPoints.split("\n").filter(Boolean),
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (e) {
+      console.error("Save failed", e);
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!mounted) return null;
 
   return createPortal(
     <>
-      {/* Backdrop — covers entire viewport, sits above page, below drawer */}
       <div
         aria-hidden="true"
         onClick={onClose}
@@ -142,26 +156,19 @@ export function UpdateProjectPanel({
             : "opacity-0 pointer-events-none"
         )}
       />
-
-      {/* Drawer */}
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Update Project"
         className={cn(
-          // Position: always fixed to viewport, never in page flow
-          "fixed top-0 right-0 bottom-0 z-50",
-          // Width: full on mobile, capped on sm+
-          "w-full sm:w-[480px]",
-          // Layout
+          "fixed top-0 right-0 bottom-0 z-50 w-full sm:w-[480px]",
           "flex flex-col bg-card shadow-2xl",
-          // Slide animation
           "transition-transform duration-300 ease-in-out",
           open ? "translate-x-0" : "translate-x-full"
         )}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3 sm:px-5 sm:py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold sm:text-base">
               Update Project
@@ -172,15 +179,15 @@ export function UpdateProjectPanel({
           </div>
           <button
             onClick={onClose}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-            aria-label="Close panel"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 sm:px-5 sm:py-5 sm:space-y-6">
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
           <Section title="Status">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Overall Status">
@@ -209,7 +216,7 @@ export function UpdateProjectPanel({
           </Section>
 
           <Section title="Key Dates">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3">
               <Field label="Planned Start">
                 <input
                   type="date"
@@ -249,26 +256,15 @@ export function UpdateProjectPanel({
           </Section>
 
           <Section title="Ownership">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Responsible SSC">
-                <input
-                  type="text"
-                  value={form.responsibleSSC}
-                  onChange={(e) => set("responsibleSSC", e.target.value)}
-                  className={INPUT}
-                  placeholder="Name"
-                />
-              </Field>
-              <Field label="Responsible HQ">
-                <input
-                  type="text"
-                  value={form.responsibleHQ}
-                  onChange={(e) => set("responsibleHQ", e.target.value)}
-                  className={INPUT}
-                  placeholder="Name"
-                />
-              </Field>
-            </div>
+            <Field label="Responsible HQ">
+              <input
+                type="text"
+                value={form.responsibleHQ}
+                onChange={(e) => set("responsibleHQ", e.target.value)}
+                className={INPUT}
+                placeholder="Name"
+              />
+            </Field>
           </Section>
 
           <Section title="Narrative Update">
@@ -299,7 +295,7 @@ export function UpdateProjectPanel({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 border-t border-border px-4 py-3 sm:px-5 sm:py-4">
+        <div className="shrink-0 border-t border-border px-5 py-4">
           <div className="flex items-center justify-between gap-2">
             {saved ? (
               <span className="flex items-center gap-1.5 text-sm text-rag-green font-medium animate-fade-in">
@@ -307,15 +303,16 @@ export function UpdateProjectPanel({
               </span>
             ) : (
               <span className="hidden sm:block text-xs text-muted-foreground">
-                Saved locally until backend is connected.
+                Changes saved directly to the database.
               </span>
             )}
             <div className="flex gap-2 ml-auto">
               <Button variant="ghost" size="sm" onClick={onClose}>
                 Cancel
               </Button>
-              <Button size="sm" onClick={handleSave}>
-                <Save className="h-4 w-4" /> Save Changes
+              <Button size="sm" onClick={handleSave} disabled={saving}>
+                <Save className="h-4 w-4" />
+                {saving ? "Saving…" : "Save Changes"}
               </Button>
             </div>
           </div>
