@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useCallback } from "react";
+import { Trash2, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/AppLayout";
 import { DashboardCellEditor } from "@/components/DashboardCellEditor";
 import { ProjectsToolbar } from "@/components/projects/ProjectsToolbar";
@@ -17,7 +18,7 @@ import {
   type ApiTransition,
 } from "@/services/transitionService";
 import { doiService, type ApiDOIStage } from "@/services/doiService";
-import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui-kit";
 
 export const Route = createFileRoute("/_app/projects/")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -81,10 +82,15 @@ function ProjectsPage() {
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const [editState, setEditState] = useState<EditState>(null);
   const [doiRefresh, setDoiRefresh] = useState(0);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const sscType = routeSSCType ?? "ALL";
+  const canDelete = user?.role === "TRANSITION_OWNER";
 
-  // Sync search query from URL (from header search)
   useEffect(() => {
     if (routeQ && routeQ !== query) setQuery(routeQ);
   }, [routeQ]);
@@ -116,7 +122,7 @@ function ProjectsPage() {
         const stages = await doiService.getAllStages(transitionId);
         setDoiStagesCache((prev) => ({ ...prev, [transitionId]: stages }));
       } catch (e) {
-        console.error("Failed to load DOI stages", e);
+        console.error(e);
       }
     },
     [doiStagesCache]
@@ -155,13 +161,13 @@ function ProjectsPage() {
 
   const isWorkPackageChecked = useCallback(
     (projectId: string, stageKey: string, wpId: number): boolean => {
-      const apiId = Number(projectId);
-      const stages = doiStagesCache[apiId];
+      const stages = doiStagesCache[Number(projectId)];
       if (!stages) return false;
       const stage = stages.find((s) => s.stage_key === stageKey);
-      if (!stage) return false;
-      const wf = stage.workflows.find((w) => w.workflow_seq === wpId);
-      return wf?.is_completed ?? false;
+      return (
+        stage?.workflows.find((w) => w.workflow_seq === wpId)?.is_completed ??
+        false
+      );
     },
     [doiStagesCache]
   );
@@ -174,26 +180,22 @@ function ProjectsPage() {
       const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
       const currentlyChecked = wf?.is_completed ?? false;
 
-      setDoiStagesCache((prev) => {
-        const prevStages = prev[apiId] ?? [];
-        return {
-          ...prev,
-          [apiId]: prevStages.map((s) =>
-            s.stage_key !== stageKey
-              ? s
-              : {
-                  ...s,
-                  workflows: s.workflows.map((w) =>
-                    w.workflow_seq !== wpId
-                      ? w
-                      : { ...w, is_completed: !currentlyChecked }
-                  ),
-                }
-          ),
-        };
-      });
+      setDoiStagesCache((prev) => ({
+        ...prev,
+        [apiId]: (prev[apiId] ?? []).map((s) =>
+          s.stage_key !== stageKey
+            ? s
+            : {
+                ...s,
+                workflows: s.workflows.map((w) =>
+                  w.workflow_seq !== wpId
+                    ? w
+                    : { ...w, is_completed: !currentlyChecked }
+                ),
+              }
+        ),
+      }));
       setDoiRefresh((v) => v + 1);
-
       try {
         await doiService.toggleWorkflow(
           apiId,
@@ -201,26 +203,22 @@ function ProjectsPage() {
           wpId,
           !currentlyChecked
         );
-      } catch (e) {
-        console.error("Toggle failed", e);
-        setDoiStagesCache((prev) => {
-          const prevStages = prev[apiId] ?? [];
-          return {
-            ...prev,
-            [apiId]: prevStages.map((s) =>
-              s.stage_key !== stageKey
-                ? s
-                : {
-                    ...s,
-                    workflows: s.workflows.map((w) =>
-                      w.workflow_seq !== wpId
-                        ? w
-                        : { ...w, is_completed: currentlyChecked }
-                    ),
-                  }
-            ),
-          };
-        });
+      } catch {
+        setDoiStagesCache((prev) => ({
+          ...prev,
+          [apiId]: (prev[apiId] ?? []).map((s) =>
+            s.stage_key !== stageKey
+              ? s
+              : {
+                  ...s,
+                  workflows: s.workflows.map((w) =>
+                    w.workflow_seq !== wpId
+                      ? w
+                      : { ...w, is_completed: currentlyChecked }
+                  ),
+                }
+          ),
+        }));
         setDoiRefresh((v) => v + 1);
       }
     },
@@ -245,7 +243,6 @@ function ProjectsPage() {
 
   async function handleSaveEdit(value: string) {
     if (!editState) return;
-    const apiId = Number(editState.projectId);
     const fieldMap: Record<EditableField, string> = {
       unit: "unit",
       vertical: "vertical",
@@ -264,7 +261,7 @@ function ProjectsPage() {
       return;
     }
     try {
-      await transitionService.update(apiId, {
+      await transitionService.update(Number(editState.projectId), {
         [backendField]:
           editState.field === "requiredFTE" ? Number(value || 0) : value,
       });
@@ -275,12 +272,36 @@ function ProjectsPage() {
     setEditState(null);
   }
 
+  // Delete handlers
+  function handleDeleteRequest(projectId: string) {
+    const t = transitions.find((tr) => String(tr.id) === projectId);
+    setDeleteTarget({
+      id: projectId,
+      name: t?.service_area || t?.service_title || `Transition #${projectId}`,
+    });
+  }
+
+  async function handleDeleteConfirm() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await transitionService.remove(Number(deleteTarget.id));
+      setDeleteTarget(null);
+      await loadTransitions();
+    } catch (e) {
+      console.error("Delete failed", e);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Dashboard"
         subtitle="Transition master list across SSC projects"
       />
+
       <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-card">
         <ProjectsToolbar
           query={query}
@@ -292,6 +313,7 @@ function ProjectsPage() {
           status={status}
           onStatusChange={setStatus}
         />
+
         {loading ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="h-6 w-6 animate-spin text-brand" />
@@ -310,6 +332,8 @@ function ProjectsPage() {
             activeStageData={activeStageData}
             activeStageTitle={activeStageTitle}
             setExpandedStage={setExpandedStage}
+            canDelete={canDelete}
+            onDelete={handleDeleteRequest}
             onEdit={openEditor}
             isWorkPackageChecked={isWorkPackageChecked}
             onToggleWorkPackage={toggleWorkPackage}
@@ -317,6 +341,7 @@ function ProjectsPage() {
           />
         )}
       </div>
+
       <DashboardCellEditor
         open={!!editState}
         title="Update field"
@@ -327,6 +352,61 @@ function ProjectsPage() {
         onClose={() => setEditState(null)}
         onSave={handleSaveEdit}
       />
+
+      {/* Delete confirmation dialog */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl">
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rag-red/10">
+                  <Trash2 className="h-5 w-5 text-rag-red" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">
+                    Delete Transition
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    This action cannot be undone.
+                  </p>
+                </div>
+              </div>
+              <p className="text-sm text-foreground mb-6">
+                Are you sure you want to delete{" "}
+                <span className="font-semibold">"{deleteTarget.name}"</span>?{" "}
+                All DOI stages, workflows and audit logs will be permanently
+                removed.
+              </p>
+              <div className="flex items-center justify-end gap-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deleting}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={handleDeleteConfirm}
+                  disabled={deleting}
+                >
+                  {deleting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Deleting…
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="h-4 w-4" /> Yes, Delete
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

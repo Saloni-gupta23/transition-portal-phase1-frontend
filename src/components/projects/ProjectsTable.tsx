@@ -16,6 +16,8 @@ interface ProjectsTableProps {
   activeStageData: ReturnType<typeof getStagePageData>;
   activeStageTitle: string | null;
   setExpandedStage: React.Dispatch<React.SetStateAction<string | null>>;
+  canDelete: boolean;
+  onDelete: (projectId: string) => void;
   onEdit: (
     projectId: string,
     field: EditableField,
@@ -44,6 +46,8 @@ export function ProjectsTable({
   activeStageData,
   activeStageTitle,
   setExpandedStage,
+  canDelete,
+  onDelete,
   onEdit,
   isWorkPackageChecked,
   onToggleWorkPackage,
@@ -94,7 +98,6 @@ export function ProjectsTable({
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
               const insertBeforeThis = expandedIndex === index;
-
               return (
                 <>
                   {insertBeforeThis && activeStageData && activeStage && (
@@ -113,23 +116,11 @@ export function ProjectsTable({
                           key={`header-${activeStage.key}-${wp.id}`}
                           className="min-w-[280px] border-r border-slate-400 bg-[#d9e4f8] px-5 py-4 text-left text-[12px] font-bold leading-relaxed text-black"
                         >
-                          <div className="space-y-2">
-                            <div>{wp.label}</div>
-                            <div className="inline-flex items-center gap-2 text-[11px] font-medium normal-case tracking-normal text-black">
-                              <input
-                                type="checkbox"
-                                checked
-                                readOnly
-                                className="h-4 w-4 rounded border-slate-400"
-                              />
-                              Auto checked
-                            </div>
-                          </div>
+                          {wp.label}
                         </th>
                       ))}
                     </>
                   )}
-
                   <th
                     key={stage.key}
                     className="w-[96px] border-r border-white/10 px-3 py-4 text-center text-[12px] font-bold uppercase tracking-[0.08em]"
@@ -143,9 +134,6 @@ export function ProjectsTable({
                           )
                         }
                         className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/50 bg-white/10 transition hover:bg-white/20"
-                        aria-label={
-                          open ? `Hide ${stage.label}` : `Show ${stage.label}`
-                        }
                       >
                         {open ? (
                           <Minus className="h-4 w-4" />
@@ -159,6 +147,11 @@ export function ProjectsTable({
                 </>
               );
             })}
+
+            {/* Delete column header */}
+            <th className="w-[80px] border-l border-white/10 px-3 py-4 text-center text-[12px] font-bold uppercase tracking-[0.08em]">
+              Delete
+            </th>
           </tr>
 
           {expandedStage && activeStageTitle && activeStageData && (
@@ -174,13 +167,12 @@ export function ProjectsTable({
                 Selected view: {activeStageTitle}
               </td>
               <td
-                colSpan={DOI_COLUMNS.length - expandedIndex}
+                colSpan={DOI_COLUMNS.length - expandedIndex + 1}
                 className="px-4 py-3 text-sm text-muted-foreground"
               />
             </tr>
           )}
         </thead>
-
         <tbody>
           {projects.map((project, index) => (
             <ProjectRow
@@ -190,6 +182,8 @@ export function ProjectsTable({
               expandedIndex={expandedIndex}
               activeStage={activeStage}
               activeStageData={activeStageData}
+              canDelete={canDelete}
+              onDelete={onDelete}
               onEdit={onEdit}
               isWorkPackageChecked={isWorkPackageChecked}
               onToggleWorkPackage={onToggleWorkPackage}

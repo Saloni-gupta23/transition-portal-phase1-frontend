@@ -56,14 +56,10 @@ export interface CreateTransitionPayload {
   required_fte?: number;
   capacity_type?: string;
   planned_start_date?: string;
-  cutover_date?: string;
-  hypercare_start_date?: string;
-  hypercare_end_date?: string;
   overall_status?: string;
   rag_status?: string;
   responsible_hq_name?: string;
   responsible_tssc_user_id?: number;
-  notes?: string;
   doiPlan?: Record<
     string,
     {
@@ -153,5 +149,9 @@ export const transitionService = {
 
   changeStatus: async (id: number | string, status: string): Promise<void> => {
     await api.patch(`/transitions/${id}/status`, { status });
+  },
+
+  remove: async (id: number | string): Promise<void> => {
+    await api.delete(`/transitions/${id}`);
   },
 };

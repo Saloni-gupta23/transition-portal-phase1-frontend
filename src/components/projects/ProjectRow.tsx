@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Trash2 } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
 import { EditableCell } from "@/components/projects/EditableCell";
 import { StatusDot } from "@/components/projects/StatusDot";
@@ -16,6 +17,8 @@ interface ProjectRowProps {
   expandedIndex: number;
   activeStage: DOIColumn | null;
   activeStageData: ReturnType<typeof getStagePageData>;
+  canDelete: boolean;
+  onDelete: (projectId: string) => void;
   onEdit: (
     projectId: string,
     field: EditableField,
@@ -41,6 +44,8 @@ export function ProjectRow({
   expandedIndex,
   activeStage,
   activeStageData,
+  canDelete,
+  onDelete,
   onEdit,
   isWorkPackageChecked,
   onToggleWorkPackage,
@@ -48,17 +53,14 @@ export function ProjectRow({
   return (
     <tr className="border-b border-border bg-card align-top transition-colors hover:bg-muted/20">
       <td className="border-r border-border px-3 py-4 text-sm font-medium text-foreground">
-        <div className="flex items-start justify-between gap-2">
-          <Link
-            to="/projects/$id"
-            params={{ id: project.id }}
-            className="font-bold text-[#0000FF] hover:text-[#2B547E] hover:underline"
-          >
-            {index + 1}
-          </Link>
-        </div>
+        <Link
+          to="/projects/$id"
+          params={{ id: project.id }}
+          className="font-bold text-[#0000FF] hover:text-[#2B547E] hover:underline"
+        >
+          {index + 1}
+        </Link>
       </td>
-
       <EditableCell
         value={project.unit}
         onEdit={() => onEdit(project.id, "unit", "Unit", project.unit)}
@@ -154,18 +156,17 @@ export function ProjectRow({
         }
         className="border-r border-border px-3 py-4 text-sm text-foreground"
       />
-
       <td className="border-r border-border px-3 py-4 text-center text-sm">
         <StatusDot status={project.overallStatus} />
       </td>
 
+      {/* DOI columns */}
       {DOI_COLUMNS.map((stage, indexInLoop) => {
         const stageNumber =
           DOI_STAGES.find((s) => s.key === stage.key)?.stage ?? 0;
         const active = project.currentDOI === stageNumber;
         const done = project.currentDOI > stageNumber;
         const insertBeforeThis = expandedIndex === indexInLoop;
-
         return (
           <>
             {insertBeforeThis && activeStage && activeStageData && (
@@ -179,14 +180,12 @@ export function ProjectRow({
                 <td className="min-w-[130px] border-r border-border bg-[#08b444] px-4 py-5 text-sm text-black">
                   {project.hypercareEnd || project.cutoverDate}
                 </td>
-
                 {activeStageData.workPackages.map((wp) => {
                   const checked = isWorkPackageChecked(
                     project.id,
                     activeStage.key,
                     wp.id
                   );
-
                   return (
                     <td
                       key={`${project.id}-${activeStage.key}-${wp.id}`}
@@ -196,7 +195,6 @@ export function ProjectRow({
                         <div className="flex-1 text-center text-xl font-semibold">
                           {checked ? "x" : ""}
                         </div>
-
                         <label className="inline-flex shrink-0 items-center justify-end gap-2 text-xs font-medium text-muted-foreground">
                           <span>Done</span>
                           <input
@@ -218,7 +216,6 @@ export function ProjectRow({
                 })}
               </>
             )}
-
             <td
               key={stage.key}
               className="border-r border-border px-3 py-4 text-center"
@@ -239,6 +236,22 @@ export function ProjectRow({
           </>
         );
       })}
+
+      {/* Delete column — only shown/enabled for TRANSITION_OWNER */}
+      <td className="border-l border-border px-3 py-4 text-center">
+        {canDelete ? (
+          <button
+            type="button"
+            onClick={() => onDelete(project.id)}
+            className="inline-flex items-center justify-center rounded-md p-1.5 text-rag-red hover:bg-rag-red/10 transition-colors"
+            aria-label="Delete transition"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        ) : (
+          <span className="text-muted-foreground/30">—</span>
+        )}
+      </td>
     </tr>
   );
 }

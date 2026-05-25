@@ -1,5 +1,6 @@
 import { Funnel, Search } from "lucide-react";
 import type { SSCType } from "@/data/mock";
+import { ExportButton } from "@/components/ExportButton";
 
 interface ProjectsToolbarProps {
   query: string;
@@ -30,16 +31,13 @@ export function ProjectsToolbar({
             className="h-11 w-full rounded-2xl border border-border bg-background pl-11 pr-4 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
           />
         </div>
-
         <div className="flex flex-wrap items-center gap-3">
           <button
             className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-background text-muted-foreground hover:bg-muted"
-            aria-label="Filters"
             type="button"
           >
             <Funnel className="h-4 w-4" />
           </button>
-
           <select
             value={sscType}
             onChange={(e) => onSSCTypeChange(e.target.value as SSCType | "ALL")}
@@ -50,7 +48,6 @@ export function ProjectsToolbar({
             <option value="CSSC">CSSC</option>
             <option value="ITSSC">ITSSC</option>
           </select>
-
           <select
             value={status}
             onChange={(e) => onStatusChange(e.target.value)}
@@ -62,6 +59,12 @@ export function ProjectsToolbar({
             <option value="Hold">Hold</option>
             <option value="Cut Over">Cut Over</option>
           </select>
+          <ExportButton
+            sscType={sscType}
+            status={status}
+            q={query}
+            variant="dashboard"
+          />
         </div>
       </div>
     </div>
