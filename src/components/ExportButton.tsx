@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Archive } from "lucide-react";
 import * as XLSX from "xlsx";
 import {
   transitionService,
@@ -9,11 +9,9 @@ import { doiService } from "@/services/doiService";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
 
 interface ExportButtonProps {
-  // For dashboard — pass current filters
   sscType?: string;
   status?: string;
   q?: string;
-  // For project detail — pass a single transition
   singleTransition?: ApiTransition;
   variant?: "dashboard" | "project";
 }
@@ -34,7 +32,6 @@ function fmtDate(d: string | null | undefined): string {
 async function buildWorkbook(transitions: ApiTransition[]) {
   const wb = XLSX.utils.book_new();
 
-  // ── Sheet 1: Master Transition List ──
   const masterRows = transitions.map((t, i) => ({
     "S. No": i + 1,
     "Transition Code": t.transition_code ?? "",
@@ -48,9 +45,7 @@ async function buildWorkbook(transitions: ApiTransition[]) {
     "Responsible SSC": t.owner_name ?? "",
     "Responsible HQ": t.responsible_hq_name ?? "",
     "Planned Start": fmtDate(t.planned_start_date),
-    "Cutover Date": fmtDate(t.cutover_date),
-    "Hypercare Start": fmtDate(t.hypercare_start_date),
-    "Hypercare End": fmtDate(t.hypercare_end_date),
+    "Planned End": fmtDate(t.planned_end_date),
     "Overall Status": t.overall_status ?? "",
     "RAG Status": t.rag_status ?? "",
     "Current DOI Stage": t.current_doi ?? 1,
@@ -64,9 +59,7 @@ async function buildWorkbook(transitions: ApiTransition[]) {
   autoWidth(ws1, masterRows);
   XLSX.utils.book_append_sheet(wb, ws1, "Transitions");
 
-  // ── Sheet 2: DOI Stage Progress ──
   const doiRows: Record<string, string | number>[] = [];
-  // ── Sheet 3: Workflow Detail ──
   const wfRows: Record<string, string | number>[] = [];
 
   for (const t of transitions) {
@@ -132,57 +125,22 @@ function autoWidth(ws: XLSX.WorkSheet, rows: Record<string, any>[]) {
   }));
 }
 
-export function ExportButton({
-  sscType,
-  status,
-  q,
-  singleTransition,
-  variant = "dashboard",
-}: ExportButtonProps) {
-  const [loading, setLoading] = useState(false);
-  const { user } = useAuth();
-  const scopeFilter = visibleSSCFilter(user?.role);
-
-  const handleExport = async () => {
-    setLoading(true);
-    try {
-      let transitions: ApiTransition[] = [];
-
-      if (singleTransition) {
-        // Project-level export — just this one transition
-        transitions = [singleTransition];
-      } else {
-        // Dashboard export — apply current filters AND scope
-        const filters: Record<string, string> = {};
-        // Always enforce scope — TSSC Lead can only export TSSC etc.
-        if (scopeFilter !== "ALL") {
-          filters.ssc_type = scopeFilter;
-        } else if (sscType && sscType !== "ALL") {
-          filters.ssc_type = sscType;
-        }
-        if (status && status !== "ALL") filters.status = status;
-        if (q?.trim()) filters.q = q.trim();
-        transitions = await transitionService.getAll(filters);
-      }
-
-      const wb = await buildWorkbook(transitions);
-
-      const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
-      const fileName = singleTransition
-        ? `${singleTransition.transition_code}_${new Date().toISOString().split("T")[0]}.xlsx`
-        : `PxC_Transitions${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
-
-      XLSX.writeFile(wb, fileName);
-    } catch (e) {
-      console.error("Export failed", e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+function ExportBtn({
+  loading,
+  onClick,
+  icon,
+  label,
+  variant,
+}: {
+  loading: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+  variant: "dashboard" | "project";
+}) {
   return (
     <button
-      onClick={handleExport}
+      onClick={onClick}
       disabled={loading}
       className={
         variant === "project"
@@ -190,15 +148,90 @@ export function ExportButton({
           : "inline-flex items-center gap-2 h-11 rounded-2xl border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       }
     >
-      {loading ? (
-        <>
-          <Loader2 className="h-4 w-4 animate-spin" /> Exporting…
-        </>
-      ) : (
-        <>
-          <Download className="h-4 w-4" /> Export Excel
-        </>
-      )}
+      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
+      {loading ? "Exporting…" : label}
     </button>
+  );
+}
+
+export function ExportButton({
+  sscType,
+  status,
+  q,
+  singleTransition,
+  variant = "dashboard",
+}: ExportButtonProps) {
+  const [loadingActive, setLoadingActive] = useState(false);
+  const [loadingArchived, setLoadingArchived] = useState(false);
+  const { user } = useAuth();
+  const scopeFilter = visibleSSCFilter(user?.role);
+
+  const buildFilters = () => {
+    const filters: Record<string, string> = {};
+    if (scopeFilter !== "ALL") filters.ssc_type = scopeFilter;
+    else if (sscType && sscType !== "ALL") filters.ssc_type = sscType;
+    if (status && status !== "ALL") filters.status = status;
+    if (q?.trim()) filters.q = q.trim();
+    return filters;
+  };
+
+  const handleExportActive = async () => {
+    setLoadingActive(true);
+    try {
+      const transitions = singleTransition
+        ? [singleTransition]
+        : await transitionService.getAll(buildFilters());
+      const wb = await buildWorkbook(transitions);
+      const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
+      const fileName = singleTransition
+        ? `${singleTransition.transition_code}_${new Date().toISOString().split("T")[0]}.xlsx`
+        : `PxC_Transitions${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+    } catch (e) {
+      console.error("Export failed", e);
+    } finally {
+      setLoadingActive(false);
+    }
+  };
+
+  const handleExportArchived = async () => {
+    setLoadingArchived(true);
+    try {
+      const transitions = await transitionService.getArchived(buildFilters());
+      if (transitions.length === 0) {
+        alert("No archived transitions found.");
+        return;
+      }
+      const wb = await buildWorkbook(transitions);
+      const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
+      const fileName = `PxC_Archived_Transitions${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+    } catch (e) {
+      console.error("Archived export failed", e);
+    } finally {
+      setLoadingArchived(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <ExportBtn
+        loading={loadingActive}
+        onClick={handleExportActive}
+        icon={<Download className="h-4 w-4" />}
+        label={singleTransition ? "Export Excel" : "Export Excel"}
+        variant={variant}
+      />
+      {/* Archived export — only on dashboard, not single project */}
+      {!singleTransition && (
+        <ExportBtn
+          loading={loadingArchived}
+          onClick={handleExportArchived}
+          icon={<Archive className="h-4 w-4" />}
+          label="Export Archived"
+          variant={variant}
+        />
+      )}
+    </div>
   );
 }

@@ -1,5 +1,6 @@
+import { useState, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { Archive } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
 import { EditableCell } from "@/components/projects/EditableCell";
 import { StatusDot } from "@/components/projects/StatusDot";
@@ -10,6 +11,106 @@ import type {
   EditableField,
 } from "@/components/projects/projects.constants";
 import { DOI_COLUMNS } from "@/components/projects/projects.constants";
+import { doiService } from "@/services/doiService";
+
+interface WorkflowCellProps {
+  projectId: string;
+  stageKey: string;
+  wpId: number;
+  checked: boolean;
+  startDate: string;
+  endDate: string;
+  onToggle: () => void;
+  onDatesUpdated: (wpId: number, start: string, end: string) => void;
+}
+
+function WorkflowCell({
+  projectId,
+  stageKey,
+  wpId,
+  checked,
+  startDate,
+  endDate,
+  onToggle,
+  onDatesUpdated,
+}: WorkflowCellProps) {
+  const [localStart, setLocalStart] = useState(startDate);
+  const [localEnd, setLocalEnd] = useState(endDate);
+  const [saving, setSaving] = useState(false);
+
+  const handleBlur = useCallback(
+    async (s: string, e: string) => {
+      if (s === startDate && e === endDate) return;
+      setSaving(true);
+      try {
+        await doiService.updateWorkflowDates(
+          Number(projectId),
+          stageKey,
+          wpId,
+          s || null,
+          e || null
+        );
+        onDatesUpdated(wpId, s, e);
+      } catch (err) {
+        console.error("Workflow date save failed", err);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [projectId, stageKey, wpId, startDate, endDate, onDatesUpdated]
+  );
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      {/* Date row */}
+      <div className="flex items-center gap-1.5">
+        <input
+          type="date"
+          value={localStart}
+          disabled={saving}
+          onChange={(e) => {
+            setLocalStart(e.target.value);
+            if (localEnd && e.target.value > localEnd) setLocalEnd("");
+          }}
+          onBlur={() => handleBlur(localStart, localEnd)}
+          title="Start date"
+          className="h-6 w-[120px] rounded border border-border bg-card px-1.5 text-[11px] outline-none focus:border-ring focus:ring-1 focus:ring-ring/20 disabled:opacity-50"
+        />
+        <span className="text-[10px] text-muted-foreground">→</span>
+        <input
+          type="date"
+          value={localEnd}
+          min={localStart || undefined}
+          disabled={saving || !localStart}
+          onChange={(e) => setLocalEnd(e.target.value)}
+          onBlur={() => handleBlur(localStart, localEnd)}
+          title="End date"
+          className="h-6 w-[120px] rounded border border-border bg-card px-1.5 text-[11px] outline-none focus:border-ring focus:ring-1 focus:ring-ring/20 disabled:opacity-40"
+        />
+      </div>
+      {/* Checkbox row */}
+      <div className="flex items-center justify-end gap-2">
+        <div className="text-xl font-semibold text-black">
+          {checked ? "x" : ""}
+        </div>
+        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground cursor-pointer">
+          <span>Done</span>
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={onToggle}
+            className="h-4 w-4 rounded border-border"
+          />
+        </label>
+      </div>
+      {saving && (
+        <span className="text-[9px] text-muted-foreground animate-pulse">
+          saving…
+        </span>
+      )}
+    </div>
+  );
+}
 
 interface ProjectRowProps {
   project: Project;
@@ -17,8 +118,8 @@ interface ProjectRowProps {
   expandedIndex: number;
   activeStage: DOIColumn | null;
   activeStageData: ReturnType<typeof getStagePageData>;
-  canDelete: boolean;
-  onDelete: (projectId: string) => void;
+  canArchive: boolean;
+  onArchive: (projectId: string) => void;
   onEdit: (
     projectId: string,
     field: EditableField,
@@ -31,10 +132,22 @@ interface ProjectRowProps {
     stageKey: string,
     wpId: number
   ) => boolean;
+  getWorkflowDates: (
+    projectId: string,
+    stageKey: string,
+    wpId: number
+  ) => { startDate: string; endDate: string };
   onToggleWorkPackage: (
     projectId: string,
     stageKey: string,
     wpId: number
+  ) => void;
+  onWorkflowDatesUpdated: (
+    projectId: string,
+    stageKey: string,
+    wpId: number,
+    start: string,
+    end: string
   ) => void;
 }
 
@@ -44,15 +157,17 @@ export function ProjectRow({
   expandedIndex,
   activeStage,
   activeStageData,
-  canDelete,
-  onDelete,
+  canArchive,
+  onArchive,
   onEdit,
   isWorkPackageChecked,
+  getWorkflowDates,
   onToggleWorkPackage,
+  onWorkflowDatesUpdated,
 }: ProjectRowProps) {
   return (
     <tr className="border-b border-border bg-card align-top transition-colors hover:bg-muted/20">
-      <td className="border-r border-border px-3 py-4 text-sm font-medium text-foreground">
+      <td className="border-r border-border px-3 py-4 text-sm font-medium">
         <Link
           to="/projects/$id"
           params={{ id: project.id }}
@@ -144,13 +259,13 @@ export function ProjectRow({
         className="border-r border-border px-3 py-4 text-sm text-foreground"
       />
       <EditableCell
-        value={project.hypercareEnd || project.cutoverDate}
+        value={(project as any).plannedEnd || "—"}
         onEdit={() =>
           onEdit(
             project.id,
             "hypercareEnd",
-            "End date of SSC",
-            project.hypercareEnd || project.cutoverDate,
+            "Planned End Date",
+            (project as any).plannedEnd,
             "date"
           )
         }
@@ -160,7 +275,6 @@ export function ProjectRow({
         <StatusDot status={project.overallStatus} />
       </td>
 
-      {/* DOI columns */}
       {DOI_COLUMNS.map((stage, indexInLoop) => {
         const stageNumber =
           DOI_STAGES.find((s) => s.key === stage.key)?.stage ?? 0;
@@ -171,14 +285,14 @@ export function ProjectRow({
           <>
             {insertBeforeThis && activeStage && activeStageData && (
               <>
-                <td className="min-w-[110px] border-l-2 border-r border-border bg-[#08b444] px-4 py-5 text-xl font-semibold text-black">
+                <td className="min-w-[110px] border-l-2 border-r border-border bg-[#08b444] px-4 py-3 text-xl font-semibold text-black">
                   X
                 </td>
-                <td className="min-w-[130px] border-r border-border bg-[#08b444] px-4 py-5 text-sm text-black">
-                  {project.plannedStart}
+                <td className="min-w-[130px] border-r border-border bg-[#08b444] px-4 py-3 text-sm text-black">
+                  {(project as any).plannedStart}
                 </td>
-                <td className="min-w-[130px] border-r border-border bg-[#08b444] px-4 py-5 text-sm text-black">
-                  {project.hypercareEnd || project.cutoverDate}
+                <td className="min-w-[130px] border-r border-border bg-[#08b444] px-4 py-3 text-sm text-black">
+                  {(project as any).plannedEnd || "—"}
                 </td>
                 {activeStageData.workPackages.map((wp) => {
                   const checked = isWorkPackageChecked(
@@ -186,31 +300,40 @@ export function ProjectRow({
                     activeStage.key,
                     wp.id
                   );
+                  const dates = getWorkflowDates(
+                    project.id,
+                    activeStage.key,
+                    wp.id
+                  );
                   return (
                     <td
                       key={`${project.id}-${activeStage.key}-${wp.id}`}
-                      className="min-w-[280px] border-r border-border px-5 py-5 text-black"
+                      className="min-w-[300px] border-r border-border px-4 py-3"
                     >
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex-1 text-center text-xl font-semibold">
-                          {checked ? "x" : ""}
-                        </div>
-                        <label className="inline-flex shrink-0 items-center justify-end gap-2 text-xs font-medium text-muted-foreground">
-                          <span>Done</span>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              onToggleWorkPackage(
-                                project.id,
-                                activeStage.key,
-                                wp.id
-                              )
-                            }
-                            className="h-4 w-4 rounded border-border"
-                          />
-                        </label>
-                      </div>
+                      <WorkflowCell
+                        projectId={project.id}
+                        stageKey={activeStage.key}
+                        wpId={wp.id}
+                        checked={checked}
+                        startDate={dates.startDate}
+                        endDate={dates.endDate}
+                        onToggle={() =>
+                          onToggleWorkPackage(
+                            project.id,
+                            activeStage.key,
+                            wp.id
+                          )
+                        }
+                        onDatesUpdated={(id, s, e) =>
+                          onWorkflowDatesUpdated(
+                            project.id,
+                            activeStage.key,
+                            id,
+                            s,
+                            e
+                          )
+                        }
+                      />
                     </td>
                   );
                 })}
@@ -237,16 +360,15 @@ export function ProjectRow({
         );
       })}
 
-      {/* Delete column — only shown/enabled for TRANSITION_OWNER */}
       <td className="border-l border-border px-3 py-4 text-center">
-        {canDelete ? (
+        {canArchive ? (
           <button
             type="button"
-            onClick={() => onDelete(project.id)}
-            className="inline-flex items-center justify-center rounded-md p-1.5 text-rag-red hover:bg-rag-red/10 transition-colors"
-            aria-label="Delete transition"
+            onClick={() => onArchive(project.id)}
+            className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-rag-amber/10 hover:text-rag-amber transition-colors"
+            title="Archive transition"
           >
-            <Trash2 className="h-4 w-4" />
+            <Archive className="h-4 w-4" />
           </button>
         ) : (
           <span className="text-muted-foreground/30">—</span>

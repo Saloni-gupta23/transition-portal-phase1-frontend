@@ -14,6 +14,7 @@ import {
   type DropdownOptions,
   type ApiUser,
 } from "@/services/transitionService";
+import { CustomSelect } from "@/components/CustomSelect";
 
 export const Route = createFileRoute("/_app/projects/new")({
   component: NewProject,
@@ -28,8 +29,10 @@ export interface NewTransitionForm {
   requiredFTE: string;
   capacityType: string;
   plannedStart: string;
+  plannedEnd: string;
   overallStatus: string;
   responsibleSSCUserId: string;
+  responsibleSSCName: string; // for "Other" free-text
   responsibleHQ: string;
   doiPlan: DOIPlan;
 }
@@ -43,15 +46,15 @@ const EMPTY_FORM: NewTransitionForm = {
   requiredFTE: "",
   capacityType: "",
   plannedStart: "",
+  plannedEnd: "",
   overallStatus: "",
   responsibleSSCUserId: "",
+  responsibleSSCName: "",
   responsibleHQ: "",
   doiPlan: {},
 };
 
 const INPUT =
-  "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
-const SELECT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
 
 function Label({ children }: { children: React.ReactNode }) {
@@ -119,6 +122,7 @@ function NewProject() {
         required_fte: form.requiredFTE ? Number(form.requiredFTE) : undefined,
         capacity_type: form.capacityType || undefined,
         planned_start_date: form.plannedStart || undefined,
+        planned_end_date: form.plannedEnd || undefined,
         overall_status: form.overallStatus || "Yet to Start",
         responsible_tssc_user_id: form.responsibleSSCUserId
           ? Number(form.responsibleSSCUserId)
@@ -163,59 +167,43 @@ function NewProject() {
       <Card>
         <CardHeader title={stepTitles[step]} />
         <div className="p-5 md:p-6">
-          {/* ── Step 0: Service Details ── */}
+          {/* Step 0 — Service Details */}
           {step === 0 && (
             <div className="space-y-4">
               <SectionTitle>Service Details</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <Label>Unit</Label>
-                  <select
-                    className={SELECT}
+                  <CustomSelect
                     value={form.unit}
-                    onChange={(e) => set("unit", e.target.value)}
-                  >
-                    <option value="">Select unit</option>
-                    {(options?.units ?? []).map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => set("unit", v)}
+                    options={options?.units ?? []}
+                    placeholder="Select unit"
+                    searchable
+                    allowOther
+                  />
                 </div>
-
                 <div>
                   <Label>Vertical</Label>
-                  <select
-                    className={SELECT}
+                  <CustomSelect
                     value={form.vertical}
-                    onChange={(e) => set("vertical", e.target.value)}
-                  >
-                    <option value="">Select vertical</option>
-                    {(options?.verticals ?? []).map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => set("vertical", v)}
+                    options={options?.verticals ?? []}
+                    placeholder="Select vertical"
+                    allowOther
+                  />
                 </div>
-
                 <div className="md:col-span-2">
                   <Label>Service Area</Label>
-                  <select
-                    className={SELECT}
+                  <CustomSelect
                     value={form.serviceArea}
-                    onChange={(e) => set("serviceArea", e.target.value)}
-                  >
-                    <option value="">Select service area</option>
-                    {(options?.serviceAreas ?? []).map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => set("serviceArea", v)}
+                    options={options?.serviceAreas ?? []}
+                    placeholder="Select service area"
+                    searchable
+                    allowOther
+                  />
                 </div>
-
                 <div>
                   <Label>Job Position</Label>
                   <input
@@ -226,128 +214,125 @@ function NewProject() {
                     placeholder="Enter job position"
                   />
                 </div>
-
                 <div>
                   <Label>SSC Type</Label>
-                  <select
-                    className={SELECT}
+                  <CustomSelect
                     value={form.sscType}
-                    onChange={(e) => set("sscType", e.target.value)}
-                  >
-                    <option value="">Select SSC type</option>
-                    {(options?.sscTypes ?? []).map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => set("sscType", v)}
+                    options={options?.sscTypes ?? []}
+                    placeholder="Select SSC type"
+                  />
                 </div>
               </div>
             </div>
           )}
 
-          {/* ── Step 1: Capacity & Dates ── */}
+          {/* Step 1 — Capacity & Dates */}
           {step === 1 && (
             <div className="space-y-4">
               <SectionTitle>Capacity &amp; Dates</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <Label>Capacity Type</Label>
-                  <select
-                    className={SELECT}
+                  <CustomSelect
                     value={form.capacityType}
-                    onChange={(e) => set("capacityType", e.target.value)}
-                  >
-                    <option value="">Select type</option>
-                    {(options?.capacityTypes ?? []).map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => set("capacityType", v)}
+                    options={options?.capacityTypes ?? []}
+                    placeholder="Select type"
+                    allowOther
+                  />
                 </div>
-
                 <div>
                   <Label>Required FTE</Label>
-                  <select
-                    className={SELECT}
+                  <CustomSelect
                     value={form.requiredFTE}
-                    onChange={(e) => set("requiredFTE", e.target.value)}
-                  >
-                    <option value="">Select FTE</option>
-                    <option value="0.5">0.5</option>
-                    <option value="1">1</option>
-                  </select>
+                    onChange={(v) => set("requiredFTE", v)}
+                    options={["0.5", "1"]}
+                    placeholder="Select FTE"
+                    allowOther
+                  />
                 </div>
-
                 <div>
-                  <Label>Planned Start at SSC</Label>
+                  <Label>Planned Start Date</Label>
                   <input
                     type="date"
                     className={INPUT}
                     value={form.plannedStart}
-                    onChange={(e) => set("plannedStart", e.target.value)}
+                    onChange={(e) => {
+                      set("plannedStart", e.target.value);
+                      if (form.plannedEnd && e.target.value > form.plannedEnd)
+                        set("plannedEnd", "");
+                    }}
                   />
                 </div>
-
+                <div>
+                  <Label>Planned End Date</Label>
+                  <input
+                    type="date"
+                    className={INPUT}
+                    value={form.plannedEnd}
+                    min={form.plannedStart || undefined}
+                    onChange={(e) => set("plannedEnd", e.target.value)}
+                  />
+                </div>
                 <div>
                   <Label>Overall Status</Label>
-                  <select
-                    className={SELECT}
+                  <CustomSelect
                     value={form.overallStatus}
-                    onChange={(e) => set("overallStatus", e.target.value)}
-                  >
-                    <option value="">Select status</option>
-                    {(options?.overallStatuses ?? []).map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => set("overallStatus", v)}
+                    options={options?.overallStatuses ?? []}
+                    placeholder="Select status"
+                  />
                 </div>
               </div>
             </div>
           )}
 
-          {/* ── Step 2: DOI Plan ── */}
+          {/* Step 2 — DOI Plan */}
           {step === 2 && (
             <div className="space-y-4">
               <SectionTitle>DOI Stage Plan</SectionTitle>
-              <p className="-mt-2 mb-2 text-sm text-muted-foreground">
-                Set the planned start and end date for each DOI stage and
-                complete stage workflows.
-              </p>
+
               <DOIPlanner
                 plan={form.doiPlan}
                 onChange={(plan) => set("doiPlan", plan)}
                 projectStart={form.plannedStart}
+                projectEnd={form.plannedEnd}
               />
             </div>
           )}
 
-          {/* ── Step 3: Team ── */}
+          {/* Step 3 — Team */}
           {step === 3 && (
             <div className="space-y-4">
               <SectionTitle>Team Assignment</SectionTitle>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <Label>Responsible SSC India</Label>
-                  <select
-                    className={SELECT}
-                    value={form.responsibleSSCUserId}
-                    onChange={(e) =>
-                      set("responsibleSSCUserId", e.target.value)
+                  <CustomSelect
+                    value={
+                      form.responsibleSSCUserId
+                        ? (users.find(
+                            (u) => u.id === Number(form.responsibleSSCUserId)
+                          )?.full_name ?? form.responsibleSSCName)
+                        : form.responsibleSSCName
                     }
-                  >
-                    <option value="">Select member</option>
-                    {users.map((u) => (
-                      <option key={u.id} value={String(u.id)}>
-                        {u.full_name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(name) => {
+                      const u = users.find((u) => u.full_name === name);
+                      if (u) {
+                        set("responsibleSSCUserId", String(u.id));
+                        set("responsibleSSCName", u.full_name);
+                      } else {
+                        // Custom "Other" value
+                        set("responsibleSSCUserId", "");
+                        set("responsibleSSCName", name);
+                      }
+                    }}
+                    options={users.map((u) => u.full_name)}
+                    placeholder="Select member"
+                    allowOther
+                  />
                 </div>
-
                 <div>
                   <Label>Responsible HQ</Label>
                   <input
@@ -362,7 +347,7 @@ function NewProject() {
             </div>
           )}
 
-          {/* ── Step 4: Review ── */}
+          {/* Step 4 — Review */}
           {step === 4 && (
             <ReviewSummary form={form} options={options} users={users} />
           )}

@@ -13,9 +13,7 @@ export interface ApiTransition {
   overall_status: string;
   rag_status: string;
   planned_start_date: string;
-  cutover_date: string;
-  hypercare_start_date: string;
-  hypercare_end_date: string;
+  planned_end_date: string;
   required_fte: number | null;
   capacity_type: string;
   current_doi: number;
@@ -26,6 +24,7 @@ export interface ApiTransition {
   critical_points_text: string;
   owner_name: string;
   support_name: string;
+  is_active: number;
   created_at: string;
   updated_at: string;
 }
@@ -56,17 +55,14 @@ export interface CreateTransitionPayload {
   required_fte?: number;
   capacity_type?: string;
   planned_start_date?: string;
+  planned_end_date?: string;
   overall_status?: string;
   rag_status?: string;
   responsible_hq_name?: string;
   responsible_tssc_user_id?: number;
   doiPlan?: Record<
     string,
-    {
-      startDate: string;
-      endDate: string;
-      checked?: Record<number, boolean>;
-    }
+    { startDate: string; endDate: string; checked?: Record<number, boolean> }
   >;
 }
 
@@ -79,9 +75,7 @@ export interface UpdateTransitionPayload {
   required_fte?: number;
   capacity_type?: string;
   planned_start_date?: string;
-  cutover_date?: string;
-  hypercare_start_date?: string;
-  hypercare_end_date?: string;
+  planned_end_date?: string;
   overall_status?: string;
   rag_status?: string;
   responsible_hq_name?: string;
@@ -127,6 +121,16 @@ export const transitionService = {
     return res.data;
   },
 
+  getArchived: async (
+    filters?: TransitionFilters
+  ): Promise<ApiTransition[]> => {
+    const res = await api.get<ApiResponse<ApiTransition[]>>(
+      "/transitions/archived",
+      filters as Record<string, string>
+    );
+    return res.data;
+  },
+
   getOne: async (id: number | string): Promise<ApiTransition> => {
     const res = await api.get<ApiResponse<ApiTransition>>(`/transitions/${id}`);
     return res.data;
@@ -151,7 +155,11 @@ export const transitionService = {
     await api.patch(`/transitions/${id}/status`, { status });
   },
 
-  remove: async (id: number | string): Promise<void> => {
-    await api.delete(`/transitions/${id}`);
+  archive: async (id: number | string): Promise<void> => {
+    await api.patch(`/transitions/${id}/archive`, {});
+  },
+
+  restore: async (id: number | string): Promise<void> => {
+    await api.patch(`/transitions/${id}/restore`, {});
   },
 };

@@ -92,24 +92,21 @@ function DOIStagePage() {
     );
   }
 
-  if (loading) {
+  if (loading)
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     );
-  }
 
   const workflows = apiStage?.workflows ?? [];
   const totalItems = workflows.length;
   const checkedCount = workflows.filter((w) => w.is_completed).length;
   const completionPct =
     totalItems > 0 ? Math.round((checkedCount / totalItems) * 100) : 0;
-
   const accentGradient = STAGE_GRADIENT[stageDef.accent];
   const softColor = STAGE_SOFT_COLORS[stageDef.accent];
 
-  // Build workPackages from real API workflows
   const workPackages = workflows.map((wf) => ({
     id: wf.workflow_seq,
     label: wf.workflow_label,
@@ -118,7 +115,6 @@ function DOIStagePage() {
         ?.description ?? "",
   }));
 
-  // Build checked map from API
   const checked: Record<number, boolean> = {};
   workflows.forEach((wf) => {
     checked[wf.workflow_seq] = wf.is_completed;
@@ -134,6 +130,37 @@ function DOIStagePage() {
     } catch (e) {
       console.error("Toggle failed", e);
     }
+  }
+
+  async function handleUpdateWorkflowDates(
+    workflowSeq: number,
+    startDate: string,
+    endDate: string
+  ) {
+    await doiService.updateWorkflowDates(
+      Number(id),
+      stageKey,
+      workflowSeq,
+      startDate || null,
+      endDate || null
+    );
+    // Optimistically update local state
+    setApiStage((prev) =>
+      prev
+        ? {
+            ...prev,
+            workflows: prev.workflows.map((wf) =>
+              wf.workflow_seq === workflowSeq
+                ? {
+                    ...wf,
+                    start_date: startDate || null,
+                    end_date: endDate || null,
+                  }
+                : wf
+            ),
+          }
+        : prev
+    );
   }
 
   async function handleSave() {
@@ -181,7 +208,6 @@ function DOIStagePage() {
         subtitle={`Transition #${id}`}
       />
 
-      {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link to="/projects" className="hover:text-foreground">
           Projects
@@ -200,7 +226,6 @@ function DOIStagePage() {
         </span>
       </div>
 
-      {/* Timeline */}
       <DOIStageTimeline
         id={id}
         stageKey={stageKey}
@@ -208,7 +233,6 @@ function DOIStagePage() {
         accentGradient={accentGradient}
       />
 
-      {/* Header card with progress ring + dates */}
       <DOIStageHeader
         stageKey={stageKey}
         stageNumber={stageDef.stage}
@@ -233,10 +257,10 @@ function DOIStagePage() {
         }}
       />
 
-      {/* Workflow checklist */}
+      {/* Checklist with per-workflow dates */}
       <DOIStageChecklist
         workPackages={workPackages}
-        checked={checked}
+        workflows={workflows}
         editable={editable}
         completionPct={completionPct}
         checkedCount={checkedCount}
@@ -244,9 +268,9 @@ function DOIStagePage() {
         softColor={softColor}
         accentGradient={accentGradient}
         onToggle={handleToggle}
+        onUpdateDates={handleUpdateWorkflowDates}
       />
 
-      {/* Narratives */}
       <div>
         <div className="mb-3 flex items-center gap-2">
           <FileText className="h-4 w-4 text-muted-foreground" />
@@ -297,14 +321,12 @@ function DOIStagePage() {
         </div>
       </div>
 
-      {/* Quick nav between all DOI stages */}
       <DOIStageQuickNav
         id={id}
         stageKey={stageKey}
         currentStageNumber={stageDef.stage}
       />
 
-      {/* Action bar — save / submit / prev / next */}
       <DOIStageActionBar
         id={id}
         prevRoute={stagePageData.prevRoute}
@@ -316,7 +338,6 @@ function DOIStagePage() {
         onSubmit={handleSubmit}
       />
 
-      {/* Toast notification */}
       <DOIStageToast
         message={toastMsg}
         visible={toastVisible}

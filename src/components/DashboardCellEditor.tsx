@@ -4,8 +4,8 @@ import {
   transitionService,
   type DropdownOptions,
 } from "@/services/transitionService";
+import { CustomSelect } from "@/components/CustomSelect";
 
-// Fields that need a dropdown instead of free text
 const DROPDOWN_FIELDS: Record<string, keyof DropdownOptions | "statuses"> = {
   unit: "units",
   vertical: "verticals",
@@ -20,7 +20,7 @@ interface DashboardCellEditorProps {
   open: boolean;
   title: string;
   label: string;
-  field: string; // EditableField key — used to pick input type
+  field: string;
   initialValue: string;
   inputType?: "text" | "date";
   onClose: () => void;
@@ -44,7 +44,6 @@ export function DashboardCellEditor({
   useEffect(() => {
     if (open) {
       setValue(initialValue);
-      // Load dropdown options if this field needs one
       if (DROPDOWN_FIELDS[field]) {
         transitionService
           .getDropdownOptions()
@@ -62,18 +61,18 @@ export function DashboardCellEditor({
 
   let dropdownOptions: string[] = [];
   if (isDropdown && options) {
-    if (dropdownKey === "statuses") {
-      dropdownOptions = OVERALL_STATUSES;
-    } else {
-      dropdownOptions =
-        (options[dropdownKey as keyof DropdownOptions] as string[]) ?? [];
-    }
+    dropdownOptions =
+      dropdownKey === "statuses"
+        ? OVERALL_STATUSES
+        : ((options[dropdownKey as keyof DropdownOptions] as string[]) ?? []);
   }
+
+  // Fields with many options get search
+  const searchable = ["serviceAreas", "units"].includes(dropdownKey as string);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
             <h3 className="text-base font-semibold text-foreground">{title}</h3>
@@ -83,31 +82,24 @@ export function DashboardCellEditor({
             type="button"
             onClick={onClose}
             className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label="Close editor"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Input */}
         <div className="px-5 py-4">
           <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Value
           </label>
 
           {isDropdown ? (
-            <select
+            <CustomSelect
               value={value}
-              onChange={(e) => setValue(e.target.value)}
-              className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
-            >
-              <option value="">Select…</option>
-              {dropdownOptions.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </select>
+              onChange={setValue}
+              options={dropdownOptions}
+              placeholder="Select…"
+              searchable={searchable}
+            />
           ) : isDate ? (
             <div className="relative">
               <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -118,20 +110,6 @@ export function DashboardCellEditor({
                 onChange={(e) => setValue(e.target.value)}
                 className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-10 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
               />
-              <button
-                type="button"
-                onClick={() => {
-                  if (dateInputRef.current?.showPicker) {
-                    dateInputRef.current.showPicker();
-                  } else {
-                    dateInputRef.current?.focus();
-                  }
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Open calendar"
-              >
-                <Calendar className="h-4 w-4" />
-              </button>
             </div>
           ) : (
             <input
@@ -142,7 +120,6 @@ export function DashboardCellEditor({
           )}
         </div>
 
-        {/* Footer */}
         <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
           <button
             type="button"

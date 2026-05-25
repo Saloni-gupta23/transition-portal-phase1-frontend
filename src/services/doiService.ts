@@ -6,6 +6,8 @@ export interface ApiDOIWorkflow {
   workflow_seq: number;
   workflow_label: string;
   is_completed: boolean;
+  start_date: string | null;
+  end_date: string | null;
   updated_by: number | null;
   updated_at: string;
 }
@@ -72,7 +74,6 @@ export const doiService = {
     return res.data;
   },
 
-  // workflowSeq is the workflow_seq number (1-based)
   toggleWorkflow: async (
     transitionId: number | string,
     stageKey: string,
@@ -82,6 +83,20 @@ export const doiService = {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}`,
       { complete }
+    );
+  },
+
+  // Update start/end dates on a specific workflow item
+  updateWorkflowDates: async (
+    transitionId: number | string,
+    stageKey: string,
+    workflowSeq: number,
+    startDate: string | null,
+    endDate: string | null
+  ): Promise<void> => {
+    await api.patch(
+      `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/dates`,
+      { start_date: startDate, end_date: endDate }
     );
   },
 

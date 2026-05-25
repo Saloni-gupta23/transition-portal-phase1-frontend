@@ -16,8 +16,8 @@ interface ProjectsTableProps {
   activeStageData: ReturnType<typeof getStagePageData>;
   activeStageTitle: string | null;
   setExpandedStage: React.Dispatch<React.SetStateAction<string | null>>;
-  canDelete: boolean;
-  onDelete: (projectId: string) => void;
+  canArchive: boolean;
+  onArchive: (projectId: string) => void;
   onEdit: (
     projectId: string,
     field: EditableField,
@@ -30,10 +30,22 @@ interface ProjectsTableProps {
     stageKey: string,
     wpId: number
   ) => boolean;
+  getWorkflowDates: (
+    projectId: string,
+    stageKey: string,
+    wpId: number
+  ) => { startDate: string; endDate: string };
   onToggleWorkPackage: (
     projectId: string,
     stageKey: string,
     wpId: number
+  ) => void;
+  onWorkflowDatesUpdated: (
+    projectId: string,
+    stageKey: string,
+    wpId: number,
+    start: string,
+    end: string
   ) => void;
   rowKeySeed: number;
 }
@@ -46,11 +58,13 @@ export function ProjectsTable({
   activeStageData,
   activeStageTitle,
   setExpandedStage,
-  canDelete,
-  onDelete,
+  canArchive,
+  onArchive,
   onEdit,
   isWorkPackageChecked,
+  getWorkflowDates,
   onToggleWorkPackage,
+  onWorkflowDatesUpdated,
   rowKeySeed,
 }: ProjectsTableProps) {
   return (
@@ -86,15 +100,14 @@ export function ProjectsTable({
               New capacity / relocation from HQ
             </th>
             <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              Planned Start at SSC
+              Planned Start
             </th>
             <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              End date of SSC
+              Planned End
             </th>
             <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
               Status
             </th>
-
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
               const insertBeforeThis = expandedIndex === index;
@@ -147,13 +160,10 @@ export function ProjectsTable({
                 </>
               );
             })}
-
-            {/* Delete column header */}
-            <th className="w-[80px] border-l border-white/10 px-3 py-4 text-center text-[12px] font-bold uppercase tracking-[0.08em]">
-              Delete
+            <th className="w-[90px] border-l border-white/10 px-3 py-4 text-center text-[12px] font-bold uppercase tracking-[0.08em]">
+              Archive
             </th>
           </tr>
-
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
@@ -182,11 +192,13 @@ export function ProjectsTable({
               expandedIndex={expandedIndex}
               activeStage={activeStage}
               activeStageData={activeStageData}
-              canDelete={canDelete}
-              onDelete={onDelete}
+              canArchive={canArchive}
+              onArchive={onArchive}
               onEdit={onEdit}
               isWorkPackageChecked={isWorkPackageChecked}
+              getWorkflowDates={getWorkflowDates}
               onToggleWorkPackage={onToggleWorkPackage}
+              onWorkflowDatesUpdated={onWorkflowDatesUpdated}
             />
           ))}
         </tbody>

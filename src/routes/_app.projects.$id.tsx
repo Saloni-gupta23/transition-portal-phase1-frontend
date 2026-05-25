@@ -14,6 +14,7 @@ import {
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import { DOIPanel } from "@/components/DOIPanel";
 import { UpdateProjectPanel } from "@/components/UpdateProjectPanel";
+import { ExportButton } from "@/components/ExportButton";
 import { cn } from "@/lib/utils";
 import {
   transitionService,
@@ -54,20 +55,19 @@ function mapToProject(t: ApiTransition, doiStages: ApiDOIStage[]) {
     currentDOI: t.current_doi ?? 1,
     rag: (t.rag_status ?? "Green") as any,
     plannedStart: t.planned_start_date ?? "",
-    cutoverDate: t.cutover_date ?? "",
-    hypercareStart: t.hypercare_start_date ?? "",
-    hypercareEnd: t.hypercare_end_date ?? "",
+    plannedEnd: t.planned_end_date ?? "",
+    cutoverDate: "",
+    hypercareStart: "",
+    hypercareEnd: "",
     ownerId: "",
     supportId: "",
     responsibleSSC: t.owner_name ?? "",
     responsibleHQ: t.responsible_hq_name ?? "",
     lastUpdated: t.updated_at ?? "",
     workPackages,
-    // Store raw text from DB — single source of truth
     resultsText: t.results_text ?? "",
     nextStepsText: t.next_steps_text ?? "",
     criticalPointsText: t.critical_points_text ?? "",
-    // Keep array versions for UpdateProjectPanel compatibility
     results: t.results_text ? t.results_text.split("\n").filter(Boolean) : [],
     nextSteps: t.next_steps_text
       ? t.next_steps_text.split("\n").filter(Boolean)
@@ -115,14 +115,11 @@ function NarrativeEditor({
   const [saving, setSaving] = useState(false);
   const [savedAnim, setSavedAnim] = useState(false);
   const [colorOpen, setColorOpen] = useState(false);
-
   const isEmpty = !htmlContent || htmlContent.trim() === "";
 
-  // Sync editor content whenever htmlContent prop changes (e.g. after UpdatePanel saves)
   useEffect(() => {
-    if (editorRef.current && !editing) {
+    if (editorRef.current && !editing)
       editorRef.current.innerHTML = htmlContent;
-    }
   }, [htmlContent, editing]);
 
   const exec = (cmd: string, value?: string) => {
@@ -148,13 +145,12 @@ function NarrativeEditor({
   const handleSave = async () => {
     setSaving(true);
     try {
-      const html = editorRef.current?.innerHTML ?? "";
-      await onSave(html);
+      await onSave(editorRef.current?.innerHTML ?? "");
       setEditing(false);
       setSavedAnim(true);
       setTimeout(() => setSavedAnim(false), 2000);
     } catch (e) {
-      console.error("Narrative save failed", e);
+      console.error(e);
     } finally {
       setSaving(false);
     }
@@ -162,7 +158,6 @@ function NarrativeEditor({
 
   return (
     <Card className="overflow-hidden flex flex-col">
-      {/* Header */}
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
         <div className="flex items-center gap-2">
           <span className={cn("h-2.5 w-2.5 rounded-full", accentDot)} />
@@ -192,8 +187,6 @@ function NarrativeEditor({
           </div>
         )}
       </div>
-
-      {/* Toolbar */}
       {editing && (
         <div className="flex items-center gap-1 border-b border-border bg-surface px-3 py-1.5">
           <ToolbarBtn onClick={() => exec("bold")} title="Bold">
@@ -203,10 +196,7 @@ function NarrativeEditor({
             <Italic className="h-3.5 w-3.5" />
           </ToolbarBtn>
           <div className="relative">
-            <ToolbarBtn
-              onClick={() => setColorOpen((o) => !o)}
-              title="Text color"
-            >
+            <ToolbarBtn onClick={() => setColorOpen((o) => !o)} title="Color">
               <Palette className="h-3.5 w-3.5" />
             </ToolbarBtn>
             {colorOpen && (
@@ -237,8 +227,6 @@ function NarrativeEditor({
           </span>
         </div>
       )}
-
-      {/* Content area */}
       <div className="relative flex-1 min-h-[100px] px-5 py-4">
         {isEmpty && !editing && editable && (
           <button
@@ -313,7 +301,7 @@ function ProjectDetail() {
       setTransition(t);
       setDoiStages(stages);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to load transition.");
+      setError(e instanceof Error ? e.message : "Failed to load.");
     } finally {
       setLoading(false);
     }
@@ -323,15 +311,14 @@ function ProjectDetail() {
     load();
   }, [load]);
 
-  if (loading) {
+  if (loading)
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-brand" />
       </div>
     );
-  }
 
-  if (error || !transition) {
+  if (error || !transition)
     return (
       <div className="rounded-xl border border-border bg-card p-12 text-center">
         <h2 className="text-lg font-semibold">Project not found</h2>
@@ -344,38 +331,15 @@ function ProjectDetail() {
         </Link>
       </div>
     );
-  }
 
   const project = mapToProject(transition, doiStages);
 
-  // Save a single narrative field directly — updates both DB and local state
   const saveNarrative = async (
     field: "results_text" | "next_steps_text" | "critical_points_text",
     html: string
   ) => {
     await transitionService.update(transition.id, { [field]: html });
-    // Update local transition state so NarrativeEditors re-sync without full reload
     setTransition((prev) => (prev ? { ...prev, [field]: html } : prev));
-  };
-
-  // Called by UpdateProjectPanel after it saves — full reload to sync everything
-  const handleUpdatePanelSave = async (updated: any) => {
-    await transitionService.update(transition.id, {
-      overall_status: updated.overallStatus,
-      planned_start_date: updated.plannedStart,
-      responsible_hq_name: updated.responsibleHQ,
-      results_text: Array.isArray(updated.results)
-        ? updated.results.join("\n")
-        : (updated.results ?? ""),
-      next_steps_text: Array.isArray(updated.nextSteps)
-        ? updated.nextSteps.join("\n")
-        : (updated.nextSteps ?? ""),
-      critical_points_text: Array.isArray(updated.criticalPoints)
-        ? updated.criticalPoints.join("\n")
-        : (updated.criticalPoints ?? ""),
-    });
-    // Full reload so all UI reflects DB state
-    await load();
   };
 
   return (
@@ -398,11 +362,14 @@ function ProjectDetail() {
               {project.unit} → SSC India
             </p>
           </div>
-          {editable && (
-            <Button size="sm" onClick={() => setUpdateOpen(true)}>
-              <Edit3 className="h-4 w-4" /> Update
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            <ExportButton singleTransition={transition} variant="project" />
+            {editable && (
+              <Button size="sm" onClick={() => setUpdateOpen(true)}>
+                <Edit3 className="h-4 w-4" /> Update
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Info grid */}
@@ -426,11 +393,8 @@ function ProjectDetail() {
                   ["Responsible HQ", project.responsibleHQ],
                   ["Required FTE", String(project.requiredFTE || "—")],
                   ["New capacity / relocation from HQ", project.capacityType],
-                  ["Planned Start at SSC", project.plannedStart],
-                  [
-                    "End date of SSC",
-                    project.hypercareEnd || project.cutoverDate || "—",
-                  ],
+                  ["Planned Start", project.plannedStart],
+                  ["Planned End", project.plannedEnd || "—"],
                   ["Status", project.overallStatus],
                 ].map(([label, value]) => (
                   <div key={label} className="bg-card p-4">
@@ -450,7 +414,7 @@ function ProjectDetail() {
         {/* DOI Panel */}
         <DOIPanel project={project} doiStages={doiStages} onRefresh={load} />
 
-        {/* Narrative editors — inline rich text, save directly to DB */}
+        {/* Narratives */}
         <div className="grid gap-4 lg:grid-cols-3">
           <NarrativeEditor
             title="Results since last update"
@@ -475,7 +439,7 @@ function ProjectDetail() {
           />
         </div>
 
-        {/* Team & Dates */}
+        {/* Team & Key Dates — no hypercare */}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader title="Team" />
@@ -495,13 +459,8 @@ function ProjectDetail() {
           <Card>
             <CardHeader title="Key Dates" />
             <div className="grid gap-3 p-5 sm:grid-cols-2">
-              <DateBox
-                label="Planned Start at SSC"
-                date={project.plannedStart}
-              />
-              <DateBox label="Cutover" date={project.cutoverDate} />
-              <DateBox label="Hypercare Start" date={project.hypercareStart} />
-              <DateBox label="Hypercare End" date={project.hypercareEnd} />
+              <DateBox label="Planned Start" date={project.plannedStart} />
+              <DateBox label="Planned End" date={project.plannedEnd} />
             </div>
           </Card>
         </div>
@@ -511,14 +470,29 @@ function ProjectDetail() {
         <UpdateProjectPanel
           project={{
             ...project,
-            // Pass raw text strings so UpdatePanel can populate its textareas
             results: project.results,
             nextSteps: project.nextSteps,
             criticalPoints: project.criticalPoints,
           }}
           open={updateOpen}
           onClose={() => setUpdateOpen(false)}
-          onSave={handleUpdatePanelSave}
+          onSave={async (updated) => {
+            await transitionService.update(transition.id, {
+              overall_status: updated.overallStatus,
+              planned_start_date: updated.plannedStart,
+              responsible_hq_name: updated.responsibleHQ,
+              results_text: Array.isArray(updated.results)
+                ? updated.results.join("\n")
+                : (updated.results ?? ""),
+              next_steps_text: Array.isArray(updated.nextSteps)
+                ? updated.nextSteps.join("\n")
+                : (updated.nextSteps ?? ""),
+              critical_points_text: Array.isArray(updated.criticalPoints)
+                ? updated.criticalPoints.join("\n")
+                : (updated.criticalPoints ?? ""),
+            });
+            await load();
+          }}
         />
       )}
     </>

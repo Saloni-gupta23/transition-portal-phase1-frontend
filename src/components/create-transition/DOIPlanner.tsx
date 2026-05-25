@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Calendar, CheckCircle2 } from "lucide-react";
 import {
   DOI_STAGES,
@@ -12,8 +13,8 @@ export interface DOIStageDates {
   startDate: string;
   endDate: string;
   checked?: Record<number, boolean>;
+  workflowDates?: Record<number, { startDate: string; endDate: string }>;
 }
-
 export type DOIPlan = Record<string, DOIStageDates>;
 
 interface DOIPlannerProps {
@@ -27,14 +28,56 @@ const INPUT_CLS =
   "h-8 w-full rounded border border-border bg-surface pl-7 pr-2 text-xs outline-none " +
   "focus:border-ring focus:ring-1 focus:ring-ring/30 transition-colors";
 
+const DATE_CLS =
+  "h-7 w-full rounded border border-border bg-card px-2 text-xs outline-none " +
+  "focus:border-ring focus:ring-1 focus:ring-ring/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
+
 export function DOIPlanner({
   plan,
   onChange,
   projectStart,
   projectEnd,
 }: DOIPlannerProps) {
-  const update = (key: string, field: keyof DOIStageDates, val: string) => {
-    onChange({ ...plan, [key]: { ...plan[key], [field]: val } });
+  // Auto-map DOI-1 start date from projectStart
+  useEffect(() => {
+    if (!projectStart) return;
+    const stage1Key = "strategic-planning";
+    const current = plan[stage1Key];
+    if (!current?.startDate) {
+      onChange({
+        ...plan,
+        [stage1Key]: {
+          startDate: projectStart,
+          endDate: current?.endDate ?? "",
+          checked: current?.checked ?? {},
+          workflowDates: current?.workflowDates ?? {},
+        },
+      });
+    }
+  }, [projectStart]);
+
+  const updateStage = (
+    key: string,
+    field: keyof DOIStageDates,
+    val: string
+  ) => {
+    const updated = { ...plan, [key]: { ...plan[key], [field]: val } };
+    // When stage start date is set, auto-fill any workflow start dates that are empty
+    if (field === "startDate" && val) {
+      const wfDates = updated[key].workflowDates ?? {};
+      const newWfDates = { ...wfDates };
+      const workflows = getStagePageData(key)?.workPackages ?? [];
+      workflows.forEach((wp) => {
+        if (!newWfDates[wp.id]?.startDate) {
+          newWfDates[wp.id] = {
+            startDate: val,
+            endDate: newWfDates[wp.id]?.endDate ?? "",
+          };
+        }
+      });
+      updated[key] = { ...updated[key], workflowDates: newWfDates };
+    }
+    onChange(updated);
   };
 
   const toggleWorkflow = (stageKey: string, workflowId: number) => {
@@ -42,6 +85,7 @@ export function DOIPlanner({
       startDate: "",
       endDate: "",
       checked: {},
+      workflowDates: {},
     };
     onChange({
       ...plan,
@@ -50,6 +94,40 @@ export function DOIPlanner({
         checked: {
           ...(current.checked ?? {}),
           [workflowId]: !(current.checked ?? {})[workflowId],
+        },
+      },
+    });
+  };
+
+  const updateWorkflowDate = (
+    stageKey: string,
+    workflowId: number,
+    field: "startDate" | "endDate",
+    val: string
+  ) => {
+    const current = plan[stageKey] ?? {
+      startDate: "",
+      endDate: "",
+      checked: {},
+      workflowDates: {},
+    };
+    const existingDates = current.workflowDates ?? {};
+    onChange({
+      ...plan,
+      [stageKey]: {
+        ...current,
+        workflowDates: {
+          ...existingDates,
+          [workflowId]: {
+            startDate:
+              field === "startDate"
+                ? val
+                : (existingDates[workflowId]?.startDate ?? ""),
+            endDate:
+              field === "endDate"
+                ? val
+                : (existingDates[workflowId]?.endDate ?? ""),
+          },
         },
       },
     });
@@ -70,21 +148,7 @@ export function DOIPlanner({
 
   return (
     <div className="space-y-5">
-      {(projectStart || projectEnd) && (
-        <p className="text-xs text-muted-foreground">
-          Project window:{" "}
-          {projectStart && (
-            <span className="font-semibold text-foreground">
-              {projectStart}
-            </span>
-          )}
-          {projectStart && projectEnd && " → "}
-          {projectEnd && (
-            <span className="font-semibold text-foreground">{projectEnd}</span>
-          )}
-          . Set stage dates and complete workflows within this range.
-        </p>
-      )}
+      {/* project window info removed */}
 
       <div className="space-y-4">
         {DOI_STAGES.map((stage) => {
@@ -95,12 +159,14 @@ export function DOIPlanner({
             startDate: "",
             endDate: "",
             checked: {},
+            workflowDates: {},
           };
           const filled = dates.startDate && dates.endDate;
           const workflows = getStagePageData(stage.key)?.workPackages ?? [];
           const checkedCount = workflows.filter(
             (wp) => dates.checked?.[wp.id]
           ).length;
+          const isDOI1 = stage.key === "strategic-planning";
 
           return (
             <div
@@ -114,12 +180,13 @@ export function DOIPlanner({
             >
               <div className={cn("h-1 w-full bg-gradient-to-r", grad)} />
 
+              {/* Stage header with stage-level start/end */}
               <div className="border-b border-border px-4 py-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="flex items-start gap-3">
                     <div
                       className={cn(
-                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
                         accent
                       )}
                     >
@@ -134,7 +201,7 @@ export function DOIPlanner({
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         {filled ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-rag-green/30 bg-rag-green/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-rag-green/30 bg-rag-green/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
                             <CheckCircle2 className="h-3 w-3" /> Planned
                           </span>
                         ) : (
@@ -154,10 +221,14 @@ export function DOIPlanner({
                     </div>
                   </div>
 
+                  {/* Stage-level start/end dates */}
                   <div className="grid gap-3 sm:grid-cols-2 lg:w-[360px]">
                     <div>
                       <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Start
+                        Stage Start{" "}
+                        {isDOI1 && projectStart && (
+                          <span className="text-brand-deep">(auto)</span>
+                        )}
                       </label>
                       <div className="relative">
                         <Calendar className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
@@ -167,22 +238,17 @@ export function DOIPlanner({
                           min={projectStart}
                           max={projectEnd}
                           onChange={(e) => {
-                            update(stage.key, "startDate", e.target.value);
-                            if (
-                              dates.endDate &&
-                              e.target.value > dates.endDate
-                            ) {
-                              update(stage.key, "endDate", "");
-                            }
+                            updateStage(stage.key, "startDate", e.target.value);
+                            if (dates.endDate && e.target.value > dates.endDate)
+                              updateStage(stage.key, "endDate", "");
                           }}
                           className={INPUT_CLS}
                         />
                       </div>
                     </div>
-
                     <div>
                       <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        End
+                        Stage End
                       </label>
                       <div className="relative">
                         <Calendar className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
@@ -193,7 +259,7 @@ export function DOIPlanner({
                           max={projectEnd}
                           disabled={!dates.startDate}
                           onChange={(e) =>
-                            update(stage.key, "endDate", e.target.value)
+                            updateStage(stage.key, "endDate", e.target.value)
                           }
                           className={
                             INPUT_CLS +
@@ -208,58 +274,159 @@ export function DOIPlanner({
                 </div>
               </div>
 
+              {/* Workflows table with per-workflow start/end dates */}
               <div className="px-4 py-4">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Workflows
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Tick completed workflow items for this DOI stage.
-                    </p>
+                <div className="mb-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Workflows
                   </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Set start/end dates and tick completed items.
+                  </p>
                 </div>
-
                 <div className="overflow-hidden rounded-xl border border-border">
-                  <div className="grid grid-cols-[64px_minmax(0,1fr)_90px] bg-surface text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    <div className="border-r border-border px-3 py-2">
-                      S.No.
-                    </div>
-                    <div className="border-r border-border px-3 py-2">
-                      Workflow
-                    </div>
-                    <div className="px-3 py-2 text-center">Status</div>
-                  </div>
-
-                  {workflows.map((workflow, index) => {
-                    const checked = !!dates.checked?.[workflow.id];
-                    return (
-                      <label
-                        key={workflow.id}
-                        className={cn(
-                          "grid cursor-pointer grid-cols-[64px_minmax(0,1fr)_90px] border-t border-border bg-card transition-colors",
-                          checked ? "bg-rag-green/5" : "hover:bg-muted/30"
-                        )}
-                      >
-                        <div className="border-r border-border px-3 py-3 text-sm text-foreground">
-                          {index + 1}
-                        </div>
-                        <div className="border-r border-border px-3 py-3 text-sm leading-relaxed text-foreground">
-                          {workflow.label}
-                        </div>
-                        <div className="flex items-center justify-center px-3 py-3">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              toggleWorkflow(stage.key, workflow.id)
-                            }
-                            className="h-4 w-4 rounded border-border text-brand focus:ring-ring/30"
-                          />
-                        </div>
-                      </label>
-                    );
-                  })}
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="border-b border-border bg-surface">
+                        <th className="w-[52px] border-r border-border px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          S.No.
+                        </th>
+                        <th className="border-r border-border px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Workflow
+                        </th>
+                        <th className="w-[140px] border-r border-border px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Start Date
+                        </th>
+                        <th className="w-[140px] border-r border-border px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          End Date
+                        </th>
+                        <th className="w-[70px] px-3 py-2 text-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Done
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {workflows.map((workflow, index) => {
+                        const checked = !!dates.checked?.[workflow.id];
+                        const wfDates = dates.workflowDates?.[workflow.id] ?? {
+                          startDate: "",
+                          endDate: "",
+                        };
+                        return (
+                          <tr
+                            key={workflow.id}
+                            className={cn(
+                              "border-t border-border transition-colors",
+                              checked
+                                ? "bg-rag-green/5"
+                                : "bg-card hover:bg-muted/20"
+                            )}
+                          >
+                            <td className="border-r border-border px-3 py-2.5 text-sm text-muted-foreground">
+                              {index + 1}
+                            </td>
+                            <td className="border-r border-border px-3 py-2.5">
+                              <span
+                                className={cn(
+                                  "text-sm leading-relaxed",
+                                  checked
+                                    ? "text-muted-foreground line-through"
+                                    : "text-foreground"
+                                )}
+                              >
+                                {workflow.label}
+                              </span>
+                            </td>
+                            {/* Workflow start date */}
+                            <td className="border-r border-border px-3 py-2">
+                              <input
+                                type="date"
+                                value={wfDates.startDate}
+                                min={dates.startDate || projectStart}
+                                max={dates.endDate || projectEnd}
+                                onChange={(e) => {
+                                  updateWorkflowDate(
+                                    stage.key,
+                                    workflow.id,
+                                    "startDate",
+                                    e.target.value
+                                  );
+                                  if (
+                                    wfDates.endDate &&
+                                    e.target.value > wfDates.endDate
+                                  ) {
+                                    updateWorkflowDate(
+                                      stage.key,
+                                      workflow.id,
+                                      "endDate",
+                                      ""
+                                    );
+                                  }
+                                }}
+                                className={DATE_CLS}
+                              />
+                            </td>
+                            {/* Workflow end date */}
+                            <td className="border-r border-border px-3 py-2">
+                              <input
+                                type="date"
+                                value={wfDates.endDate}
+                                min={
+                                  wfDates.startDate ||
+                                  dates.startDate ||
+                                  projectStart
+                                }
+                                max={dates.endDate || projectEnd}
+                                disabled={!wfDates.startDate}
+                                onChange={(e) =>
+                                  updateWorkflowDate(
+                                    stage.key,
+                                    workflow.id,
+                                    "endDate",
+                                    e.target.value
+                                  )
+                                }
+                                className={DATE_CLS}
+                              />
+                            </td>
+                            {/* Checkbox */}
+                            <td className="px-3 py-2 text-center">
+                              <div className="flex items-center justify-center">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    toggleWorkflow(stage.key, workflow.id)
+                                  }
+                                  className={cn(
+                                    "flex h-5 w-5 items-center justify-center rounded border-2 transition-all",
+                                    checked
+                                      ? "border-rag-green bg-rag-green text-white"
+                                      : "border-border bg-card hover:border-brand"
+                                  )}
+                                >
+                                  {checked && (
+                                    <svg
+                                      className="h-3 w-3"
+                                      viewBox="0 0 12 12"
+                                      fill="none"
+                                    >
+                                      <path
+                                        d="M2 6l3 3 5-5"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
+                                    </svg>
+                                  )}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
@@ -267,6 +434,7 @@ export function DOIPlanner({
         })}
       </div>
 
+      {/* Timeline bar */}
       {spanMs && (
         <div className="mt-2">
           <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -274,25 +442,23 @@ export function DOIPlanner({
           </div>
           <div className="relative h-5 overflow-hidden rounded-full bg-muted">
             {DOI_STAGES.map((stage) => {
-              const dates = plan[stage.key];
-              if (!dates?.startDate || !dates?.endDate || !minMs || !spanMs) {
+              const d = plan[stage.key];
+              if (!d?.startDate || !d?.endDate || !minMs || !spanMs)
                 return null;
-              }
               const left =
-                ((new Date(dates.startDate).getTime() - minMs) / spanMs) * 100;
+                ((new Date(d.startDate).getTime() - minMs) / spanMs) * 100;
               const width =
-                ((new Date(dates.endDate).getTime() -
-                  new Date(dates.startDate).getTime()) /
+                ((new Date(d.endDate).getTime() -
+                  new Date(d.startDate).getTime()) /
                   spanMs) *
                 100;
-              const grad = STAGE_GRADIENT[stage.accent];
               return (
                 <div
                   key={stage.key}
-                  title={`${stage.title}: ${dates.startDate} → ${dates.endDate}`}
+                  title={`${stage.title}: ${d.startDate} → ${d.endDate}`}
                   className={cn(
                     "absolute top-0.5 bottom-0.5 rounded-full bg-gradient-to-r opacity-80",
-                    grad
+                    STAGE_GRADIENT[stage.accent]
                   )}
                   style={{ left: `${left}%`, width: `${Math.max(width, 1)}%` }}
                 />

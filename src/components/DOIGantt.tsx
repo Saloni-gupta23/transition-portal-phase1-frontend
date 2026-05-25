@@ -1,46 +1,107 @@
 import { Link } from "@tanstack/react-router";
-import { DOI_STAGES, STAGE_GRADIENT } from "@/data/doiData";
-import { StatusDot } from "@/components/ui-kit";
+import { DOI_STAGES } from "@/data/doiData";
 import { cn } from "@/lib/utils";
-import type { ApiDOIStage } from "@/services/doiService";
+import type { ApiDOIStage, ApiDOIWorkflow } from "@/services/doiService";
 
-const MONTHS = [
+const BRAND_TEAL = "#34a8b2";
+const COLOR_DONE = "#16a34a"; // green — all workflows done + dated
+const COLOR_PROGRESS = "#eab308"; // yellow — in progress
+const COLOR_EMPTY = "#e5e7eb"; // light grey — not started
+
+const MONTH_LABELS = [
   "Jan",
   "Feb",
   "Mar",
   "Apr",
-  "May",
+  "Mai",
   "Jun",
   "Jul",
   "Aug",
   "Sep",
   "Oct",
   "Nov",
-  "Dec",
+  "Dez",
 ];
-const BRAND_TEAL = "#34a8b2";
+
+// DOI-4 Execution workflow groupings
+const EXECUTION_GANTT_ROWS: Array<{ label: string; seqs: number[] }> = [
+  { label: "Recruiting", seqs: [1] },
+  { label: "Preparation of training material, IT & space", seqs: [2] },
+  { label: "Preparation of process & documentation", seqs: [3] },
+  { label: "Onboarding / Training / KT + Cut-over", seqs: [4, 5] },
+  { label: "Hypercare / Stabilization", seqs: [6, 7] },
+];
+
+const SUMMARY_KEYS = new Set([
+  "strategic-planning",
+  "budget",
+  "operative-planning",
+]);
+
+function clean(d: string | null | undefined): string | null {
+  if (!d) return null;
+  return d.split("T")[0];
+}
+
+function toDate(d: string | null | undefined): Date | null {
+  const c = clean(d);
+  if (!c) return null;
+  const dt = new Date(c);
+  return isNaN(dt.getTime()) ? null : dt;
+}
+
+function monthKey(y: number, m: number) {
+  return y * 12 + m;
+}
+
+interface GanttBar {
+  startKey: number;
+  endKey: number;
+}
+
+function barFromDates(
+  start: string | null | undefined,
+  end: string | null | undefined
+): GanttBar | null {
+  const sd = toDate(start);
+  const ed = toDate(end) ?? sd;
+  if (!sd) return null;
+  return {
+    startKey: monthKey(sd.getFullYear(), sd.getMonth()),
+    endKey: monthKey(ed!.getFullYear(), ed!.getMonth()),
+  };
+}
+
+function barFromWorkflows(wfs: ApiDOIWorkflow[]): GanttBar | null {
+  const starts = wfs.map((w) => toDate(w.start_date)).filter(Boolean) as Date[];
+  const ends = wfs.map((w) => toDate(w.end_date)).filter(Boolean) as Date[];
+  if (!starts.length) return null;
+  const minStart = starts.reduce((a, b) => (a < b ? a : b));
+  const maxEnd = ends.length
+    ? ends.reduce((a, b) => (a > b ? a : b))
+    : minStart;
+  return {
+    startKey: monthKey(minStart.getFullYear(), minStart.getMonth()),
+    endKey: monthKey(maxEnd.getFullYear(), maxEnd.getMonth()),
+  };
+}
+
+interface GanttRow {
+  stageDef: (typeof DOI_STAGES)[0];
+  label: string;
+  bar: GanttBar | null;
+  color: string;
+  statusDot: "done" | "progress" | "empty";
+}
 
 interface DOIGanttProps {
   project: {
     id: string;
     plannedStart?: string;
+    currentDOI?: number;
     [key: string]: any;
   };
   doiStages: ApiDOIStage[];
-}
-
-// Convert a date string to a 0-11 month index
-function dateToMonth(dateStr: string | null | undefined): number {
-  if (!dateStr) return 0;
-  return new Date(dateStr).getMonth();
-}
-
-function dateToMonthEnd(
-  dateStr: string | null | undefined,
-  fallbackStart: number
-): number {
-  if (!dateStr) return Math.min(fallbackStart + 1, 12);
-  return Math.min(new Date(dateStr).getMonth() + 1, 12);
 }
 
 export function DOIGantt({ project, doiStages }: DOIGanttProps) {
@@ -52,107 +113,164 @@ export function DOIGantt({ project, doiStages }: DOIGanttProps) {
     );
   }
 
-  // Build rows: one row per workflow across all stages
-  const rows: Array<{
-    stage: (typeof DOI_STAGES)[0];
-    apiStage: ApiDOIStage;
-    workflowLabel: string;
-    workflowSeq: number;
-    isCompleted: boolean;
-    startMonth: number;
-    endMonth: number;
-  }> = [];
+  // Build all month columns from actual dates in data
+  const allDates: Date[] = doiStages
+    .flatMap((s) => [
+      toDate(s.start_date),
+      toDate(s.end_date),
+      ...s.workflows.flatMap((w) => [toDate(w.start_date), toDate(w.end_date)]),
+    ])
+    .filter(Boolean) as Date[];
+
+  let minYear = new Date().getFullYear();
+  let maxYear = minYear;
+  if (allDates.length) {
+    minYear = Math.min(...allDates.map((d) => d.getFullYear()));
+    maxYear = Math.max(...allDates.map((d) => d.getFullYear()));
+  }
+
+  // Always show full years
+  const years = Array.from(
+    { length: maxYear - minYear + 1 },
+    (_, i) => minYear + i
+  );
+  type MonthCol = { year: number; month: number; key: number };
+  const cols: MonthCol[] = years.flatMap((y) =>
+    Array.from({ length: 12 }, (_, m) => ({
+      year: y,
+      month: m,
+      key: monthKey(y, m),
+    }))
+  );
+
+  // Build gantt rows
+  const ganttRows: GanttRow[] = [];
 
   for (const apiStage of doiStages) {
     const stageDef = DOI_STAGES.find((s) => s.key === apiStage.stage_key);
     if (!stageDef) continue;
+    const isCurrent = stageDef.stage === (project.currentDOI ?? 1);
+    const isComplete = stageDef.stage < (project.currentDOI ?? 1);
 
-    const startMonth = dateToMonth(apiStage.start_date);
-    const endMonth = dateToMonthEnd(apiStage.end_date, startMonth);
+    const makeRow = (
+      label: string,
+      wfs: ApiDOIWorkflow[],
+      stageBar?: GanttBar | null
+    ): GanttRow => {
+      const allDone = wfs.length > 0 && wfs.every((w) => w.is_completed);
+      const anyDated = wfs.some((w) => w.start_date);
+      const allDated =
+        wfs.length > 0 && wfs.every((w) => w.start_date && w.end_date);
+      const bar = barFromWorkflows(wfs) ?? stageBar ?? null;
+      const color =
+        allDone && allDated
+          ? COLOR_DONE
+          : isComplete || isCurrent || anyDated
+            ? COLOR_PROGRESS
+            : COLOR_EMPTY;
+      const statusDot =
+        allDone && allDated
+          ? "done"
+          : isCurrent || anyDated
+            ? "progress"
+            : "empty";
+      return { stageDef, label, bar, color, statusDot };
+    };
 
-    if (apiStage.workflows.length === 0) {
-      // Show the stage itself as a row even without workflows
-      rows.push({
-        stage: stageDef,
-        apiStage,
-        workflowLabel: stageDef.title,
-        workflowSeq: 0,
-        isCompleted: apiStage.is_submitted,
-        startMonth,
-        endMonth,
-      });
-    } else {
-      for (const wf of apiStage.workflows) {
-        rows.push({
-          stage: stageDef,
-          apiStage,
-          workflowLabel: wf.workflow_label,
-          workflowSeq: wf.workflow_seq,
-          isCompleted: wf.is_completed,
-          startMonth,
-          endMonth,
-        });
+    const stageBar = barFromDates(apiStage.start_date, apiStage.end_date);
+
+    if (SUMMARY_KEYS.has(apiStage.stage_key)) {
+      ganttRows.push(
+        makeRow(
+          stageDef.subtitle || stageDef.title,
+          apiStage.workflows,
+          stageBar
+        )
+      );
+    } else if (apiStage.stage_key === "execution") {
+      for (const group of EXECUTION_GANTT_ROWS) {
+        const wfs = apiStage.workflows.filter((w) =>
+          group.seqs.includes(w.workflow_seq)
+        );
+        ganttRows.push(makeRow(group.label, wfs, stageBar));
       }
+    } else if (apiStage.stage_key === "monitoring") {
+      ganttRows.push(
+        makeRow(
+          "Tracking service effectivity & improvement",
+          apiStage.workflows,
+          stageBar
+        )
+      );
     }
   }
 
-  if (rows.length === 0) {
-    return (
-      <div className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
-        No workflow data available. Add dates to DOI stages to see the Gantt
-        chart.
-      </div>
-    );
-  }
-
-  // Group rows by stage for rowspan
-  type GroupedRow = {
-    stage: (typeof DOI_STAGES)[0];
-    apiStage: ApiDOIStage;
-    workflows: typeof rows;
-  };
-  const grouped: GroupedRow[] = [];
-  for (const row of rows) {
+  // Group by stage for rowspan
+  type Group = { stageDef: (typeof DOI_STAGES)[0]; rows: GanttRow[] };
+  const grouped: Group[] = [];
+  for (const row of ganttRows) {
     const last = grouped[grouped.length - 1];
-    if (last && last.stage.key === row.stage.key) {
-      last.workflows.push(row);
-    } else {
-      grouped.push({
-        stage: row.stage,
-        apiStage: row.apiStage,
-        workflows: [row],
-      });
-    }
+    if (last && last.stageDef.key === row.stageDef.key) last.rows.push(row);
+    else grouped.push({ stageDef: row.stageDef, rows: [row] });
   }
+
+  // Year groups for header
+  const yearGroups = years.map((y) => ({ year: y, count: 12 }));
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="min-w-[860px] w-full border-collapse text-[11px]">
+      <table
+        className="border-collapse text-[11px]"
+        style={{ minWidth: `${370 + cols.length * 38}px`, width: "100%" }}
+      >
         <thead>
+          {/* Year row */}
           <tr>
             <th
-              className="w-[150px] border-r border-white/20 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-white"
+              className="w-[150px] border-r border-white/20 px-3 py-2"
+              style={{ backgroundColor: BRAND_TEAL }}
+            />
+            <th
+              className="w-[200px] border-r border-white/20 px-3 py-2"
+              style={{ backgroundColor: BRAND_TEAL }}
+            />
+            {yearGroups.map(({ year, count }) => (
+              <th
+                key={year}
+                colSpan={count}
+                className="border-r border-white/20 px-2 py-2 text-center text-[11px] font-bold text-white"
+                style={{ backgroundColor: BRAND_TEAL }}
+              >
+                {year}
+              </th>
+            ))}
+            <th className="w-[56px]" style={{ backgroundColor: BRAND_TEAL }} />
+          </tr>
+          {/* Month row */}
+          <tr>
+            <th
+              className="border-r border-white/20 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-white"
               style={{ backgroundColor: BRAND_TEAL }}
             >
-              DOI Stage
+              Degree of Implementation (DOI)
             </th>
             <th
-              className="w-[220px] border-r border-white/20 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-white"
+              className="border-r border-white/20 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-white"
               style={{ backgroundColor: BRAND_TEAL }}
             >
-              Workflow
+              Work packages
             </th>
-            {MONTHS.map((m) => (
+            {cols.map((col) => (
               <th
-                key={m}
+                key={col.key}
                 className="border-r border-white/20 px-0 py-2.5 text-center text-[10px] font-bold uppercase tracking-wider text-white last:border-r-0"
                 style={{ backgroundColor: BRAND_TEAL }}
               >
-                {m}
+                {MONTH_LABELS[col.month]}
               </th>
             ))}
             <th
-              className="w-[44px] px-2 py-2.5 text-center text-[10px] font-bold uppercase tracking-wider text-white"
+              className="px-2 py-2.5 text-center text-[10px] font-bold uppercase tracking-wider text-white"
               style={{ backgroundColor: BRAND_TEAL }}
             >
               Status
@@ -160,115 +278,102 @@ export function DOIGantt({ project, doiStages }: DOIGanttProps) {
           </tr>
         </thead>
         <tbody>
-          {grouped.map(({ stage, apiStage, workflows }) => {
-            const isCurrent = stage.stage === project.currentDOI;
-            const isComplete = stage.stage < project.currentDOI;
-            const grad = STAGE_GRADIENT[stage.accent];
+          {grouped.map(({ stageDef, rows }) => {
+            const isCurrent = stageDef.stage === (project.currentDOI ?? 1);
+            const isComplete = stageDef.stage < (project.currentDOI ?? 1);
 
-            return workflows.map((row, wIdx) => (
+            return rows.map((row, rIdx) => (
               <tr
-                key={`${stage.key}-${row.workflowSeq}`}
-                className="border-t border-border/50 transition-colors hover:bg-muted/20"
+                key={`${stageDef.key}-${rIdx}`}
+                className="border-t border-border/40 hover:bg-muted/10 transition-colors"
               >
-                {/* Stage cell — only on first workflow row */}
-                {wIdx === 0 && (
+                {/* Stage cell */}
+                {rIdx === 0 && (
                   <td
-                    rowSpan={workflows.length}
-                    className="align-middle border-r border-border/50 bg-card p-0"
+                    rowSpan={rows.length}
+                    className="align-top border-r border-border/50 bg-card p-0"
                   >
                     <Link
                       to="/projects/$id/doi/$stage"
-                      params={{ id: project.id, stage: stage.key }}
-                      className="group relative flex h-full min-h-[36px] flex-col justify-center px-3 py-2.5 transition-colors hover:bg-muted/40"
+                      params={{ id: project.id, stage: stageDef.key }}
+                      className="group relative flex h-full min-h-[40px] items-center px-3 py-3 hover:bg-muted/30 transition-colors"
                     >
                       <div
-                        className={cn(
-                          "absolute left-0 top-0 bottom-0 w-[3px] bg-gradient-to-b",
-                          grad
-                        )}
+                        className="absolute left-0 top-0 bottom-0 w-[3px]"
+                        style={{
+                          backgroundColor: isComplete
+                            ? COLOR_DONE
+                            : isCurrent
+                              ? COLOR_PROGRESS
+                              : "#d1d5db",
+                        }}
                       />
                       <div className="pl-2 flex items-center gap-1.5">
                         <span
-                          className={cn(
-                            "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
-                            isCurrent
-                              ? `bg-gradient-to-br ${grad} text-white`
-                              : isComplete
-                                ? "text-white"
-                                : "bg-muted text-muted-foreground"
-                          )}
-                          style={
-                            isComplete && !isCurrent
-                              ? { backgroundColor: BRAND_TEAL }
-                              : undefined
-                          }
+                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                          style={{
+                            backgroundColor: isComplete
+                              ? COLOR_DONE
+                              : isCurrent
+                                ? BRAND_TEAL
+                                : "#9ca3af",
+                          }}
                         >
-                          {isComplete ? "✓" : stage.stage}
+                          {isComplete ? "✓" : stageDef.stage}
                         </span>
-                        <span
-                          className={cn(
-                            "text-[11px] font-semibold leading-tight transition-colors group-hover:text-brand-deep",
-                            isCurrent
-                              ? "text-foreground"
-                              : "text-muted-foreground"
-                          )}
-                        >
-                          {stage.title}
+                        <span className="text-[11px] font-semibold leading-tight text-foreground">
+                          {stageDef.stage} {stageDef.title}
                         </span>
                       </div>
-                      {apiStage.start_date && (
-                        <div className="pl-2 mt-1 text-[10px] text-muted-foreground">
-                          {apiStage.start_date} → {apiStage.end_date ?? "?"}
-                        </div>
-                      )}
                     </Link>
                   </td>
                 )}
 
-                {/* Workflow label */}
-                <td className="border-r border-border/50 bg-card px-3 py-2 text-[11px] leading-snug text-foreground">
-                  {row.workflowLabel}
+                {/* Work package */}
+                <td className="border-r border-border/50 bg-card px-3 py-2.5 text-[11px] leading-snug text-foreground align-middle">
+                  {row.label}
                 </td>
 
-                {/* Month bars */}
-                {Array.from({ length: 12 }).map((_, m) => {
-                  const inRange = apiStage.start_date
-                    ? m >= row.startMonth && m < row.endMonth
+                {/* Month cells */}
+                {cols.map((col) => {
+                  const inRange = row.bar
+                    ? col.key >= row.bar.startKey && col.key <= row.bar.endKey
                     : false;
-                  const color = row.isCompleted
-                    ? "#34a8b2"
-                    : isCurrent
-                      ? "#34a8b280"
-                      : "#d1d5db";
-
                   return (
                     <td
-                      key={m}
-                      className="relative h-8 border-r border-border/30 bg-card p-0 last:border-r-0"
+                      key={col.key}
+                      className="relative border-r border-border/20 bg-card p-0 last:border-r-0"
+                      style={{ height: "36px" }}
                     >
                       {inRange && (
                         <div
-                          className="absolute inset-x-0.5 inset-y-1.5 rounded-sm"
-                          style={{ backgroundColor: color }}
+                          className="absolute inset-x-0 inset-y-[5px] transition-colors"
+                          style={{ backgroundColor: row.color }}
                         />
                       )}
                     </td>
                   );
                 })}
 
-                {/* Status dot */}
-                <td className="bg-card px-1 text-center align-middle">
-                  <div className="flex justify-center">
-                    <StatusDot
-                      status={
-                        row.isCompleted
-                          ? "green"
-                          : isCurrent
-                            ? "amber"
-                            : "white"
-                      }
-                    />
-                  </div>
+                {/* Status */}
+                <td className="bg-card px-2 text-center align-middle">
+                  <span
+                    className="inline-flex h-4 w-4 rounded-full border-2"
+                    style={{
+                      backgroundColor:
+                        row.statusDot === "done"
+                          ? COLOR_DONE
+                          : row.statusDot === "progress"
+                            ? COLOR_PROGRESS
+                            : "white",
+                      borderColor:
+                        row.statusDot === "done"
+                          ? COLOR_DONE
+                          : row.statusDot === "progress"
+                            ? COLOR_PROGRESS
+                            : "#d1d5db",
+                    }}
+                  />
                 </td>
               </tr>
             ));
@@ -277,16 +382,20 @@ export function DOIGantt({ project, doiStages }: DOIGanttProps) {
       </table>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 border-t border-border/50 bg-surface px-3 py-2.5 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot status="green" /> Completed
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot status="amber" /> In progress
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot status="white" /> Not started
-        </span>
+      <div className="flex flex-wrap items-center gap-5 border-t border-border/50 bg-surface px-4 py-2.5 text-[11px] text-muted-foreground">
+        {[
+          { color: COLOR_DONE, label: "Completed (all done + dated)" },
+          { color: COLOR_PROGRESS, label: "In progress" },
+          { color: COLOR_EMPTY, label: "Not started" },
+        ].map(({ color, label }) => (
+          <span key={label} className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-block h-3 w-8 rounded-sm"
+              style={{ backgroundColor: color }}
+            />
+            {label}
+          </span>
+        ))}
       </div>
     </div>
   );
