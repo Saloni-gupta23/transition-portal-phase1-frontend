@@ -1,15 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   ArrowLeft,
   Edit3,
   Loader2,
-  Bold,
-  Italic,
-  Palette,
-  Save,
+  Plus,
   Pencil,
   CheckCircle2,
+  X,
+  Save,
 } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import { DOIPanel } from "@/components/DOIPanel";
@@ -27,6 +26,263 @@ export const Route = createFileRoute("/_app/projects/$id")({
   component: ProjectDetail,
 });
 
+// ── Log entry type ───────────────────────────────────────────
+interface LogEntry {
+  id: string;
+  authorName: string;
+  date: string; // ISO date string
+  content: string;
+}
+
+function parseLogs(raw: string | null | undefined): LogEntry[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed as LogEntry[];
+    // fallback: plain text from old format → single legacy entry
+    return [{ id: "legacy", authorName: "—", date: "", content: raw }];
+  } catch {
+    if (raw.trim()) {
+      return [{ id: "legacy", authorName: "—", date: "", content: raw }];
+    }
+    return [];
+  }
+}
+
+function serializeLogs(logs: LogEntry[]): string {
+  return JSON.stringify(logs);
+}
+
+function formatLogDate(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+// ── Log Card ─────────────────────────────────────────────────
+function LogCard({
+  title,
+  accentDot,
+  logs,
+  canAddEdit,
+  authorName,
+  onSave,
+}: {
+  title: string;
+  accentDot: string;
+  logs: LogEntry[];
+  canAddEdit: boolean;
+  authorName: string;
+  onSave: (logs: LogEntry[]) => Promise<void>;
+}) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState("");
+  const [addingNew, setAddingNew] = useState(false);
+  const [newContent, setNewContent] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [savedAnim, setSavedAnim] = useState(false);
+
+  const handleAdd = async () => {
+    if (!newContent.trim()) return;
+    const entry: LogEntry = {
+      id: Date.now().toString(),
+      authorName,
+      date: new Date().toISOString(),
+      content: newContent.trim(),
+    };
+    const updated = [entry, ...logs];
+    setSaving(true);
+    try {
+      await onSave(updated);
+      setNewContent("");
+      setAddingNew(false);
+      setSavedAnim(true);
+      setTimeout(() => setSavedAnim(false), 2000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleEdit = async (id: string) => {
+    if (!editContent.trim()) return;
+    const updated = logs.map((l) =>
+      l.id === id ? { ...l, content: editContent.trim() } : l
+    );
+    setSaving(true);
+    try {
+      await onSave(updated);
+      setEditingId(null);
+      setSavedAnim(true);
+      setTimeout(() => setSavedAnim(false), 2000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="flex flex-col overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div className="flex items-center gap-2">
+          <span
+            className={cn("h-2.5 w-2.5 rounded-full shrink-0", accentDot)}
+          />
+          <h3 className="text-sm font-semibold">{title}</h3>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {savedAnim && (
+            <span className="flex items-center gap-1 text-xs text-rag-green animate-fade-in">
+              <CheckCircle2 className="h-3 w-3" /> Saved
+            </span>
+          )}
+          {canAddEdit && !addingNew && (
+            <button
+              onClick={() => setAddingNew(true)}
+              className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] font-medium hover:bg-muted transition-colors"
+            >
+              <Plus className="h-3 w-3" /> Add Log
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Add new log input */}
+      {addingNew && (
+        <div className="border-b border-border bg-surface px-4 py-3">
+          <textarea
+            value={newContent}
+            onChange={(e) => setNewContent(e.target.value)}
+            placeholder="Write your log entry…"
+            rows={3}
+            autoFocus
+            className="w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+          />
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <button
+              onClick={() => {
+                setAddingNew(false);
+                setNewContent("");
+              }}
+              className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted transition-colors"
+            >
+              Cancel
+            </button>
+            <Button
+              size="sm"
+              onClick={handleAdd}
+              disabled={saving || !newContent.trim()}
+            >
+              {saving ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Save className="h-3 w-3" />
+              )}
+              Save
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Log scroll area */}
+      <div className="flex-1 overflow-y-auto max-h-64 divide-y divide-border">
+        {logs.length === 0 && (
+          <div className="flex items-center justify-center py-10 text-xs italic text-muted-foreground/50">
+            No logs yet.
+          </div>
+        )}
+        {logs.map((entry) => (
+          <div key={entry.id} className="px-4 py-3">
+            {/* Entry header */}
+            <div className="flex items-center justify-between mb-1.5">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-foreground">
+                  {entry.authorName || "—"}
+                </span>
+                {entry.date && (
+                  <>
+                    <span className="text-muted-foreground/40 text-[10px]">
+                      ·
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {formatLogDate(entry.date)}
+                    </span>
+                  </>
+                )}
+              </div>
+              {/* Edit pencil — only for TRANSITION_OWNER, only on entry header */}
+              {canAddEdit && editingId !== entry.id && (
+                <button
+                  onClick={() => {
+                    setEditingId(entry.id);
+                    setEditContent(entry.content);
+                  }}
+                  className="rounded p-0.5 text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted transition-colors"
+                  title="Edit this log"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              )}
+              {canAddEdit && editingId === entry.id && (
+                <button
+                  onClick={() => setEditingId(null)}
+                  className="rounded p-0.5 text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted transition-colors"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            {/* Divider */}
+            <div className="mb-2 border-t border-border/60" />
+
+            {/* Content or edit textarea */}
+            {editingId === entry.id ? (
+              <div>
+                <textarea
+                  value={editContent}
+                  onChange={(e) => setEditContent(e.target.value)}
+                  rows={3}
+                  autoFocus
+                  className="w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+                />
+                <div className="mt-1.5 flex justify-end gap-2">
+                  <button
+                    onClick={() => setEditingId(null)}
+                    className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleEdit(entry.id)}
+                    disabled={saving || !editContent.trim()}
+                  >
+                    {saving ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Save className="h-3 w-3" />
+                    )}
+                    Save
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">
+                {entry.content}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+// ── Helpers ───────────────────────────────────────────────────
 function fmtDate(value?: string | null) {
   if (!value) return "—";
   return value.includes("T") ? value.split("T")[0] : value;
@@ -46,7 +302,6 @@ function mapToProject(t: ApiTransition, doiStages: ApiDOIStage[]) {
         | "red",
     }))
   );
-
   return {
     id: String(t.id),
     apiId: t.id,
@@ -88,209 +343,29 @@ function stageStartMonth(stage: ApiDOIStage): number {
   if (!stage.start_date) return 0;
   return new Date(stage.start_date).getMonth();
 }
-
 function stageEndMonth(stage: ApiDOIStage): number {
   if (!stage.end_date) return stageStartMonth(stage) + 1;
   return Math.min(new Date(stage.end_date).getMonth() + 1, 12);
 }
 
-const COLORS = [
-  { label: "Default", value: "inherit" },
-  { label: "Red", value: "#c0392b" },
-  { label: "Amber", value: "#d97706" },
-  { label: "Green", value: "#16a34a" },
-  { label: "Blue", value: "#2563eb" },
-  { label: "Purple", value: "#7c3aed" },
-  { label: "Gray", value: "#6b7280" },
-];
-
-function NarrativeEditor({
-  title,
-  accentDot,
-  htmlContent,
-  onSave,
-  editable,
-}: {
-  title: string;
-  accentDot: string;
-  htmlContent: string;
-  onSave: (html: string) => Promise<void>;
-  editable: boolean;
-}) {
-  const editorRef = useRef<HTMLDivElement>(null);
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [savedAnim, setSavedAnim] = useState(false);
-  const [colorOpen, setColorOpen] = useState(false);
-  const isEmpty = !htmlContent || htmlContent.trim() === "";
-
-  useEffect(() => {
-    if (editorRef.current && !editing)
-      editorRef.current.innerHTML = htmlContent;
-  }, [htmlContent, editing]);
-
-  const exec = (cmd: string, value?: string) => {
-    editorRef.current?.focus();
-    document.execCommand(cmd, false, value);
-  };
-
-  const handleStartEdit = () => {
-    setEditing(true);
-    setTimeout(() => {
-      editorRef.current?.focus();
-      const range = document.createRange();
-      const sel = window.getSelection();
-      if (editorRef.current) {
-        range.selectNodeContents(editorRef.current);
-        range.collapse(false);
-        sel?.removeAllRanges();
-        sel?.addRange(range);
-      }
-    }, 50);
-  };
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      await onSave(editorRef.current?.innerHTML ?? "");
-      setEditing(false);
-      setSavedAnim(true);
-      setTimeout(() => setSavedAnim(false), 2000);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Card className="overflow-hidden flex flex-col">
-      <div className="flex items-center justify-between border-b border-border px-5 py-4">
-        <div className="flex items-center gap-2">
-          <span className={cn("h-2.5 w-2.5 rounded-full", accentDot)} />
-          <h3 className="text-sm font-semibold">{title}</h3>
-        </div>
-        {editable && (
-          <div className="flex items-center gap-1.5">
-            {savedAnim && (
-              <span className="flex items-center gap-1 text-xs text-rag-green animate-fade-in">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Saved
-              </span>
-            )}
-            {editing ? (
-              <Button size="sm" onClick={handleSave} disabled={saving}>
-                <Save className="h-3.5 w-3.5" />
-                {saving ? "Saving…" : "Save"}
-              </Button>
-            ) : (
-              <button
-                onClick={handleStartEdit}
-                className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted transition-colors"
-              >
-                <Pencil className="h-3 w-3" />
-                {isEmpty ? "Add notes" : "Edit"}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      {editing && (
-        <div className="flex items-center gap-1 border-b border-border bg-surface px-3 py-1.5">
-          <ToolbarBtn onClick={() => exec("bold")} title="Bold">
-            <Bold className="h-3.5 w-3.5" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => exec("italic")} title="Italic">
-            <Italic className="h-3.5 w-3.5" />
-          </ToolbarBtn>
-          <div className="relative">
-            <ToolbarBtn onClick={() => setColorOpen((o) => !o)} title="Color">
-              <Palette className="h-3.5 w-3.5" />
-            </ToolbarBtn>
-            {colorOpen && (
-              <div className="absolute left-0 top-8 z-20 flex gap-1.5 rounded-lg border border-border bg-popover p-2 shadow-elevated">
-                {COLORS.map((c) => (
-                  <button
-                    key={c.value}
-                    title={c.label}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      exec("foreColor", c.value);
-                      setColorOpen(false);
-                    }}
-                    className="h-5 w-5 rounded-full border border-border transition-transform hover:scale-110"
-                    style={{
-                      background:
-                        c.value === "inherit"
-                          ? "var(--color-foreground)"
-                          : c.value,
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-          <span className="ml-auto text-[10px] text-muted-foreground">
-            Select text then apply formatting
-          </span>
-        </div>
-      )}
-      <div className="relative flex-1 min-h-[100px] px-5 py-4">
-        {isEmpty && !editing && editable && (
-          <button
-            onClick={handleStartEdit}
-            className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground/50 italic hover:text-muted-foreground transition-colors"
-          >
-            Click here to add notes…
-          </button>
-        )}
-        {isEmpty && !editing && !editable && (
-          <p className="text-xs italic text-muted-foreground">
-            No content yet.
-          </p>
-        )}
-        <div
-          ref={editorRef}
-          contentEditable={editing}
-          suppressContentEditableWarning
-          spellCheck
-          className={cn(
-            "min-h-[60px] text-sm leading-relaxed outline-none",
-            editing ? "cursor-text" : "cursor-default select-text",
-            isEmpty && !editing ? "opacity-0 pointer-events-none" : ""
-          )}
-        />
-      </div>
-    </Card>
-  );
+function makeInitials(name: string): string {
+  if (!name) return "?";
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
 }
 
-function ToolbarBtn({
-  onClick,
-  title,
-  children,
-}: {
-  onClick: () => void;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onMouseDown={(e) => {
-        e.preventDefault();
-        onClick();
-      }}
-      title={title}
-      className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-    >
-      {children}
-    </button>
-  );
-}
-
+// ── Main page ─────────────────────────────────────────────────
 function ProjectDetail() {
   const { id } = Route.useParams();
   const { user } = useAuth();
+  const isTransitionOwner = user?.role === "TRANSITION_OWNER";
   const editable = canEdit(user?.role);
+
   const [updateOpen, setUpdateOpen] = useState(false);
   const [transition, setTransition] = useState<ApiTransition | null>(null);
   const [doiStages, setDoiStages] = useState<ApiDOIStage[]>([]);
@@ -340,18 +415,21 @@ function ProjectDetail() {
     );
 
   const project = mapToProject(transition, doiStages);
+  const authorName = user?.name ?? "Unknown";
 
-  const saveNarrative = async (
+  const saveLogs = async (
     field: "results_text" | "next_steps_text" | "critical_points_text",
-    html: string
+    logs: LogEntry[]
   ) => {
-    await transitionService.update(transition.id, { [field]: html });
-    setTransition((prev) => (prev ? { ...prev, [field]: html } : prev));
+    const serialized = serializeLogs(logs);
+    await transitionService.update(transition.id, { [field]: serialized });
+    setTransition((prev) => (prev ? { ...prev, [field]: serialized } : prev));
   };
 
   return (
     <>
       <div className="space-y-6">
+        {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <Link
@@ -378,6 +456,7 @@ function ProjectDetail() {
           </div>
         </div>
 
+        {/* Info grid */}
         <Card>
           <div className="overflow-x-auto">
             <div className="min-w-[1400px]">
@@ -416,32 +495,38 @@ function ProjectDetail() {
           </div>
         </Card>
 
+        {/* DOI Panel */}
         <DOIPanel project={project} doiStages={doiStages} onRefresh={load} />
 
+        {/* Narrative Log Cards */}
         <div className="grid gap-4 lg:grid-cols-3">
-          <NarrativeEditor
+          <LogCard
             title="Results since last update"
             accentDot="bg-rag-green"
-            htmlContent={transition.results_text ?? ""}
-            editable={editable}
-            onSave={(html) => saveNarrative("results_text", html)}
+            logs={parseLogs(transition.results_text)}
+            canAddEdit={isTransitionOwner}
+            authorName={authorName}
+            onSave={(logs) => saveLogs("results_text", logs)}
           />
-          <NarrativeEditor
+          <LogCard
             title="Next steps until next update"
             accentDot="bg-teal"
-            htmlContent={transition.next_steps_text ?? ""}
-            editable={editable}
-            onSave={(html) => saveNarrative("next_steps_text", html)}
+            logs={parseLogs(transition.next_steps_text)}
+            canAddEdit={isTransitionOwner}
+            authorName={authorName}
+            onSave={(logs) => saveLogs("next_steps_text", logs)}
           />
-          <NarrativeEditor
+          <LogCard
             title="Critical open points & decisions"
             accentDot="bg-rag-red"
-            htmlContent={transition.critical_points_text ?? ""}
-            editable={editable}
-            onSave={(html) => saveNarrative("critical_points_text", html)}
+            logs={parseLogs(transition.critical_points_text)}
+            canAddEdit={isTransitionOwner}
+            authorName={authorName}
+            onSave={(logs) => saveLogs("critical_points_text", logs)}
           />
         </div>
 
+        {/* Team & Key Dates */}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader title="Team" />
@@ -502,17 +587,6 @@ function ProjectDetail() {
       )}
     </>
   );
-}
-
-function makeInitials(name: string): string {
-  if (!name) return "?";
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
 }
 
 function Person({

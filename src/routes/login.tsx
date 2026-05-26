@@ -34,6 +34,28 @@ function Login() {
 
   return (
     <div className="grid min-h-screen w-full md:grid-cols-2">
+      {/* LEFT — branded gradient panel */}
+      <div className="relative hidden overflow-hidden bg-gradient-hero md:block">
+        <div className="relative flex h-full flex-col justify-between p-12 text-white">
+          <div className="text-xs font-semibold uppercase tracking-[0.2em]">
+            Transition Portal
+          </div>
+          <div>
+            <h2 className="max-w-md text-4xl font-bold leading-tight tracking-tight">
+              Your future, engineered
+            </h2>
+            <p className="mt-4 max-w-md text-sm opacity-90">
+              Govern, monitor and report every SSC India transition — from
+              strategic planning through hypercare.
+            </p>
+          </div>
+          <div className="text-[11px] opacity-75">
+            © Phoenix Contact India · Confidential
+          </div>
+        </div>
+      </div>
+
+      {/* RIGHT — login form */}
       <div className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
           <div className="mb-10">
@@ -106,32 +128,10 @@ function Login() {
               {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>
-          {/* <p className="mt-4 text-center text-xs text-muted-foreground">
-            Default password:{" "}
-            <span className="font-mono font-semibold">Temp@12345</span>
-          </p> */}
+
           <p className="mt-8 text-center text-[11px] text-muted-foreground">
             Internal use only · Phoenix Contact India SSC
           </p>
-        </div>
-      </div>
-      <div className="relative hidden overflow-hidden bg-gradient-hero md:block">
-        <div className="relative flex h-full flex-col justify-between p-12 text-white">
-          <div className="text-xs font-semibold uppercase tracking-[0.2em]">
-            Transition Portal
-          </div>
-          <div>
-            <h2 className="max-w-md text-4xl font-bold leading-tight tracking-tight">
-              Your future,engineered{" "}
-            </h2>
-            <p className="mt-4 max-w-md text-sm opacity-90">
-              Govern, monitor and report every SSC India transition — from
-              strategic planning through hypercare.
-            </p>
-          </div>
-          <div className="text-[11px] opacity-75">
-            © Phoenix Contact India · Confidential
-          </div>
         </div>
       </div>
     </div>

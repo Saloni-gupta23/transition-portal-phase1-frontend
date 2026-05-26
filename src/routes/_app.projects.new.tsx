@@ -2,7 +2,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
-import { PageHeader } from "@/components/AppLayout";
 import { StepIndicator } from "@/components/create-transition/StepIndicator";
 import {
   DOIPlanner,
@@ -25,14 +24,14 @@ export interface NewTransitionForm {
   vertical: string;
   serviceArea: string;
   jobPosition: string;
-  sscType: string;
+  sscType: string; // stored as sscType internally, labelled "Function" in UI
   requiredFTE: string;
   capacityType: string;
   plannedStart: string;
   plannedEnd: string;
   overallStatus: string;
   responsibleSSCUserId: string;
-  responsibleSSCName: string; // for "Other" free-text
+  responsibleSSCName: string;
   responsibleHQ: string;
   doiPlan: DOIPlan;
 }
@@ -54,6 +53,13 @@ const EMPTY_FORM: NewTransitionForm = {
   doiPlan: {},
 };
 
+// 3 steps now
+const CREATE_STEPS = [
+  { id: "details", label: "Details & Team" },
+  { id: "doi", label: "DOI Plan" },
+  { id: "review", label: "Review" },
+] as const;
+
 const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
 
@@ -67,9 +73,55 @@ function Label({ children }: { children: React.ReactNode }) {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="text-lg font-semibold tracking-tight text-foreground">
+    <h3 className="mb-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border pb-2">
       {children}
-    </h2>
+    </h3>
+  );
+}
+
+// Minimal step indicator for 3 steps
+function StepBar({ current }: { current: number }) {
+  return (
+    <div className="flex items-center gap-0 mb-6">
+      {CREATE_STEPS.map((step, i) => {
+        const done = i < current;
+        const active = i === current;
+        return (
+          <div key={step.id} className="flex flex-1 items-center">
+            <div className="flex flex-col items-center gap-1.5 flex-1">
+              <div
+                className={[
+                  "flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200",
+                  done
+                    ? "bg-rag-green text-white"
+                    : active
+                      ? "bg-brand text-brand-foreground shadow-elevated scale-110"
+                      : "bg-muted text-muted-foreground",
+                ].join(" ")}
+              >
+                {done ? <Check className="h-4 w-4" /> : i + 1}
+              </div>
+              <span
+                className={[
+                  "text-[10px] font-medium text-center leading-tight hidden md:block",
+                  active ? "text-foreground" : "text-muted-foreground",
+                ].join(" ")}
+              >
+                {step.label}
+              </span>
+            </div>
+            {i < CREATE_STEPS.length - 1 && (
+              <div
+                className={[
+                  "h-px flex-1 mx-1 mb-4 rounded-full transition-colors duration-300",
+                  done ? "bg-rag-green" : "bg-border",
+                ].join(" ")}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -106,7 +158,7 @@ function NewProject() {
     val: NewTransitionForm[K]
   ) => setForm((f) => ({ ...f, [key]: val }));
 
-  const next = () => setStep((s) => Math.min(s + 1, 4));
+  const next = () => setStep((s) => Math.min(s + 1, 2));
   const prev = () => setStep((s) => Math.max(s - 1, 0));
 
   const handleCreate = async () => {
@@ -149,206 +201,196 @@ function NewProject() {
     );
   }
 
-  const stepTitles = [
-    "Service Details",
-    "Capacity & Dates",
-    "DOI Plan",
-    "Team",
-    "Review",
-  ];
+  const stepTitles = ["Details & Team", "DOI Plan", "Review"];
 
   return (
-    <div className="animate-fade-in space-y-6">
-      <PageHeader
-        title="Create Transition"
-        subtitle="Capture the essential information to onboard a new SSC India transition"
-      />
-      <StepIndicator current={step} />
+    <div className="animate-fade-in space-y-4">
+      <StepBar current={step} />
+
       <Card>
         <CardHeader title={stepTitles[step]} />
         <div className="p-5 md:p-6">
-          {/* Step 0 — Service Details */}
+          {/* ── STEP 0: Service Details + Capacity & Dates + Team ── */}
           {step === 0 && (
-            <div className="space-y-4">
-              <SectionTitle>Service Details</SectionTitle>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <Label>Unit</Label>
-                  <CustomSelect
-                    value={form.unit}
-                    onChange={(v) => set("unit", v)}
-                    options={options?.units ?? []}
-                    placeholder="Select unit"
-                    searchable
-                    allowOther
-                  />
-                </div>
-                <div>
-                  <Label>Vertical</Label>
-                  <CustomSelect
-                    value={form.vertical}
-                    onChange={(v) => set("vertical", v)}
-                    options={options?.verticals ?? []}
-                    placeholder="Select vertical"
-                    allowOther
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <Label>Service Area</Label>
-                  <CustomSelect
-                    value={form.serviceArea}
-                    onChange={(v) => set("serviceArea", v)}
-                    options={options?.serviceAreas ?? []}
-                    placeholder="Select service area"
-                    searchable
-                    allowOther
-                  />
-                </div>
-                <div>
-                  <Label>Job Position</Label>
-                  <input
-                    type="text"
-                    className={INPUT}
-                    value={form.jobPosition}
-                    onChange={(e) => set("jobPosition", e.target.value)}
-                    placeholder="Enter job position"
-                  />
-                </div>
-                <div>
-                  <Label>SSC Type</Label>
-                  <CustomSelect
-                    value={form.sscType}
-                    onChange={(v) => set("sscType", v)}
-                    options={options?.sscTypes ?? []}
-                    placeholder="Select SSC type"
-                  />
+            <div className="space-y-8">
+              {/* Service Details */}
+              <div>
+                <SectionTitle>Service Details</SectionTitle>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {/* Row 1: Function, Vertical */}
+                  <div>
+                    <Label>Function</Label>
+                    <CustomSelect
+                      value={form.sscType}
+                      onChange={(v) => set("sscType", v)}
+                      options={options?.sscTypes ?? []}
+                      placeholder="Select function"
+                    />
+                  </div>
+                  <div>
+                    <Label>Vertical</Label>
+                    <CustomSelect
+                      value={form.vertical}
+                      onChange={(v) => set("vertical", v)}
+                      options={options?.verticals ?? []}
+                      placeholder="Select vertical"
+                      allowOther
+                    />
+                  </div>
+
+                  {/* Row 2: Service Area, Job Position */}
+                  <div>
+                    <Label>Service Area</Label>
+                    <CustomSelect
+                      value={form.serviceArea}
+                      onChange={(v) => set("serviceArea", v)}
+                      options={options?.serviceAreas ?? []}
+                      placeholder="Select service area"
+                      searchable
+                      allowOther
+                    />
+                  </div>
+                  <div>
+                    <Label>Job Position</Label>
+                    <input
+                      type="text"
+                      className={INPUT}
+                      value={form.jobPosition}
+                      onChange={(e) => set("jobPosition", e.target.value)}
+                      placeholder="Enter job position"
+                    />
+                  </div>
+
+                  {/* Row 3: Unit (half-width) */}
+                  <div>
+                    <Label>Unit</Label>
+                    <CustomSelect
+                      value={form.unit}
+                      onChange={(v) => set("unit", v)}
+                      options={options?.units ?? []}
+                      placeholder="Select unit"
+                      searchable
+                      allowOther
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* Step 1 — Capacity & Dates */}
-          {step === 1 && (
-            <div className="space-y-4">
-              <SectionTitle>Capacity &amp; Dates</SectionTitle>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <Label>Capacity Type</Label>
-                  <CustomSelect
-                    value={form.capacityType}
-                    onChange={(v) => set("capacityType", v)}
-                    options={options?.capacityTypes ?? []}
-                    placeholder="Select type"
-                    allowOther
-                  />
-                </div>
-                <div>
-                  <Label>Required FTE</Label>
-                  <CustomSelect
-                    value={form.requiredFTE}
-                    onChange={(v) => set("requiredFTE", v)}
-                    options={["0.5", "1"]}
-                    placeholder="Select FTE"
-                    allowOther
-                  />
-                </div>
-                <div>
-                  <Label>Planned Start Date</Label>
-                  <input
-                    type="date"
-                    className={INPUT}
-                    value={form.plannedStart}
-                    onChange={(e) => {
-                      set("plannedStart", e.target.value);
-                      if (form.plannedEnd && e.target.value > form.plannedEnd)
-                        set("plannedEnd", "");
-                    }}
-                  />
-                </div>
-                <div>
-                  <Label>Planned End Date</Label>
-                  <input
-                    type="date"
-                    className={INPUT}
-                    value={form.plannedEnd}
-                    min={form.plannedStart || undefined}
-                    onChange={(e) => set("plannedEnd", e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label>Overall Status</Label>
-                  <CustomSelect
-                    value={form.overallStatus}
-                    onChange={(v) => set("overallStatus", v)}
-                    options={options?.overallStatuses ?? []}
-                    placeholder="Select status"
-                  />
+              {/* Capacity & Dates */}
+              <div>
+                <SectionTitle>Capacity &amp; Dates</SectionTitle>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <Label>Capacity Type</Label>
+                    <CustomSelect
+                      value={form.capacityType}
+                      onChange={(v) => set("capacityType", v)}
+                      options={options?.capacityTypes ?? []}
+                      placeholder="Select type"
+                      allowOther
+                    />
+                  </div>
+                  <div>
+                    <Label>Required FTE</Label>
+                    <CustomSelect
+                      value={form.requiredFTE}
+                      onChange={(v) => set("requiredFTE", v)}
+                      options={["0.5", "1"]}
+                      placeholder="Select FTE"
+                      allowOther
+                    />
+                  </div>
+                  <div>
+                    <Label>Planned Start Date</Label>
+                    <input
+                      type="date"
+                      className={INPUT}
+                      value={form.plannedStart}
+                      onChange={(e) => {
+                        set("plannedStart", e.target.value);
+                        if (form.plannedEnd && e.target.value > form.plannedEnd)
+                          set("plannedEnd", "");
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <Label>Planned End Date</Label>
+                    <input
+                      type="date"
+                      className={INPUT}
+                      value={form.plannedEnd}
+                      min={form.plannedStart || undefined}
+                      onChange={(e) => set("plannedEnd", e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label>Overall Status</Label>
+                    <CustomSelect
+                      value={form.overallStatus}
+                      onChange={(v) => set("overallStatus", v)}
+                      options={options?.overallStatuses ?? []}
+                      placeholder="Select status"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* Step 2 — DOI Plan */}
-          {step === 2 && (
-            <div className="space-y-4">
-              <SectionTitle>DOI Stage Plan</SectionTitle>
-
-              <DOIPlanner
-                plan={form.doiPlan}
-                onChange={(plan) => set("doiPlan", plan)}
-                projectStart={form.plannedStart}
-                projectEnd={form.plannedEnd}
-              />
-            </div>
-          )}
-
-          {/* Step 3 — Team */}
-          {step === 3 && (
-            <div className="space-y-4">
-              <SectionTitle>Team Assignment</SectionTitle>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <Label>Responsible SSC India</Label>
-                  <CustomSelect
-                    value={
-                      form.responsibleSSCUserId
-                        ? (users.find(
-                            (u) => u.id === Number(form.responsibleSSCUserId)
-                          )?.full_name ?? form.responsibleSSCName)
-                        : form.responsibleSSCName
-                    }
-                    onChange={(name) => {
-                      const u = users.find((u) => u.full_name === name);
-                      if (u) {
-                        set("responsibleSSCUserId", String(u.id));
-                        set("responsibleSSCName", u.full_name);
-                      } else {
-                        // Custom "Other" value
-                        set("responsibleSSCUserId", "");
-                        set("responsibleSSCName", name);
+              {/* Team */}
+              <div>
+                <SectionTitle>Team Assignment</SectionTitle>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <Label>Responsible SSC India</Label>
+                    <CustomSelect
+                      value={
+                        form.responsibleSSCUserId
+                          ? (users.find(
+                              (u) => u.id === Number(form.responsibleSSCUserId)
+                            )?.full_name ?? form.responsibleSSCName)
+                          : form.responsibleSSCName
                       }
-                    }}
-                    options={users.map((u) => u.full_name)}
-                    placeholder="Select member"
-                    allowOther
-                  />
-                </div>
-                <div>
-                  <Label>Responsible HQ</Label>
-                  <input
-                    type="text"
-                    className={INPUT}
-                    value={form.responsibleHQ}
-                    onChange={(e) => set("responsibleHQ", e.target.value)}
-                    placeholder="Enter HQ responsible name"
-                  />
+                      onChange={(name) => {
+                        const u = users.find((u) => u.full_name === name);
+                        if (u) {
+                          set("responsibleSSCUserId", String(u.id));
+                          set("responsibleSSCName", u.full_name);
+                        } else {
+                          set("responsibleSSCUserId", "");
+                          set("responsibleSSCName", name);
+                        }
+                      }}
+                      options={users.map((u) => u.full_name)}
+                      placeholder="Select member"
+                      allowOther
+                    />
+                  </div>
+                  <div>
+                    <Label>Responsible HQ</Label>
+                    <input
+                      type="text"
+                      className={INPUT}
+                      value={form.responsibleHQ}
+                      onChange={(e) => set("responsibleHQ", e.target.value)}
+                      placeholder="Enter HQ responsible name"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Step 4 — Review */}
-          {step === 4 && (
+          {/* ── STEP 1: DOI Plan ── */}
+          {step === 1 && (
+            <DOIPlanner
+              plan={form.doiPlan}
+              onChange={(plan) => set("doiPlan", plan)}
+              projectStart={form.plannedStart}
+              projectEnd={form.plannedEnd}
+            />
+          )}
+
+          {/* ── STEP 2: Review ── */}
+          {step === 2 && (
             <ReviewSummary form={form} options={options} users={users} />
           )}
         </div>
@@ -367,7 +409,7 @@ function NewProject() {
             <ArrowLeft className="h-4 w-4" />
             {step === 0 ? "Back to dashboard" : "Back"}
           </Button>
-          {step < 4 ? (
+          {step < 2 ? (
             <Button onClick={next}>
               Continue <ArrowRight className="h-4 w-4" />
             </Button>

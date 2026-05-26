@@ -73,17 +73,18 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
       )}
 
       <SectionCard title="Service Details">
-        <Row label="Unit" value={form.unit} />
+        <Row label="Function" value={form.sscType} />
         <Row label="Vertical" value={form.vertical} />
         <Row label="Service Area" value={form.serviceArea} />
         <Row label="Job Position" value={form.jobPosition} />
-        <Row label="SSC Type" value={form.sscType} />
+        <Row label="Unit" value={form.unit} />
       </SectionCard>
 
       <SectionCard title="Capacity & Dates">
         <Row label="Capacity Type" value={form.capacityType} />
         <Row label="Required FTE" value={form.requiredFTE} />
         <Row label="Planned Start" value={form.plannedStart} />
+        <Row label="Planned End" value={form.plannedEnd} />
         <Row label="Overall Status" value={form.overallStatus} />
       </SectionCard>
 
@@ -103,6 +104,7 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
             const completed = workflows.filter(
               (wp) => dates?.checked?.[wp.id]
             ).length;
+
             return (
               <div
                 key={stage.key}

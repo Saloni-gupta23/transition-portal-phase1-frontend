@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Calendar, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import {
   DOI_STAGES,
   STAGE_GRADIENT,
@@ -24,13 +24,31 @@ interface DOIPlannerProps {
   projectEnd?: string;
 }
 
-const INPUT_CLS =
-  "h-8 w-full rounded border border-border bg-surface pl-7 pr-2 text-xs outline-none " +
-  "focus:border-ring focus:ring-1 focus:ring-ring/30 transition-colors";
-
 const DATE_CLS =
-  "h-7 w-full rounded border border-border bg-card px-2 text-xs outline-none " +
+  "h-7 w-full rounded border border-border bg-card px-2 text-[11px] outline-none " +
   "focus:border-ring focus:ring-1 focus:ring-ring/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
+
+/** Stage start = first workflow's start date */
+function deriveStageStart(
+  workflowDates:
+    | Record<number, { startDate: string; endDate: string }>
+    | undefined,
+  workflowIds: number[]
+): string {
+  if (!workflowDates || workflowIds.length === 0) return "";
+  return workflowDates[workflowIds[0]]?.startDate ?? "";
+}
+
+/** Stage end = last workflow's end date */
+function deriveStageEnd(
+  workflowDates:
+    | Record<number, { startDate: string; endDate: string }>
+    | undefined,
+  workflowIds: number[]
+): string {
+  if (!workflowDates || workflowIds.length === 0) return "";
+  return workflowDates[workflowIds[workflowIds.length - 1]]?.endDate ?? "";
+}
 
 export function DOIPlanner({
   plan,
@@ -38,45 +56,33 @@ export function DOIPlanner({
   projectStart,
   projectEnd,
 }: DOIPlannerProps) {
+  // Auto-seed DOI-1 first workflow start from projectStart
   useEffect(() => {
     if (!projectStart) return;
     const stage1Key = "strategic-planning";
     const current = plan[stage1Key];
-    if (!current?.startDate) {
+    const workflows = getStagePageData(stage1Key)?.workPackages ?? [];
+    if (workflows.length === 0) return;
+    const firstId = workflows[0].id;
+    const existingStart = current?.workflowDates?.[firstId]?.startDate;
+    if (!existingStart) {
       onChange({
         ...plan,
         [stage1Key]: {
           startDate: projectStart,
           endDate: current?.endDate ?? "",
           checked: current?.checked ?? {},
-          workflowDates: current?.workflowDates ?? {},
+          workflowDates: {
+            ...(current?.workflowDates ?? {}),
+            [firstId]: {
+              startDate: projectStart,
+              endDate: current?.workflowDates?.[firstId]?.endDate ?? "",
+            },
+          },
         },
       });
     }
   }, [projectStart]);
-
-  const updateStage = (
-    key: string,
-    field: keyof DOIStageDates,
-    val: string
-  ) => {
-    const updated = { ...plan, [key]: { ...plan[key], [field]: val } };
-    if (field === "startDate" && val) {
-      const wfDates = updated[key].workflowDates ?? {};
-      const newWfDates = { ...wfDates };
-      const workflows = getStagePageData(key)?.workPackages ?? [];
-      workflows.forEach((wp) => {
-        if (!newWfDates[wp.id]?.startDate) {
-          newWfDates[wp.id] = {
-            startDate: val,
-            endDate: newWfDates[wp.id]?.endDate ?? "",
-          };
-        }
-      });
-      updated[key] = { ...updated[key], workflowDates: newWfDates };
-    }
-    onChange(updated);
-  };
 
   const toggleWorkflow = (stageKey: string, workflowId: number) => {
     const current = plan[stageKey] ?? {
@@ -101,7 +107,8 @@ export function DOIPlanner({
     stageKey: string,
     workflowId: number,
     field: "startDate" | "endDate",
-    val: string
+    val: string,
+    workflowIds: number[]
   ) => {
     const current = plan[stageKey] ?? {
       startDate: "",
@@ -110,32 +117,39 @@ export function DOIPlanner({
       workflowDates: {},
     };
     const existingDates = current.workflowDates ?? {};
+    const newWfDates = {
+      ...existingDates,
+      [workflowId]: {
+        startDate:
+          field === "startDate"
+            ? val
+            : (existingDates[workflowId]?.startDate ?? ""),
+        endDate:
+          field === "endDate"
+            ? val
+            : (existingDates[workflowId]?.endDate ?? ""),
+      },
+    };
+
+    const newStageStart = deriveStageStart(newWfDates, workflowIds);
+    const newStageEnd = deriveStageEnd(newWfDates, workflowIds);
+
     onChange({
       ...plan,
       [stageKey]: {
         ...current,
-        workflowDates: {
-          ...existingDates,
-          [workflowId]: {
-            startDate:
-              field === "startDate"
-                ? val
-                : (existingDates[workflowId]?.startDate ?? ""),
-            endDate:
-              field === "endDate"
-                ? val
-                : (existingDates[workflowId]?.endDate ?? ""),
-          },
-        },
+        startDate: newStageStart,
+        endDate: newStageEnd,
+        workflowDates: newWfDates,
       },
     });
   };
 
+  // Timeline bar
   const allDates = DOI_STAGES.flatMap((s) => [
     plan[s.key]?.startDate,
     plan[s.key]?.endDate,
   ]).filter(Boolean) as string[];
-
   const minMs = allDates.length
     ? Math.min(...allDates.map((d) => new Date(d).getTime()))
     : null;
@@ -147,7 +161,7 @@ export function DOIPlanner({
   return (
     <div className="space-y-5">
       <div className="space-y-4">
-        {DOI_STAGES.map((stage) => {
+        {DOI_STAGES.map((stage, stageIndex) => {
           const grad = STAGE_GRADIENT[stage.accent];
           const soft = STAGE_SOFT_COLORS[stage.accent];
           const accent = STAGE_ACCENT_COLORS[stage.accent];
@@ -157,12 +171,37 @@ export function DOIPlanner({
             checked: {},
             workflowDates: {},
           };
-          const filled = dates.startDate && dates.endDate;
           const workflows = getStagePageData(stage.key)?.workPackages ?? [];
+          const workflowIds = workflows.map((w) => w.id);
+
+          const derivedStart = deriveStageStart(
+            dates.workflowDates,
+            workflowIds
+          );
+          const derivedEnd = deriveStageEnd(dates.workflowDates, workflowIds);
+          const filled = !!derivedStart && !!derivedEnd;
+
           const checkedCount = workflows.filter(
             (wp) => dates.checked?.[wp.id]
           ).length;
-          const isDOI1 = stage.key === "strategic-planning";
+
+          // Previous stage's derived end date — blocks this stage's workflow start dates
+          const prevStageKey =
+            stageIndex > 0 ? DOI_STAGES[stageIndex - 1].key : null;
+          const prevStageDates = prevStageKey ? plan[prevStageKey] : null;
+          const prevStageWorkflows = prevStageKey
+            ? (getStagePageData(prevStageKey)?.workPackages ?? [])
+            : [];
+          const prevStageWorkflowIds = prevStageWorkflows.map((w) => w.id);
+          const prevStageEnd = prevStageDates
+            ? deriveStageEnd(prevStageDates.workflowDates, prevStageWorkflowIds)
+            : null;
+
+          // Effective min date for this stage's workflows:
+          // must be after previous stage ends, and not before projectStart
+          const minDateForStage = prevStageEnd
+            ? prevStageEnd // previous DOI must finish first
+            : (projectStart ?? "");
 
           return (
             <div
@@ -189,9 +228,8 @@ export function DOIPlanner({
                       {stage.stage}
                     </div>
                     <div className="min-w-0">
-                      {/* Updated label: DOI N - Title */}
                       <div className="text-sm font-semibold text-foreground">
-                        DOI {stage.stage} - {stage.title}
+                        {stage.title}
                       </div>
                       <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                         {stage.subtitle}
@@ -208,63 +246,53 @@ export function DOIPlanner({
                               soft
                             )}
                           >
-                            Set dates
+                            Set workflow dates below
                           </span>
                         )}
                         <span className="text-[11px] text-muted-foreground">
                           {checkedCount}/{workflows.length} workflows complete
                         </span>
+                        {/* Show constraint hint */}
+                        {prevStageEnd && (
+                          <span className="text-[10px] text-muted-foreground/60 italic">
+                            · starts after DOI {stageIndex} ends ({prevStageEnd}
+                            )
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  {/* Stage-level start/end dates */}
+                  {/* Stage dates — READ ONLY */}
                   <div className="grid gap-3 sm:grid-cols-2 lg:w-[360px]">
                     <div>
                       <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Stage Start{" "}
-                        {isDOI1 && projectStart && (
-                          <span className="text-brand-deep">(auto)</span>
-                        )}
+                        Stage Start
+                        <span className="ml-1 normal-case font-normal text-muted-foreground/60">
+                          (auto)
+                        </span>
                       </label>
-                      <div className="relative">
-                        <Calendar className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-                        <input
-                          type="date"
-                          value={dates.startDate}
-                          min={projectStart}
-                          max={projectEnd}
-                          onChange={(e) => {
-                            updateStage(stage.key, "startDate", e.target.value);
-                            if (dates.endDate && e.target.value > dates.endDate)
-                              updateStage(stage.key, "endDate", "");
-                          }}
-                          className={INPUT_CLS}
-                        />
+                      <div className="h-7 w-full rounded border border-border bg-muted/40 px-2 flex items-center text-[11px] text-foreground select-none">
+                        {derivedStart || (
+                          <span className="text-muted-foreground/50 italic">
+                            from first workflow
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div>
                       <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                         Stage End
+                        <span className="ml-1 normal-case font-normal text-muted-foreground/60">
+                          (auto)
+                        </span>
                       </label>
-                      <div className="relative">
-                        <Calendar className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-                        <input
-                          type="date"
-                          value={dates.endDate}
-                          min={dates.startDate || projectStart}
-                          max={projectEnd}
-                          disabled={!dates.startDate}
-                          onChange={(e) =>
-                            updateStage(stage.key, "endDate", e.target.value)
-                          }
-                          className={
-                            INPUT_CLS +
-                            (!dates.startDate
-                              ? " opacity-40 cursor-not-allowed"
-                              : "")
-                          }
-                        />
+                      <div className="h-7 w-full rounded border border-border bg-muted/40 px-2 flex items-center text-[11px] text-foreground select-none">
+                        {derivedEnd || (
+                          <span className="text-muted-foreground/50 italic">
+                            from last workflow
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -278,7 +306,8 @@ export function DOIPlanner({
                     Workflows
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Set start/end dates and tick completed items.
+                    Set start/end dates per workflow — stage dates update
+                    automatically.
                   </p>
                 </div>
                 <div className="overflow-hidden rounded-xl border border-border">
@@ -309,6 +338,14 @@ export function DOIPlanner({
                           startDate: "",
                           endDate: "",
                         };
+                        const isFirst = index === 0;
+                        const isLast = index === workflows.length - 1;
+
+                        // Each workflow within a stage: start must be >= minDateForStage
+                        // End must be >= its own start
+                        const wfMinStart = minDateForStage;
+                        const wfMinEnd = wfDates.startDate || minDateForStage;
+
                         return (
                           <tr
                             key={workflow.id}
@@ -333,57 +370,76 @@ export function DOIPlanner({
                               >
                                 {workflow.label}
                               </span>
+                              {(isFirst || isLast) && (
+                                <span className="ml-2 text-[10px] text-muted-foreground/50 italic">
+                                  {isFirst && isLast
+                                    ? "→ stage start & end"
+                                    : isFirst
+                                      ? "→ stage start"
+                                      : "→ stage end"}
+                                </span>
+                              )}
                             </td>
+                            {/* Start date — min blocked by previous DOI end */}
                             <td className="border-r border-border px-3 py-2">
                               <input
                                 type="date"
                                 value={wfDates.startDate}
-                                min={dates.startDate || projectStart}
-                                max={dates.endDate || projectEnd}
+                                min={wfMinStart || undefined}
+                                max={projectEnd}
                                 onChange={(e) => {
+                                  const val = e.target.value;
                                   updateWorkflowDate(
                                     stage.key,
                                     workflow.id,
                                     "startDate",
-                                    e.target.value
+                                    val,
+                                    workflowIds
                                   );
+                                  // Clear end if now before start
                                   if (
                                     wfDates.endDate &&
-                                    e.target.value > wfDates.endDate
+                                    val > wfDates.endDate
                                   ) {
                                     updateWorkflowDate(
                                       stage.key,
                                       workflow.id,
                                       "endDate",
-                                      ""
+                                      "",
+                                      workflowIds
                                     );
                                   }
                                 }}
                                 className={DATE_CLS}
                               />
+                              {/* Show min hint only when there's a real constraint */}
+                              {wfMinStart && isFirst && (
+                                <div className="mt-0.5 text-[9px] text-muted-foreground/60">
+                                  min: {wfMinStart}
+                                </div>
+                              )}
                             </td>
+                            {/* End date */}
                             <td className="border-r border-border px-3 py-2">
                               <input
                                 type="date"
                                 value={wfDates.endDate}
-                                min={
-                                  wfDates.startDate ||
-                                  dates.startDate ||
-                                  projectStart
-                                }
-                                max={dates.endDate || projectEnd}
+                                min={wfMinEnd || undefined}
+                                max={projectEnd}
                                 disabled={!wfDates.startDate}
                                 onChange={(e) =>
                                   updateWorkflowDate(
                                     stage.key,
                                     workflow.id,
                                     "endDate",
-                                    e.target.value
+                                    e.target.value,
+                                    workflowIds
                                   )
                                 }
                                 className={DATE_CLS}
                               />
                             </td>
+                            {/* Done */}
                             <td className="px-3 py-2 text-center">
                               <div className="flex items-center justify-center">
                                 <button
