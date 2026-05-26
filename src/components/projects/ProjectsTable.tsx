@@ -7,7 +7,6 @@ import {
 } from "@/components/projects/projects.constants";
 import type { Project } from "@/data/mock";
 import type { getStagePageData } from "@/data/doiStageData";
-
 interface ProjectsTableProps {
   projects: Project[];
   expandedStage: string | null;
@@ -49,7 +48,6 @@ interface ProjectsTableProps {
   ) => void;
   rowKeySeed: number;
 }
-
 export function ProjectsTable({
   projects,
   expandedStage,
@@ -105,9 +103,7 @@ export function ProjectsTable({
             <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
               Planned End
             </th>
-            <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              Status
-            </th>
+            {/* DOI columns */}
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
               const insertBeforeThis = expandedIndex === index;
@@ -160,6 +156,10 @@ export function ProjectsTable({
                 </>
               );
             })}
+            {/* STATUS moved here — between DOI-5 and Archive */}
+            <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
+              Status
+            </th>
             <th className="w-[90px] border-l border-white/10 px-3 py-4 text-center text-[12px] font-bold uppercase tracking-[0.08em]">
               Archive
             </th>
@@ -167,7 +167,7 @@ export function ProjectsTable({
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
-                colSpan={12 + expandedIndex}
+                colSpan={11 + expandedIndex}
                 className="px-4 py-3 text-sm text-muted-foreground"
               />
               <td
@@ -177,7 +177,7 @@ export function ProjectsTable({
                 Selected view: {activeStageTitle}
               </td>
               <td
-                colSpan={DOI_COLUMNS.length - expandedIndex + 1}
+                colSpan={DOI_COLUMNS.length - expandedIndex + 2}
                 className="px-4 py-3 text-sm text-muted-foreground"
               />
             </tr>

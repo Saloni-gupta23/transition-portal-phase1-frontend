@@ -12,7 +12,6 @@ import type {
 } from "@/components/projects/projects.constants";
 import { DOI_COLUMNS } from "@/components/projects/projects.constants";
 import { doiService } from "@/services/doiService";
-
 interface WorkflowCellProps {
   projectId: string;
   stageKey: string;
@@ -23,7 +22,6 @@ interface WorkflowCellProps {
   onToggle: () => void;
   onDatesUpdated: (wpId: number, start: string, end: string) => void;
 }
-
 function WorkflowCell({
   projectId,
   stageKey,
@@ -37,7 +35,6 @@ function WorkflowCell({
   const [localStart, setLocalStart] = useState(startDate);
   const [localEnd, setLocalEnd] = useState(endDate);
   const [saving, setSaving] = useState(false);
-
   const handleBlur = useCallback(
     async (s: string, e: string) => {
       if (s === startDate && e === endDate) return;
@@ -59,10 +56,8 @@ function WorkflowCell({
     },
     [projectId, stageKey, wpId, startDate, endDate, onDatesUpdated]
   );
-
   return (
     <div className="flex flex-col gap-1.5">
-      {/* Date row */}
       <div className="flex items-center gap-1.5">
         <input
           type="date"
@@ -88,7 +83,6 @@ function WorkflowCell({
           className="h-6 w-[120px] rounded border border-border bg-card px-1.5 text-[11px] outline-none focus:border-ring focus:ring-1 focus:ring-ring/20 disabled:opacity-40"
         />
       </div>
-      {/* Checkbox row */}
       <div className="flex items-center justify-end gap-2">
         <div className="text-xl font-semibold text-black">
           {checked ? "x" : ""}
@@ -111,7 +105,6 @@ function WorkflowCell({
     </div>
   );
 }
-
 interface ProjectRowProps {
   project: Project;
   index: number;
@@ -150,7 +143,6 @@ interface ProjectRowProps {
     end: string
   ) => void;
 }
-
 export function ProjectRow({
   project,
   index,
@@ -271,10 +263,7 @@ export function ProjectRow({
         }
         className="border-r border-border px-3 py-4 text-sm text-foreground"
       />
-      <td className="border-r border-border px-3 py-4 text-center text-sm">
-        <StatusDot status={project.overallStatus} />
-      </td>
-
+      {/* DOI columns */}
       {DOI_COLUMNS.map((stage, indexInLoop) => {
         const stageNumber =
           DOI_STAGES.find((s) => s.key === stage.key)?.stage ?? 0;
@@ -359,7 +348,10 @@ export function ProjectRow({
           </>
         );
       })}
-
+      {/* STATUS — moved here between DOI-5 and Archive */}
+      <td className="border-r border-border px-3 py-4 text-center text-sm">
+        <StatusDot status={project.overallStatus} />
+      </td>
       <td className="border-l border-border px-3 py-4 text-center">
         {canArchive ? (
           <button

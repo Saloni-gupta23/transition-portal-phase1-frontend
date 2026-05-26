@@ -38,7 +38,6 @@ export function DOIPlanner({
   projectStart,
   projectEnd,
 }: DOIPlannerProps) {
-  // Auto-map DOI-1 start date from projectStart
   useEffect(() => {
     if (!projectStart) return;
     const stage1Key = "strategic-planning";
@@ -62,7 +61,6 @@ export function DOIPlanner({
     val: string
   ) => {
     const updated = { ...plan, [key]: { ...plan[key], [field]: val } };
-    // When stage start date is set, auto-fill any workflow start dates that are empty
     if (field === "startDate" && val) {
       const wfDates = updated[key].workflowDates ?? {};
       const newWfDates = { ...wfDates };
@@ -148,8 +146,6 @@ export function DOIPlanner({
 
   return (
     <div className="space-y-5">
-      {/* project window info removed */}
-
       <div className="space-y-4">
         {DOI_STAGES.map((stage) => {
           const grad = STAGE_GRADIENT[stage.accent];
@@ -180,7 +176,7 @@ export function DOIPlanner({
             >
               <div className={cn("h-1 w-full bg-gradient-to-r", grad)} />
 
-              {/* Stage header with stage-level start/end */}
+              {/* Stage header */}
               <div className="border-b border-border px-4 py-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="flex items-start gap-3">
@@ -193,8 +189,9 @@ export function DOIPlanner({
                       {stage.stage}
                     </div>
                     <div className="min-w-0">
+                      {/* Updated label: DOI N - Title */}
                       <div className="text-sm font-semibold text-foreground">
-                        {stage.title}
+                        DOI {stage.stage} - {stage.title}
                       </div>
                       <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                         {stage.subtitle}
@@ -274,7 +271,7 @@ export function DOIPlanner({
                 </div>
               </div>
 
-              {/* Workflows table with per-workflow start/end dates */}
+              {/* Workflows table */}
               <div className="px-4 py-4">
                 <div className="mb-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -337,7 +334,6 @@ export function DOIPlanner({
                                 {workflow.label}
                               </span>
                             </td>
-                            {/* Workflow start date */}
                             <td className="border-r border-border px-3 py-2">
                               <input
                                 type="date"
@@ -366,7 +362,6 @@ export function DOIPlanner({
                                 className={DATE_CLS}
                               />
                             </td>
-                            {/* Workflow end date */}
                             <td className="border-r border-border px-3 py-2">
                               <input
                                 type="date"
@@ -389,7 +384,6 @@ export function DOIPlanner({
                                 className={DATE_CLS}
                               />
                             </td>
-                            {/* Checkbox */}
                             <td className="px-3 py-2 text-center">
                               <div className="flex items-center justify-center">
                                 <button
