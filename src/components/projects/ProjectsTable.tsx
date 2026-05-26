@@ -7,6 +7,7 @@ import {
 } from "@/components/projects/projects.constants";
 import type { Project } from "@/data/mock";
 import type { getStagePageData } from "@/data/doiStageData";
+
 interface ProjectsTableProps {
   projects: Project[];
   expandedStage: string | null;
@@ -48,6 +49,7 @@ interface ProjectsTableProps {
   ) => void;
   rowKeySeed: number;
 }
+
 export function ProjectsTable({
   projects,
   expandedStage,
@@ -70,40 +72,42 @@ export function ProjectsTable({
       <table className="min-w-[3000px] w-full border-collapse">
         <thead>
           <tr className="bg-[#0a7c86] text-white">
-            <th className="w-[60px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
+            <th className="w-[52px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
               S. No
             </th>
-            <th className="w-[90px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
+            <th className="w-[80px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
               Unit
             </th>
-            <th className="w-[95px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
+            <th className="w-[85px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
               Vertical
             </th>
-            <th className="w-[140px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
+            <th className="w-[130px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
               Service Area
             </th>
-            <th className="w-[130px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              Job position
+            <th className="w-[120px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
+              Job Position
             </th>
-            <th className="w-[130px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              Responsible SSC
+            <th className="w-[120px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
+              Resp. SSC
             </th>
-            <th className="w-[130px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              Responsible HQ
+            <th className="w-[120px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
+              Resp. HQ
             </th>
-            <th className="w-[90px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              Required FTE
+            <th className="w-[70px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
+              FTE
             </th>
-            <th className="w-[150px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              New capacity / relocation from HQ
+            <th className="w-[130px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
+              Capacity
             </th>
-            <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
+            <th className="w-[95px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
               Planned Start
             </th>
-            <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
+            <th className="w-[95px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
               Planned End
             </th>
-            {/* DOI columns */}
+            <th className="w-[80px] border-r border-white/10 px-2 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em]">
+              Status
+            </th>
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
               const insertBeforeThis = expandedIndex === index;
@@ -111,19 +115,19 @@ export function ProjectsTable({
                 <>
                   {insertBeforeThis && activeStageData && activeStage && (
                     <>
-                      <th className="min-w-[110px] border-l-2 border-white/20 border-r border-white/10 bg-[#08b444] px-4 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em] text-black">
+                      <th className="min-w-[100px] border-l-2 border-white/20 border-r border-white/10 bg-[#08b444] px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-black">
                         {activeStage.label}
                       </th>
-                      <th className="min-w-[130px] border-r border-white/10 bg-[#08b444] px-4 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em] text-black">
+                      <th className="min-w-[110px] border-r border-white/10 bg-[#08b444] px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-black">
                         Start date
                       </th>
-                      <th className="min-w-[130px] border-r border-white/10 bg-[#08b444] px-4 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em] text-black">
+                      <th className="min-w-[110px] border-r border-white/10 bg-[#08b444] px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-black">
                         End date
                       </th>
                       {activeStageData.workPackages.map((wp) => (
                         <th
                           key={`header-${activeStage.key}-${wp.id}`}
-                          className="min-w-[280px] border-r border-slate-400 bg-[#d9e4f8] px-5 py-4 text-left text-[12px] font-bold leading-relaxed text-black"
+                          className="min-w-[240px] border-r border-slate-400 bg-[#d9e4f8] px-4 py-2.5 text-left text-[11px] font-bold leading-relaxed text-black"
                         >
                           {wp.label}
                         </th>
@@ -132,9 +136,9 @@ export function ProjectsTable({
                   )}
                   <th
                     key={stage.key}
-                    className="w-[96px] border-r border-white/10 px-3 py-4 text-center text-[12px] font-bold uppercase tracking-[0.08em]"
+                    className="w-[84px] border-r border-white/10 px-2 py-2.5 text-center text-[11px] font-bold uppercase tracking-[0.08em]"
                   >
-                    <div className="flex items-center justify-center gap-2 whitespace-nowrap">
+                    <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() =>
@@ -142,12 +146,12 @@ export function ProjectsTable({
                             curr === stage.key ? null : stage.key
                           )
                         }
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/50 bg-white/10 transition hover:bg-white/20"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/50 bg-white/10 transition hover:bg-white/20"
                       >
                         {open ? (
-                          <Minus className="h-4 w-4" />
+                          <Minus className="h-3 w-3" />
                         ) : (
-                          <Plus className="h-4 w-4" />
+                          <Plus className="h-3 w-3" />
                         )}
                       </button>
                       <span>{stage.label}</span>
@@ -156,29 +160,25 @@ export function ProjectsTable({
                 </>
               );
             })}
-            {/* STATUS moved here — between DOI-5 and Archive */}
-            <th className="w-[110px] border-r border-white/10 px-3 py-4 text-left text-[12px] font-bold uppercase tracking-[0.08em]">
-              Status
-            </th>
-            <th className="w-[90px] border-l border-white/10 px-3 py-4 text-center text-[12px] font-bold uppercase tracking-[0.08em]">
+            <th className="w-[70px] border-l border-white/10 px-2 py-2.5 text-center text-[11px] font-bold uppercase tracking-[0.08em]">
               Archive
             </th>
           </tr>
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
-                colSpan={11 + expandedIndex}
-                className="px-4 py-3 text-sm text-muted-foreground"
+                colSpan={12 + expandedIndex}
+                className="px-3 py-2 text-xs text-muted-foreground"
               />
               <td
                 colSpan={activeStageData.workPackages.length + 3}
-                className="border-l-2 border-border px-4 py-3 text-sm font-medium text-foreground"
+                className="border-l-2 border-border px-3 py-2 text-xs font-medium text-foreground"
               >
                 Selected view: {activeStageTitle}
               </td>
               <td
-                colSpan={DOI_COLUMNS.length - expandedIndex + 2}
-                className="px-4 py-3 text-sm text-muted-foreground"
+                colSpan={DOI_COLUMNS.length - expandedIndex + 1}
+                className="px-3 py-2 text-xs text-muted-foreground"
               />
             </tr>
           )}

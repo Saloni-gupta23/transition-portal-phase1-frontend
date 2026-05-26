@@ -58,6 +58,18 @@ function getSSCMeta(option: SSCType) {
   return { icon: Users };
 }
 
+/** Returns a page label for the current route to show next to the search bar */
+function usePageLabel() {
+  const location = useRouterState({ select: (s) => s.location });
+  const path = location.pathname;
+  if (path === "/projects" || path === "/projects/") return "Dashboard";
+  if (path.startsWith("/projects/new")) return "Create Transition";
+  if (path.includes("/doi/")) return "Gantt chart";
+  if (path.startsWith("/projects/")) return "Project Detail";
+  if (path === "/settings") return "Settings";
+  return "";
+}
+
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -72,6 +84,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   });
   const [searchQuery, setSearchQuery] = useState("");
 
+  const pageLabel = usePageLabel();
   const sscOptions = useMemo(
     () => getVisibleSSCOptions(user?.role),
     [user?.role]
@@ -86,7 +99,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
           visibleFilter === "ALL"
             ? ["TSSC", "CSSC", "ITSSC"]
             : [visibleFilter as SSCType];
-
         const counts: Record<SSCType, number> = { TSSC: 0, CSSC: 0, ITSSC: 0 };
         await Promise.all(
           allTypes.map(async (type) => {
@@ -161,7 +173,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     className={`my-2 border-t border-border ${collapsed ? "mx-2" : ""}`}
                   />
                 )}
-
                 <Link
                   to={it.to}
                   search={it.to === "/projects" ? {} : undefined}
@@ -267,19 +278,23 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <PhoenixLogo />
           </div>
 
-          {/* Functional search bar */}
-          <form
-            onSubmit={handleSearch}
-            className="relative hidden max-w-md flex-1 md:block"
-          >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search transitions…"
-              className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
-            />
-          </form>
+          {/* Page label + search bar */}
+          <div className="hidden flex-1 items-center gap-3 md:flex">
+            {pageLabel && (
+              <span className="shrink-0 text-sm font-semibold text-foreground">
+                {pageLabel}
+              </span>
+            )}
+            <form onSubmit={handleSearch} className="relative max-w-md flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search transitions…"
+                className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
+              />
+            </form>
+          </div>
 
           <div className="ml-auto flex items-center gap-2">
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium">
@@ -290,7 +305,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 {user ? (ROLE_LABEL[user.role] ?? user.role) : ""}
               </span>
             </div>
-
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-hero text-[11px] font-semibold text-brand-foreground">
                 {user?.initials}

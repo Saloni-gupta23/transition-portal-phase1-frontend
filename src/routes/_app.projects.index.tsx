@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { Archive, Loader2 } from "lucide-react";
-import { PageHeader } from "@/components/AppLayout";
 import { DashboardCellEditor } from "@/components/DashboardCellEditor";
 import { ProjectsToolbar } from "@/components/projects/ProjectsToolbar";
 import { ProjectsTable } from "@/components/projects/ProjectsTable";
@@ -135,6 +134,7 @@ function ProjectsPage() {
   }, [expandedStage, transitions, loadDoiStages]);
 
   const projects = useMemo(() => transitions.map(mapTransition), [transitions]);
+
   const expandedIndex = DOI_COLUMNS.findIndex((s) => s.key === expandedStage);
   const activeStage = expandedStage
     ? (DOI_COLUMNS.find((s) => s.key === expandedStage) ?? null)
@@ -221,6 +221,7 @@ function ProjectsPage() {
       const stage = stages?.find((s) => s.stage_key === stageKey);
       const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
       const currentlyChecked = wf?.is_completed ?? false;
+
       setDoiStagesCache((prev) => ({
         ...prev,
         [apiId]: (prev[apiId] ?? []).map((s) =>
@@ -237,6 +238,7 @@ function ProjectsPage() {
         ),
       }));
       setDoiRefresh((v) => v + 1);
+
       try {
         await doiService.toggleWorkflow(
           apiId,
@@ -337,10 +339,6 @@ function ProjectsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Dashboard"
-        subtitle="Transition master list across SSC projects"
-      />
       <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-card">
         <ProjectsToolbar
           query={query}
