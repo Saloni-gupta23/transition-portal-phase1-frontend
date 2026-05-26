@@ -122,7 +122,7 @@ function Login() {
           </div>
           <div>
             <h2 className="max-w-md text-4xl font-bold leading-tight tracking-tight">
-              From Excel trackers to a precision control center.
+              Your future,engineered{" "}
             </h2>
             <p className="mt-4 max-w-md text-sm opacity-90">
               Govern, monitor and report every SSC India transition — from

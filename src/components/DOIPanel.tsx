@@ -1,20 +1,36 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Lock, BarChart3, Table2 } from "lucide-react";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { DOI_STAGES, STAGE_GRADIENT } from "@/data/doiData";
 import { Card, CardHeader, Button } from "@/components/ui-kit";
 import { DOIGantt } from "@/components/DOIGantt";
+import { DOIStageMatrix } from "@/components/doi/DOIStageMatrix";
 import { useAuth, canEdit } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import {
-  doiService,
-  type ApiDOIStage,
-  type ApiDOIWorkflow,
-} from "@/services/doiService";
+import { doiService, type ApiDOIStage } from "@/services/doiService";
 
 function fmtDate(d: string | null | undefined): string {
   if (!d) return "";
   return d.split("T")[0];
+}
+
+// Get the effective end date of a stage — from stage-level date OR last workflow end date
+function getEffectiveEndDate(stage: ApiDOIStage | undefined): string {
+  if (!stage) return "";
+  if (stage.end_date) return fmtDate(stage.end_date);
+  // Fall back to last workflow with an end date
+  const wfsWithEnd = stage.workflows.filter((w) => w.end_date);
+  if (wfsWithEnd.length > 0)
+    return fmtDate(wfsWithEnd[wfsWithEnd.length - 1].end_date);
+  return "";
+}
+
+// Get the effective start date of a stage — from stage-level date OR first workflow start date
+function getEffectiveStartDate(stage: ApiDOIStage | undefined): string {
+  if (!stage) return "";
+  if (stage.start_date) return fmtDate(stage.start_date);
+  const firstWithStart = stage.workflows.find((w) => w.start_date);
+  return firstWithStart ? fmtDate(firstWithStart.start_date) : "";
 }
 
 interface DOIPanelProps {
@@ -47,7 +63,6 @@ export function DOIPanel({
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [localStages, setLocalStages] = useState<ApiDOIStage[]>(initialStages);
 
-  // Sync initial stages on first load
   useEffect(() => {
     setLocalStages(initialStages);
   }, [initialStages.length]);
@@ -58,7 +73,25 @@ export function DOIPanel({
     (s) => s.stage_key === selectedStageKey
   );
 
-  // Toggle workflow — local optimistic update, no full refresh
+  // Compute chain boundary dates using EFFECTIVE dates (stage-level OR workflow-derived)
+  const { prevStageEnd, nextStageStart } = useMemo(() => {
+    const currentStageDef = DOI_STAGES.find((s) => s.key === selectedStageKey);
+    const currentNo = currentStageDef?.stage ?? 1;
+    const prevDef = DOI_STAGES.find((s) => s.stage === currentNo - 1);
+    const nextDef = DOI_STAGES.find((s) => s.stage === currentNo + 1);
+    const prevApi = prevDef
+      ? localStages.find((s) => s.stage_key === prevDef.key)
+      : undefined;
+    const nextApi = nextDef
+      ? localStages.find((s) => s.stage_key === nextDef.key)
+      : undefined;
+
+    return {
+      prevStageEnd: getEffectiveEndDate(prevApi) || undefined,
+      nextStageStart: getEffectiveStartDate(nextApi) || undefined,
+    };
+  }, [selectedStageKey, localStages]);
+
   const handleToggleWorkflow = useCallback(
     async (workflowSeq: number, currentValue: boolean) => {
       const newValue = !currentValue;
@@ -115,9 +148,9 @@ export function DOIPanel({
     [project.apiId, selectedStageKey]
   );
 
-  // Update stage-level start/end dates
   const handleUpdateStageDates = useCallback(
     async (start: string, end: string) => {
+      // Update local state immediately so chain validation reflects new dates
       setLocalStages((prev) =>
         prev.map((s) =>
           s.stage_key !== selectedStageKey
@@ -137,9 +170,9 @@ export function DOIPanel({
     [project.apiId, selectedStageKey]
   );
 
-  // Update per-workflow dates
   const handleUpdateWorkflowDates = useCallback(
     async (workflowSeq: number, startDate: string, endDate: string) => {
+      // Update local state immediately so stage-level derived dates update too
       setLocalStages((prev) =>
         prev.map((s) =>
           s.stage_key !== selectedStageKey
@@ -198,7 +231,7 @@ export function DOIPanel({
         }
       />
 
-      {/* Stage cards */}
+      {/* Stage selector cards */}
       <div className="border-b border-border p-5">
         <div className="grid gap-3 sm:grid-cols-5">
           {DOI_STAGES.map((s) => {
@@ -300,7 +333,7 @@ export function DOIPanel({
         </div>
       </div>
 
-      {/* Content */}
+      {/* Stage table or Gantt */}
       <div className="p-5">
         {viewMode === "gantt" ? (
           <DOIGantt project={project} doiStages={localStages} />
@@ -310,6 +343,8 @@ export function DOIPanel({
             stageKey={selectedStageKey}
             apiStage={selectedApiStage}
             editable={editable}
+            prevStageEnd={prevStageEnd}
+            nextStageStart={nextStageStart}
             onToggle={handleToggleWorkflow}
             onUpdateStageDates={handleUpdateStageDates}
             onUpdateWorkflowDates={handleUpdateWorkflowDates}
@@ -317,348 +352,5 @@ export function DOIPanel({
         )}
       </div>
     </Card>
-  );
-}
-
-function DOIStageMatrix({
-  project,
-  stageKey,
-  apiStage,
-  editable,
-  onToggle,
-  onUpdateStageDates,
-  onUpdateWorkflowDates,
-}: {
-  project: any;
-  stageKey: string;
-  apiStage: ApiDOIStage | undefined;
-  editable: boolean;
-  onToggle: (seq: number, current: boolean) => void;
-  onUpdateStageDates: (start: string, end: string) => Promise<void>;
-  onUpdateWorkflowDates: (
-    seq: number,
-    start: string,
-    end: string
-  ) => Promise<void>;
-}) {
-  const stage = DOI_STAGES.find((s) => s.key === stageKey);
-  const GREEN = "#08b34b";
-  const BLUE = "#dbe9f8";
-  const BORDER = "#1f2937";
-
-  const isDOI1 = stageKey === "strategic-planning";
-  const workflows = apiStage?.workflows ?? [];
-
-  // Auto-map: Stage Start = first workflow's start date, Stage End = last workflow's end date
-  const firstWfStart =
-    workflows.length > 0 ? fmtDate(workflows[0].start_date) : "";
-  const lastWfEnd =
-    workflows.length > 0
-      ? fmtDate(workflows[workflows.length - 1].end_date)
-      : "";
-
-  // Priority: DB stage date > first/last workflow date > DOI-1 planned start
-  const defaultStart =
-    fmtDate(apiStage?.start_date) ||
-    firstWfStart ||
-    (isDOI1 ? fmtDate(project.plannedStart) : "");
-  const defaultEnd = fmtDate(apiStage?.end_date) || lastWfEnd;
-
-  const [stageStart, setStageStart] = useState(defaultStart);
-  const [stageEnd, setStageEnd] = useState(defaultEnd);
-  const [savingStage, setSavingStage] = useState(false);
-
-  // Sync when stage or workflow dates change
-  useEffect(() => {
-    const newStart =
-      fmtDate(apiStage?.start_date) ||
-      firstWfStart ||
-      (isDOI1 ? fmtDate(project.plannedStart) : "");
-    const newEnd = fmtDate(apiStage?.end_date) || lastWfEnd;
-    setStageStart(newStart);
-    setStageEnd(newEnd);
-  }, [
-    stageKey,
-    apiStage?.start_date,
-    apiStage?.end_date,
-    firstWfStart,
-    lastWfEnd,
-  ]);
-
-  // Save stage dates — called on both onChange and onBlur to fix picker not saving
-  const saveStage = async (s: string, e: string) => {
-    setSavingStage(true);
-    try {
-      await onUpdateStageDates(s, e);
-    } finally {
-      setSavingStage(false);
-    }
-  };
-
-  if (!stage) return null;
-
-  return (
-    <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white shadow-sm">
-      <table className="min-w-full border-collapse text-[13px]">
-        <thead>
-          <tr>
-            <th
-              className="w-[110px] border px-4 py-3 text-left font-bold"
-              style={{
-                backgroundColor: GREEN,
-                borderColor: BORDER,
-                color: "#000",
-              }}
-            >
-              DOI {stage.stage}
-            </th>
-            <th
-              className="w-[160px] border px-4 py-3 text-left font-bold"
-              style={{
-                backgroundColor: GREEN,
-                borderColor: BORDER,
-                color: "#000",
-              }}
-            >
-              Stage Start
-            </th>
-            <th
-              className="w-[160px] border px-4 py-3 text-left font-bold"
-              style={{
-                backgroundColor: GREEN,
-                borderColor: BORDER,
-                color: "#000",
-              }}
-            >
-              Stage End
-            </th>
-            {workflows.map((wf) => (
-              <th
-                key={wf.workflow_seq}
-                className="min-w-[200px] border px-4 py-3 text-left align-top text-[12px] font-semibold leading-5"
-                style={{
-                  backgroundColor: BLUE,
-                  borderColor: BORDER,
-                  color: "#000",
-                }}
-              >
-                {wf.workflow_label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {/* X + checkbox row */}
-          <tr>
-            <td
-              className="border px-4 py-3 text-[16px] font-semibold"
-              style={{ backgroundColor: GREEN, borderColor: BORDER }}
-            >
-              X
-            </td>
-            {/* Stage start — editable, saves on change AND blur */}
-            <td
-              className="border px-2 py-2"
-              style={{ backgroundColor: GREEN, borderColor: BORDER }}
-            >
-              {editable ? (
-                <input
-                  type="date"
-                  value={stageStart}
-                  disabled={savingStage}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setStageStart(v);
-                    if (stageEnd && v > stageEnd) setStageEnd("");
-                    if (v) saveStage(v, stageEnd);
-                  }}
-                  onBlur={() => saveStage(stageStart, stageEnd)}
-                  style={{
-                    backgroundColor: GREEN,
-                    border: "none",
-                    color: "#000",
-                    fontSize: "13px",
-                    outline: "none",
-                    width: "100%",
-                  }}
-                  className="h-8 px-2 rounded cursor-pointer disabled:opacity-50"
-                />
-              ) : (
-                <span className="text-[13px]">{stageStart || "—"}</span>
-              )}
-              {isDOI1 && firstWfStart && (
-                <div className="text-[10px] text-emerald-900 mt-0.5">
-                  ↑ from workflow 1
-                </div>
-              )}
-            </td>
-            {/* Stage end — editable, saves on change AND blur */}
-            <td
-              className="border px-2 py-2"
-              style={{ backgroundColor: GREEN, borderColor: BORDER }}
-            >
-              {editable ? (
-                <input
-                  type="date"
-                  value={stageEnd}
-                  min={stageStart || undefined}
-                  disabled={savingStage}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setStageEnd(v);
-                    if (v) saveStage(stageStart, v);
-                  }}
-                  onBlur={() => saveStage(stageStart, stageEnd)}
-                  style={{
-                    backgroundColor: GREEN,
-                    border: "none",
-                    color: "#000",
-                    fontSize: "13px",
-                    outline: "none",
-                    width: "100%",
-                  }}
-                  className="h-8 px-2 rounded cursor-pointer disabled:opacity-50"
-                />
-              ) : (
-                <span className="text-[13px]">{stageEnd || "—"}</span>
-              )}
-            </td>
-            {/* Workflow checkboxes */}
-            {workflows.map((wf) => (
-              <td
-                key={wf.workflow_seq}
-                className="border px-4 py-3 text-center"
-                style={{ borderColor: BORDER }}
-              >
-                <div className="flex flex-col items-center gap-1">
-                  <span className="text-[16px] font-semibold">
-                    {wf.is_completed ? "x" : ""}
-                  </span>
-                  {editable && (
-                    <input
-                      type="checkbox"
-                      checked={wf.is_completed}
-                      onChange={() =>
-                        onToggle(wf.workflow_seq, wf.is_completed)
-                      }
-                      className="h-4 w-4 rounded border-border"
-                    />
-                  )}
-                </div>
-              </td>
-            ))}
-          </tr>
-          {/* Per-workflow date row */}
-          <tr>
-            <td
-              className="border px-3 py-2 text-[11px] font-semibold text-muted-foreground"
-              style={{ borderColor: BORDER }}
-            >
-              Dates
-            </td>
-            <td
-              className="border px-3 py-2 text-[11px] text-muted-foreground"
-              style={{ borderColor: BORDER }}
-            >
-              per workflow →
-            </td>
-            <td className="border px-3 py-2" style={{ borderColor: BORDER }} />
-            {workflows.map((wf) => (
-              <WorkflowDateCell
-                key={wf.workflow_seq}
-                workflow={wf}
-                editable={editable}
-                onSave={(s, e) => onUpdateWorkflowDates(wf.workflow_seq, s, e)}
-                borderColor={BORDER}
-              />
-            ))}
-          </tr>
-        </tbody>
-      </table>
-      {savingStage && (
-        <div className="px-4 py-1 text-[11px] text-muted-foreground animate-pulse">
-          Saving stage dates…
-        </div>
-      )}
-    </div>
-  );
-}
-
-function WorkflowDateCell({
-  workflow,
-  editable,
-  onSave,
-  borderColor,
-}: {
-  workflow: ApiDOIWorkflow;
-  editable: boolean;
-  onSave: (s: string, e: string) => Promise<void>;
-  borderColor: string;
-}) {
-  const [localStart, setLocalStart] = useState(fmtDate(workflow.start_date));
-  const [localEnd, setLocalEnd] = useState(fmtDate(workflow.end_date));
-  const [saving, setSaving] = useState(false);
-
-  // Sync when workflow data changes (e.g. after parent reload)
-  useEffect(() => {
-    setLocalStart(fmtDate(workflow.start_date));
-    setLocalEnd(fmtDate(workflow.end_date));
-  }, [workflow.start_date, workflow.end_date]);
-
-  const save = async (s: string, e: string) => {
-    setSaving(true);
-    try {
-      await onSave(s, e);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <td className="border px-3 py-2" style={{ borderColor }}>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] font-medium text-muted-foreground w-7 shrink-0">
-            Start
-          </span>
-          <input
-            type="date"
-            value={localStart}
-            disabled={!editable || saving}
-            onChange={(e) => {
-              const v = e.target.value;
-              setLocalStart(v);
-              if (localEnd && v > localEnd) setLocalEnd("");
-              if (v) save(v, localEnd);
-            }}
-            onBlur={() => save(localStart, localEnd)}
-            className="h-6 w-full rounded border border-border bg-white px-1 text-[11px] outline-none focus:border-ring disabled:opacity-40 disabled:cursor-not-allowed"
-          />
-        </div>
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] font-medium text-muted-foreground w-7 shrink-0">
-            End
-          </span>
-          <input
-            type="date"
-            value={localEnd}
-            min={localStart || undefined}
-            disabled={!editable || saving}
-            onChange={(e) => {
-              const v = e.target.value;
-              setLocalEnd(v);
-              if (v) save(localStart, v);
-            }}
-            onBlur={() => save(localStart, localEnd)}
-            className="h-6 w-full rounded border border-border bg-white px-1 text-[11px] outline-none focus:border-ring disabled:opacity-40 disabled:cursor-not-allowed"
-          />
-        </div>
-        {saving && (
-          <span className="text-[9px] text-muted-foreground animate-pulse">
-            saving…
-          </span>
-        )}
-      </div>
-    </td>
   );
 }
