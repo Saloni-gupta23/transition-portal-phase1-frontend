@@ -106,10 +106,10 @@ function Login() {
               {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>
-          <p className="mt-4 text-center text-xs text-muted-foreground">
+          {/* <p className="mt-4 text-center text-xs text-muted-foreground">
             Default password:{" "}
             <span className="font-mono font-semibold">Temp@12345</span>
-          </p>
+          </p> */}
           <p className="mt-8 text-center text-[11px] text-muted-foreground">
             Internal use only · Phoenix Contact India SSC
           </p>

@@ -37,6 +37,33 @@ export function WorkflowDateCell({
     }
   };
 
+  // ── READ-ONLY mode ─────────────────────────────────────────────────────────
+  if (!editable) {
+    return (
+      <td className="border px-3 py-2" style={{ borderColor }}>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1 text-[11px]">
+            <span className="font-medium text-muted-foreground w-7 shrink-0">
+              Start
+            </span>
+            <span className="text-foreground font-medium">
+              {localStart || "—"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 text-[11px]">
+            <span className="font-medium text-muted-foreground w-7 shrink-0">
+              End
+            </span>
+            <span className="text-foreground font-medium">
+              {localEnd || "—"}
+            </span>
+          </div>
+        </div>
+      </td>
+    );
+  }
+
+  // ── EDITABLE mode ──────────────────────────────────────────────────────────
   return (
     <td className="border px-3 py-2" style={{ borderColor }}>
       <div className="flex flex-col gap-1.5">
@@ -47,7 +74,7 @@ export function WorkflowDateCell({
           <input
             type="date"
             value={localStart}
-            disabled={!editable || saving}
+            disabled={saving}
             onChange={(e) => {
               const v = e.target.value;
               setLocalStart(v);
@@ -66,7 +93,7 @@ export function WorkflowDateCell({
             type="date"
             value={localEnd}
             min={localStart || undefined}
-            disabled={!editable || saving}
+            disabled={saving}
             onChange={(e) => {
               const v = e.target.value;
               setLocalEnd(v);

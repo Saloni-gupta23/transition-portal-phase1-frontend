@@ -27,6 +27,11 @@ export const Route = createFileRoute("/_app/projects/$id")({
   component: ProjectDetail,
 });
 
+function fmtDate(value?: string | null) {
+  if (!value) return "—";
+  return value.includes("T") ? value.split("T")[0] : value;
+}
+
 function mapToProject(t: ApiTransition, doiStages: ApiDOIStage[]) {
   const workPackages = doiStages.flatMap((stage) =>
     stage.workflows.map((wf) => ({
@@ -41,6 +46,7 @@ function mapToProject(t: ApiTransition, doiStages: ApiDOIStage[]) {
         | "red",
     }))
   );
+
   return {
     id: String(t.id),
     apiId: t.id,
@@ -82,6 +88,7 @@ function stageStartMonth(stage: ApiDOIStage): number {
   if (!stage.start_date) return 0;
   return new Date(stage.start_date).getMonth();
 }
+
 function stageEndMonth(stage: ApiDOIStage): number {
   if (!stage.end_date) return stageStartMonth(stage) + 1;
   return Math.min(new Date(stage.end_date).getMonth() + 1, 12);
@@ -345,7 +352,6 @@ function ProjectDetail() {
   return (
     <>
       <div className="space-y-6">
-        {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <Link
@@ -372,7 +378,6 @@ function ProjectDetail() {
           </div>
         </div>
 
-        {/* Info grid */}
         <Card>
           <div className="overflow-x-auto">
             <div className="min-w-[1400px]">
@@ -393,8 +398,8 @@ function ProjectDetail() {
                   ["Responsible HQ", project.responsibleHQ],
                   ["Required FTE", String(project.requiredFTE || "—")],
                   ["New capacity / relocation from HQ", project.capacityType],
-                  ["Planned Start", project.plannedStart],
-                  ["Planned End", project.plannedEnd || "—"],
+                  ["Planned Start", fmtDate(project.plannedStart)],
+                  ["Planned End", fmtDate(project.plannedEnd)],
                   ["Status", project.overallStatus],
                 ].map(([label, value]) => (
                   <div key={label} className="bg-card p-4">
@@ -411,10 +416,8 @@ function ProjectDetail() {
           </div>
         </Card>
 
-        {/* DOI Panel */}
         <DOIPanel project={project} doiStages={doiStages} onRefresh={load} />
 
-        {/* Narratives */}
         <div className="grid gap-4 lg:grid-cols-3">
           <NarrativeEditor
             title="Results since last update"
@@ -439,7 +442,6 @@ function ProjectDetail() {
           />
         </div>
 
-        {/* Team & Key Dates — no hypercare */}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader title="Team" />
@@ -459,8 +461,11 @@ function ProjectDetail() {
           <Card>
             <CardHeader title="Key Dates" />
             <div className="grid gap-3 p-5 sm:grid-cols-2">
-              <DateBox label="Planned Start" date={project.plannedStart} />
-              <DateBox label="Planned End" date={project.plannedEnd} />
+              <DateBox
+                label="Planned Start"
+                date={fmtDate(project.plannedStart)}
+              />
+              <DateBox label="Planned End" date={fmtDate(project.plannedEnd)} />
             </div>
           </Card>
         </div>

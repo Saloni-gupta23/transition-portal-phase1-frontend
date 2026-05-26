@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { DOI_STAGES } from "@/data/doiData";
 import { WorkflowDateCell } from "@/components/doi/WorkflowDateCell";
 import type { ApiDOIStage } from "@/services/doiService";
@@ -24,6 +24,8 @@ interface DOIStageMatrixProps {
     start: string,
     end: string
   ) => Promise<void>;
+  prevStageEnd?: string;
+  nextStageStart?: string;
 }
 
 export function DOIStageMatrix({
@@ -34,26 +36,24 @@ export function DOIStageMatrix({
   onToggle,
   onUpdateStageDates,
   onUpdateWorkflowDates,
+  prevStageEnd,
+  nextStageStart,
 }: DOIStageMatrixProps) {
   const stage = DOI_STAGES.find((s) => s.key === stageKey);
   const isDOI1 = stageKey === "strategic-planning";
   const workflows = apiStage?.workflows ?? [];
 
-  // Auto-map: Stage Start = first workflow start, Stage End = last workflow end
-  // First workflow start date (any workflow with a start_date)
   const firstWfWithStart = workflows.find((w) => w.start_date);
   const firstWfStart = firstWfWithStart
     ? fmtDate(firstWfWithStart.start_date)
     : "";
 
-  // Last workflow end date (last workflow that has an end_date)
   const wfsWithEnd = workflows.filter((w) => w.end_date);
   const lastWfEnd =
     wfsWithEnd.length > 0
       ? fmtDate(wfsWithEnd[wfsWithEnd.length - 1].end_date)
       : "";
 
-  // Priority: DB stage date > first workflow start > DOI-1 planned start
   const derivedStart =
     fmtDate(apiStage?.start_date) ||
     firstWfStart ||
@@ -64,8 +64,6 @@ export function DOIStageMatrix({
   const [stageEnd, setStageEnd] = useState(derivedEnd);
   const [savingStage, setSavingStage] = useState(false);
 
-  // Re-sync whenever stage key changes OR any workflow date changes
-  // Stable string that changes whenever any workflow date changes
   const workflowDatesSig = workflows
     .map((w) => (w.start_date ?? "") + "|" + (w.end_date ?? ""))
     .join(",");
@@ -87,14 +85,44 @@ export function DOIStageMatrix({
     workflowDatesSig,
   ]);
 
-  const saveStage = async (s: string, e: string) => {
-    setSavingStage(true);
-    try {
-      await onUpdateStageDates(s, e);
-    } finally {
-      setSavingStage(false);
-    }
-  };
+  const saveStage = useCallback(
+    async (s: string, e: string) => {
+      setSavingStage(true);
+      try {
+        await onUpdateStageDates(s, e);
+      } finally {
+        setSavingStage(false);
+      }
+    },
+    [onUpdateStageDates]
+  );
+
+  const handleStageStartChange = useCallback(
+    async (v: string) => {
+      setStageStart(v);
+      if (stageEnd && v > stageEnd) setStageEnd("");
+      if (v) await saveStage(v, stageEnd);
+    },
+    [stageEnd, saveStage]
+  );
+
+  const handleStageEndChange = useCallback(
+    async (v: string) => {
+      setStageEnd(v);
+      if (v) {
+        await saveStage(stageStart, v);
+        const lastWf = workflows[workflows.length - 1];
+        if (lastWf && !lastWf.end_date) {
+          await onUpdateWorkflowDates(
+            lastWf.workflow_seq,
+            fmtDate(lastWf.start_date),
+            v
+          );
+        }
+      }
+    },
+    [stageStart, workflows, saveStage, onUpdateWorkflowDates]
+  );
 
   if (!stage) return null;
 
@@ -158,7 +186,7 @@ export function DOIStageMatrix({
           </tr>
         </thead>
         <tbody>
-          {/* Checkbox row */}
+          {/* Checkbox + stage date row */}
           <tr>
             <td
               className="border px-4 py-3 text-[16px] font-semibold"
@@ -173,20 +201,23 @@ export function DOIStageMatrix({
               style={{ backgroundColor: GREEN, borderColor: BORDER }}
             >
               {editable ? (
-                <input
-                  type="date"
-                  value={stageStart}
-                  disabled={savingStage}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setStageStart(v);
-                    if (stageEnd && v > stageEnd) setStageEnd("");
-                    if (v) saveStage(v, stageEnd);
-                  }}
-                  onBlur={() => saveStage(stageStart, stageEnd)}
-                  style={stageDateInputStyle}
-                  className="h-8 px-2 rounded cursor-pointer disabled:opacity-50"
-                />
+                <>
+                  <input
+                    type="date"
+                    value={stageStart}
+                    disabled={savingStage}
+                    min={prevStageEnd || undefined}
+                    onChange={(e) => handleStageStartChange(e.target.value)}
+                    onBlur={() => saveStage(stageStart, stageEnd)}
+                    style={stageDateInputStyle}
+                    className="h-8 px-2 rounded cursor-pointer disabled:opacity-50"
+                  />
+                  {prevStageEnd && (
+                    <div className="text-[10px] text-emerald-900 mt-0.5">
+                      Min: {prevStageEnd}
+                    </div>
+                  )}
+                </>
               ) : (
                 <span className="text-[13px]">{stageStart || "—"}</span>
               )}
@@ -198,26 +229,30 @@ export function DOIStageMatrix({
               style={{ backgroundColor: GREEN, borderColor: BORDER }}
             >
               {editable ? (
-                <input
-                  type="date"
-                  value={stageEnd}
-                  min={stageStart || undefined}
-                  disabled={savingStage}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setStageEnd(v);
-                    if (v) saveStage(stageStart, v);
-                  }}
-                  onBlur={() => saveStage(stageStart, stageEnd)}
-                  style={stageDateInputStyle}
-                  className="h-8 px-2 rounded cursor-pointer disabled:opacity-50"
-                />
+                <>
+                  <input
+                    type="date"
+                    value={stageEnd}
+                    disabled={savingStage}
+                    min={stageStart || prevStageEnd || undefined}
+                    max={nextStageStart || undefined}
+                    onChange={(e) => handleStageEndChange(e.target.value)}
+                    onBlur={() => saveStage(stageStart, stageEnd)}
+                    style={stageDateInputStyle}
+                    className="h-8 px-2 rounded cursor-pointer disabled:opacity-50"
+                  />
+                  {nextStageStart && (
+                    <div className="text-[10px] text-emerald-900 mt-0.5">
+                      Max: {nextStageStart}
+                    </div>
+                  )}
+                </>
               ) : (
                 <span className="text-[13px]">{stageEnd || "—"}</span>
               )}
             </td>
 
-            {/* Workflow checkboxes */}
+            {/* Workflow checkboxes — show checkbox only when editable, else show ✓ / — */}
             {workflows.map((wf) => (
               <td
                 key={wf.workflow_seq}
@@ -225,18 +260,24 @@ export function DOIStageMatrix({
                 style={{ borderColor: BORDER }}
               >
                 <div className="flex flex-col items-center gap-1">
-                  <span className="text-[16px] font-semibold">
-                    {wf.is_completed ? "x" : ""}
-                  </span>
-                  {editable && (
-                    <input
-                      type="checkbox"
-                      checked={wf.is_completed}
-                      onChange={() =>
-                        onToggle(wf.workflow_seq, wf.is_completed)
-                      }
-                      className="h-4 w-4 rounded border-border"
-                    />
+                  {editable ? (
+                    <>
+                      <span className="text-[16px] font-semibold">
+                        {wf.is_completed ? "x" : ""}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={wf.is_completed}
+                        onChange={() =>
+                          onToggle(wf.workflow_seq, wf.is_completed)
+                        }
+                        className="h-4 w-4 rounded border-border"
+                      />
+                    </>
+                  ) : (
+                    <span className="text-[15px] font-semibold">
+                      {wf.is_completed ? "✓" : "—"}
+                    </span>
                   )}
                 </div>
               </td>
@@ -272,7 +313,7 @@ export function DOIStageMatrix({
       </table>
       {savingStage && (
         <div className="px-4 py-1 text-[11px] text-muted-foreground animate-pulse">
-          Saving stage dates…
+          Saving…
         </div>
       )}
     </div>
