@@ -1,5 +1,6 @@
 // components/project-detail/ProjectInfoGrid.tsx
 
+import { Link } from "@tanstack/react-router";
 import { Card } from "@/components/ui-kit";
 import type { ApiTransition } from "@/services/transitionService";
 import { fmtDate } from "./utils";
@@ -22,8 +23,11 @@ interface ProjectInfoGridProps {
 }
 
 export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
+  // Use the numeric DB id — this is what the API and routes use
+  const id = String(transition.id);
+
   const fields: [string, string][] = [
-    ["S. No", String(transition.id)],
+    ["Transition Code", transition.transition_code ?? "—"],
     ["Unit", project.unit],
     ["Vertical", project.vertical],
     ["Service Area", project.serviceArea],
@@ -45,18 +49,24 @@ export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
             className="grid gap-px overflow-hidden rounded-xl bg-border"
             style={{
               gridTemplateColumns:
-                "72px 110px 130px 180px 170px 150px 150px 110px 230px 150px 150px 130px",
+                "120px 110px 130px 180px 170px 150px 150px 110px 230px 150px 150px 130px",
             }}
           >
             {fields.map(([label, value]) => (
-              <div key={label} className="bg-card p-4">
+              <Link
+                key={label}
+                to="/projects/$id_/update"
+                params={{ id }}
+                title="Click to update this transition"
+                className="bg-card p-4 transition-colors hover:bg-muted/40"
+              >
                 <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                   {label}
                 </div>
-                <div className="mt-1 break-words text-sm font-semibold">
+                <div className="mt-1 break-words text-sm font-semibold text-foreground">
                   {value || "—"}
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

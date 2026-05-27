@@ -16,6 +16,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
 import { Route as AppProjectsNewRouteImport } from './routes/_app.projects.new'
 import { Route as AppProjectsIdRouteImport } from './routes/_app.projects.$id'
+import { Route as AppProjectsIdUpdateRouteImport } from './routes/_app.projects.$id_.update'
 import { Route as AppProjectsIdDoiStageRouteImport } from './routes/_app.projects.$id.doi.$stage'
 
 const LoginRoute = LoginRouteImport.update({
@@ -52,6 +53,11 @@ const AppProjectsIdRoute = AppProjectsIdRouteImport.update({
   path: '/projects/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsIdUpdateRoute = AppProjectsIdUpdateRouteImport.update({
+  id: '/projects/$id_/update',
+  path: '/projects/$id/update',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProjectsIdDoiStageRoute = AppProjectsIdDoiStageRouteImport.update({
   id: '/doi/$stage',
   path: '/doi/$stage',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id': typeof AppProjectsIdRouteWithChildren
   '/projects/new': typeof AppProjectsNewRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/projects/$id/update': typeof AppProjectsIdUpdateRoute
   '/projects/$id/doi/$stage': typeof AppProjectsIdDoiStageRoute
 }
 export interface FileRoutesByTo {
@@ -74,6 +81,7 @@ export interface FileRoutesByTo {
   '/projects/$id': typeof AppProjectsIdRouteWithChildren
   '/projects/new': typeof AppProjectsNewRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/projects/$id/update': typeof AppProjectsIdUpdateRoute
   '/projects/$id/doi/$stage': typeof AppProjectsIdDoiStageRoute
 }
 export interface FileRoutesById {
@@ -85,6 +93,7 @@ export interface FileRoutesById {
   '/_app/projects/$id': typeof AppProjectsIdRouteWithChildren
   '/_app/projects/new': typeof AppProjectsNewRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/projects/$id_/update': typeof AppProjectsIdUpdateRoute
   '/_app/projects/$id/doi/$stage': typeof AppProjectsIdDoiStageRoute
 }
 export interface FileRouteTypes {
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/projects/new'
     | '/projects/'
+    | '/projects/$id/update'
     | '/projects/$id/doi/$stage'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/projects/new'
     | '/projects'
+    | '/projects/$id/update'
     | '/projects/$id/doi/$stage'
   id:
     | '__root__'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$id'
     | '/_app/projects/new'
     | '/_app/projects/'
+    | '/_app/projects/$id_/update'
     | '/_app/projects/$id/doi/$stage'
   fileRoutesById: FileRoutesById
 }
@@ -175,6 +187,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$id_/update': {
+      id: '/_app/projects/$id_/update'
+      path: '/projects/$id/update'
+      fullPath: '/projects/$id/update'
+      preLoaderRoute: typeof AppProjectsIdUpdateRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$id/doi/$stage': {
       id: '/_app/projects/$id/doi/$stage'
       path: '/doi/$stage'
@@ -202,6 +221,7 @@ interface AppRouteChildren {
   AppProjectsIdRoute: typeof AppProjectsIdRouteWithChildren
   AppProjectsNewRoute: typeof AppProjectsNewRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppProjectsIdUpdateRoute: typeof AppProjectsIdUpdateRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -209,6 +229,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsIdRoute: AppProjectsIdRouteWithChildren,
   AppProjectsNewRoute: AppProjectsNewRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppProjectsIdUpdateRoute: AppProjectsIdUpdateRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

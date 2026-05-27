@@ -3,7 +3,6 @@
 import { Link } from "@tanstack/react-router";
 import { Archive, BarChart2 } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
-import { EditableCell } from "@/components/projects/EditableCell";
 import { StatusDot } from "@/components/projects/StatusDot";
 import type { Project } from "@/data/mock";
 import type { getStagePageData } from "@/data/doiStageData";
@@ -33,6 +32,30 @@ function WorkflowCell({ checked }: { checked: boolean }) {
     <div className="flex items-center justify-center font-semibold text-black">
       X
     </div>
+  );
+}
+
+/** Clickable cell — entire cell navigates to the update form */
+function ClickCell({
+  value,
+  projectId,
+  className,
+}: {
+  value?: string | number | null;
+  projectId: string;
+  className?: string;
+}) {
+  return (
+    <td className={className}>
+      <Link
+        to="/projects/$id/update"
+        params={{ id: projectId }}
+        className="block w-full h-full hover:text-brand transition-colors cursor-pointer"
+        title="Click to update this transition"
+      >
+        {value || "—"}
+      </Link>
+    </td>
   );
 }
 
@@ -91,105 +114,56 @@ export function ProjectRow({
 }: ProjectRowProps) {
   return (
     <tr className="border-b border-border bg-card align-middle transition-colors hover:bg-muted/20">
-      {/* No. */}
+      {/* No. — plain, no link */}
       <td className={`${TD_CTR} font-medium text-muted-foreground`}>
         {index + 1}
       </td>
 
-      {/* Text columns */}
-      <EditableCell
-        value={project.unit}
-        onEdit={() => onEdit(project.id, "unit", "Unit", project.unit)}
-        className={TD}
-      />
-      <EditableCell
+      {/* All value cells — click navigates to update form */}
+      <ClickCell value={project.unit} projectId={project.id} className={TD} />
+      <ClickCell
         value={project.vertical}
-        onEdit={() =>
-          onEdit(project.id, "vertical", "Vertical", project.vertical)
-        }
+        projectId={project.id}
         className={TD}
       />
-      <EditableCell
+      <ClickCell
         value={project.serviceArea}
-        onEdit={() =>
-          onEdit(project.id, "serviceArea", "Service Area", project.serviceArea)
-        }
+        projectId={project.id}
         className={TD}
       />
-      <EditableCell
+      <ClickCell
         value={project.jobPosition}
-        onEdit={() =>
-          onEdit(project.id, "jobPosition", "Job Position", project.jobPosition)
-        }
+        projectId={project.id}
         className={TD}
       />
-      <EditableCell
+      <ClickCell
         value={project.responsibleSSC}
-        onEdit={() =>
-          onEdit(
-            project.id,
-            "responsibleSSC",
-            "Resp. SSC",
-            project.responsibleSSC
-          )
-        }
+        projectId={project.id}
         className={TD}
       />
-      <EditableCell
+      <ClickCell
         value={project.responsibleHQ}
-        onEdit={() =>
-          onEdit(project.id, "responsibleHQ", "Resp. HQ", project.responsibleHQ)
-        }
+        projectId={project.id}
         className={TD}
       />
-
-      {/* FTE — centered */}
-      <EditableCell
+      <ClickCell
         value={project.requiredFTE}
-        onEdit={() =>
-          onEdit(project.id, "requiredFTE", "Required FTE", project.requiredFTE)
-        }
+        projectId={project.id}
         className={TD_CTR}
       />
-
-      <EditableCell
+      <ClickCell
         value={project.capacityType}
-        onEdit={() =>
-          onEdit(
-            project.id,
-            "capacityType",
-            "Capacity Type",
-            project.capacityType
-          )
-        }
+        projectId={project.id}
         className={TD}
       />
-
-      {/* Dates — compact centered */}
-      <EditableCell
+      <ClickCell
         value={formatDate(project.plannedStart)}
-        onEdit={() =>
-          onEdit(
-            project.id,
-            "plannedStart",
-            "Planned Start",
-            project.plannedStart,
-            "date"
-          )
-        }
+        projectId={project.id}
         className={TD_CTR}
       />
-      <EditableCell
+      <ClickCell
         value={formatDate((project as any).plannedEnd)}
-        onEdit={() =>
-          onEdit(
-            project.id,
-            "hypercareEnd",
-            "Planned End",
-            (project as any).plannedEnd,
-            "date"
-          )
-        }
+        projectId={project.id}
         className={TD_CTR}
       />
 
@@ -206,7 +180,7 @@ export function ProjectRow({
             ? [
                 <td
                   key={`ef-${project.id}-${activeStage.key}`}
-                  className="min-w-[80px] border-l-2 border-r border-border bg-[#08b444] px-3 py-3.5 text-center text-[13px] font-semibold text-black"
+                  className="min-w-[80px] border-l-2 border-r border-border bg-[#08b444] px-3 py-3.5 text-center text-sm font-semibold text-black"
                 >
                   {activeStageData.workPackages.some((wp) =>
                     isWorkPackageChecked(project.id, activeStage.key, wp.id)
@@ -243,33 +217,46 @@ export function ProjectRow({
               ]
             : []),
 
+          // DOI badge — also clickable to update
           <td
             key={`doi-${project.id}-${stage.key}`}
-            className="border-r border-border px-1 py-1.5 text-center"
+            className="border-r border-border px-1.5 py-3.5 text-center"
           >
-            <span
-              className={[
-                "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-semibold border",
-                active
-                  ? "border-brand/30 bg-brand-soft text-brand-deep"
-                  : done
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                    : "border-border bg-muted text-muted-foreground",
-              ].join(" ")}
+            <Link
+              to="/projects/$id/update"
+              params={{ id: project.id }}
+              title="Click to update this transition"
             >
-              {done ? "Done" : active ? "Current" : "Open"}
-            </span>
+              <span
+                className={[
+                  "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-semibold border transition-opacity hover:opacity-80",
+                  active
+                    ? "border-brand/30 bg-brand-soft text-brand-deep"
+                    : done
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : "border-border bg-muted text-muted-foreground",
+                ].join(" ")}
+              >
+                {done ? "Done" : active ? "Current" : "Open"}
+              </span>
+            </Link>
           </td>,
         ];
       })}
 
-      {/* Status */}
-      <td className="border-r border-border px-1.5 py-1.5 text-center align-middle">
-        <StatusDot status={project.overallStatus} />
+      {/* Status dot — clickable */}
+      <td className="border-r border-border px-3 py-3.5 text-center align-middle">
+        <Link
+          to="/projects/$id/update"
+          params={{ id: project.id }}
+          title="Click to update"
+        >
+          <StatusDot status={project.overallStatus} />
+        </Link>
       </td>
 
-      {/* Gantt Chart */}
-      <td className="border-r border-border px-1.5 py-1.5 text-center align-middle">
+      {/* Gantt Chart — links to project detail (NOT update) */}
+      <td className="border-r border-border px-3 py-3.5 text-center align-middle">
         <Link
           to="/projects/$id"
           params={{ id: project.id }}
@@ -281,7 +268,7 @@ export function ProjectRow({
       </td>
 
       {/* Archive */}
-      <td className="border-l border-border px-1.5 py-1.5 text-center align-middle">
+      <td className="border-l border-border px-3 py-3.5 text-center align-middle">
         {canArchive ? (
           <button
             type="button"

@@ -1,0 +1,191 @@
+// components/update-transition/useUpdateTransition.ts
+
+import { useState, useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  transitionService,
+  type DropdownOptions,
+  type ApiUser,
+} from "@/services/transitionService";
+import { doiService } from "@/services/doiService";
+import type { UpdateTransitionForm } from "./types";
+import { EMPTY_UPDATE_FORM } from "./types";
+import type { DOIPlan } from "@/components/create-transition/doi-planner/types";
+
+function fmtDate(d: string | null | undefined): string {
+  if (!d) return "";
+  return d.split("T")[0];
+}
+
+export function useUpdateTransition(transitionId: string) {
+  const nav = useNavigate();
+
+  const [form, setForm] = useState<UpdateTransitionForm>(EMPTY_UPDATE_FORM);
+  const [options, setOptions] = useState<DropdownOptions | null>(null);
+  const [users, setUsers] = useState<ApiUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  useEffect(() => {
+    if (!transitionId) return;
+
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [transition, doiStages, opts, userList] = await Promise.all([
+          transitionService.getOne(transitionId),
+          doiService.getAllStages(transitionId),
+          transitionService.getDropdownOptions(),
+          transitionService.getUsersList(),
+        ]);
+
+        setOptions(opts);
+        setUsers(userList);
+
+        // Build DOI plan from existing stage data
+        const doiPlan: DOIPlan = {};
+        for (const stage of doiStages) {
+          const checked: Record<number, boolean> = {};
+          const workflowDates: Record<
+            number,
+            { startDate: string; endDate: string }
+          > = {};
+
+          for (const wf of stage.workflows) {
+            checked[wf.workflow_seq] = wf.is_completed;
+            workflowDates[wf.workflow_seq] = {
+              startDate: fmtDate(wf.start_date),
+              endDate: fmtDate(wf.end_date),
+            };
+          }
+
+          doiPlan[stage.stage_key] = {
+            startDate: fmtDate(stage.start_date),
+            endDate: fmtDate(stage.end_date),
+            checked,
+            workflowDates,
+          };
+        }
+
+        // Find responsible SSC user
+        const sscUser = userList.find(
+          (u) => u.id === transition.responsible_tssc_user_id
+        );
+
+        setForm({
+          unit: transition.unit ?? "",
+          vertical: transition.vertical ?? "",
+          serviceArea: transition.service_area ?? "",
+          jobPosition: transition.job_position ?? "",
+          sscType: transition.ssc_type ?? "",
+          requiredFTE:
+            transition.required_fte != null
+              ? String(transition.required_fte)
+              : "",
+          capacityType: transition.capacity_type ?? "",
+          plannedStart: fmtDate(transition.planned_start_date),
+          plannedEnd: fmtDate(transition.planned_end_date),
+          overallStatus: transition.overall_status ?? "",
+          responsibleSSCUserId:
+            transition.responsible_tssc_user_id != null
+              ? String(transition.responsible_tssc_user_id)
+              : "",
+          responsibleSSCName: sscUser?.full_name ?? "",
+          responsibleHQ: transition.responsible_hq_name ?? "",
+          doiPlan,
+        });
+      } catch (e) {
+        console.error("Failed to load transition for update", e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    load();
+  }, [transitionId]);
+
+  const set = <K extends keyof UpdateTransitionForm>(
+    key: K,
+    val: UpdateTransitionForm[K]
+  ) => setForm((f) => ({ ...f, [key]: val }));
+
+  const handleUpdate = async () => {
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      // Update core transition fields
+      await transitionService.update(Number(transitionId), {
+        unit: form.unit || undefined,
+        vertical: form.vertical || undefined,
+        service_area: form.serviceArea || undefined,
+        job_position: form.jobPosition || undefined,
+        ssc_type: form.sscType || undefined,
+        required_fte: form.requiredFTE ? Number(form.requiredFTE) : undefined,
+        capacity_type: form.capacityType || undefined,
+        planned_start_date: form.plannedStart || undefined,
+        planned_end_date: form.plannedEnd || undefined,
+        overall_status: form.overallStatus || undefined,
+        responsible_tssc_user_id: form.responsibleSSCUserId
+          ? Number(form.responsibleSSCUserId)
+          : undefined,
+        responsible_hq_name: form.responsibleHQ || undefined,
+      });
+
+      // Update DOI stages + workflows
+      for (const [stageKey, stageDates] of Object.entries(form.doiPlan)) {
+        if (stageDates.startDate || stageDates.endDate) {
+          await doiService.updateStage(Number(transitionId), stageKey, {
+            start_date: stageDates.startDate || undefined,
+            end_date: stageDates.endDate || undefined,
+          });
+        }
+        if (stageDates.workflowDates) {
+          for (const [seqStr, dates] of Object.entries(
+            stageDates.workflowDates
+          )) {
+            const seq = Number(seqStr);
+            await doiService.updateWorkflowDates(
+              Number(transitionId),
+              stageKey,
+              seq,
+              dates.startDate || null,
+              dates.endDate || null
+            );
+          }
+        }
+        if (stageDates.checked) {
+          for (const [seqStr, isComplete] of Object.entries(
+            stageDates.checked
+          )) {
+            await doiService.toggleWorkflow(
+              Number(transitionId),
+              stageKey,
+              Number(seqStr),
+              isComplete
+            );
+          }
+        }
+      }
+
+      // Go back to dashboard after successful update
+      nav({ to: "/projects" });
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to update transition."
+      );
+      setSubmitting(false);
+    }
+  };
+
+  return {
+    form,
+    set,
+    options,
+    users,
+    loading,
+    submitting,
+    submitError,
+    handleUpdate,
+  };
+}
