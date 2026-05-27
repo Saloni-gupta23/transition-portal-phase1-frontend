@@ -6,7 +6,7 @@ import { StepIndicator } from "@/components/create-transition/StepIndicator";
 import {
   DOIPlanner,
   type DOIPlan,
-} from "@/components/create-transition/DOIPlanner";
+} from "@/components/create-transition/doi-planner/DOIPlanner";
 import { ReviewSummary } from "@/components/create-transition/ReviewSummary";
 import {
   transitionService,
