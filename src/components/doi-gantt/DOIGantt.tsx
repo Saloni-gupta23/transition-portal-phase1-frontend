@@ -1,0 +1,53 @@
+// components/DOIGantt.tsx
+
+import type { ApiDOIStage } from "@/services/doiService";
+import { GanttHeader } from "./GanttHeader";
+import { GanttBodyRow } from "./GanttBodyRow";
+import { buildCols, buildGanttRows, groupRows } from "./utils";
+
+interface DOIGanttProps {
+  project: { id: string; currentDOI?: number };
+  doiStages: ApiDOIStage[];
+  onStageClick?: (stageKey: string) => void;
+}
+
+export function DOIGantt({ project, doiStages, onStageClick }: DOIGanttProps) {
+  if (!doiStages || doiStages.length === 0) {
+    return (
+      <div className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+        No DOI stage data available yet.
+      </div>
+    );
+  }
+
+  const currentDOI = project.currentDOI ?? 1;
+  const { years, cols } = buildCols(doiStages);
+  const ganttRows = buildGanttRows(doiStages, currentDOI);
+  const grouped = groupRows(ganttRows);
+
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <table
+        className="w-full border-collapse text-[11px]"
+        style={{ minWidth: 370 + cols.length * 38 }}
+      >
+        <GanttHeader years={years} cols={cols} />
+        <tbody>
+          {grouped.map((group) =>
+            group.rows.map((row, rowIndex) => (
+              <GanttBodyRow
+                key={`${group.stageDef.key}-${rowIndex}`}
+                group={group}
+                row={row}
+                rowIndex={rowIndex}
+                cols={cols}
+                currentDOI={currentDOI}
+                onStageClick={onStageClick}
+              />
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
