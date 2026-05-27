@@ -1,0 +1,96 @@
+// components/create-transition/useNewTransition.ts
+
+import { useState, useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  transitionService,
+  type DropdownOptions,
+  type ApiUser,
+} from "@/services/transitionService";
+import { EMPTY_FORM, type NewTransitionForm } from "./types";
+
+export function useNewTransition() {
+  const nav = useNavigate();
+
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState<NewTransitionForm>(EMPTY_FORM);
+  const [options, setOptions] = useState<DropdownOptions | null>(null);
+  const [users, setUsers] = useState<ApiUser[]>([]);
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  // Load dropdown options + users on mount
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [opts, userList] = await Promise.all([
+          transitionService.getDropdownOptions(),
+          transitionService.getUsersList(),
+        ]);
+        setOptions(opts);
+        setUsers(userList);
+      } catch (e) {
+        console.error("Failed to load options", e);
+      } finally {
+        setLoadingOptions(false);
+      }
+    };
+    load();
+  }, []);
+
+  // Typed field setter
+  const set = <K extends keyof NewTransitionForm>(
+    key: K,
+    val: NewTransitionForm[K]
+  ) => setForm((f) => ({ ...f, [key]: val }));
+
+  const next = () => setStep((s) => Math.min(s + 1, 2));
+  const prev = () => setStep((s) => Math.max(s - 1, 0));
+
+  const handleCreate = async () => {
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      await transitionService.create({
+        unit: form.unit || undefined,
+        vertical: form.vertical || undefined,
+        service_area: form.serviceArea || undefined,
+        job_position: form.jobPosition || undefined,
+        ssc_type: form.sscType || undefined,
+        required_fte: form.requiredFTE ? Number(form.requiredFTE) : undefined,
+        capacity_type: form.capacityType || undefined,
+        planned_start_date: form.plannedStart || undefined,
+        planned_end_date: form.plannedEnd || undefined,
+        overall_status: form.overallStatus || "Yet to Start",
+        responsible_tssc_user_id: form.responsibleSSCUserId
+          ? Number(form.responsibleSSCUserId)
+          : undefined,
+        responsible_hq_name: form.responsibleHQ || undefined,
+        doiPlan:
+          Object.keys(form.doiPlan).length > 0 ? form.doiPlan : undefined,
+      });
+      nav({ to: "/projects" });
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to create transition."
+      );
+      setSubmitting(false);
+    }
+  };
+
+  return {
+    step,
+    form,
+    set,
+    options,
+    users,
+    loadingOptions,
+    submitting,
+    submitError,
+    next,
+    prev,
+    handleCreate,
+    nav,
+  };
+}
