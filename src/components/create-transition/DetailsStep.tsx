@@ -119,7 +119,6 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               onChange={(v) => set("requiredFTE", v)}
               options={["0.5", "1"]}
               placeholder="Select FTE"
-              allowOther
             />
           </div>
           <div>

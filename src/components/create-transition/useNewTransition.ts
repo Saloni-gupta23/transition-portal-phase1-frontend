@@ -58,7 +58,8 @@ export function useNewTransition() {
         service_area: form.serviceArea || undefined,
         job_position: form.jobPosition || undefined,
         ssc_type: form.sscType || undefined,
-        required_fte: form.requiredFTE ? Number(form.requiredFTE) : undefined,
+        required_fte:
+          form.requiredFTE !== "" ? Number(form.requiredFTE) : undefined,
         capacity_type: form.capacityType || undefined,
         planned_start_date: form.plannedStart || undefined,
         planned_end_date: form.plannedEnd || undefined,

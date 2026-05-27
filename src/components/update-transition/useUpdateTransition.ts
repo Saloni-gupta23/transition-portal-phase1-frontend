@@ -80,7 +80,7 @@ export function useUpdateTransition(transitionId: string) {
           jobPosition: transition.job_position ?? "",
           sscType: transition.ssc_type ?? "",
           requiredFTE:
-            transition.required_fte != null
+            transition.required_fte != null && transition.required_fte !== 0
               ? String(transition.required_fte)
               : "",
           capacityType: transition.capacity_type ?? "",
@@ -121,7 +121,8 @@ export function useUpdateTransition(transitionId: string) {
         service_area: form.serviceArea || undefined,
         job_position: form.jobPosition || undefined,
         ssc_type: form.sscType || undefined,
-        required_fte: form.requiredFTE ? Number(form.requiredFTE) : undefined,
+        required_fte:
+          form.requiredFTE !== "" ? Number(form.requiredFTE) : undefined,
         capacity_type: form.capacityType || undefined,
         planned_start_date: form.plannedStart || undefined,
         planned_end_date: form.plannedEnd || undefined,
