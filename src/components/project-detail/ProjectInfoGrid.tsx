@@ -23,7 +23,7 @@ interface ProjectInfoGridProps {
 }
 
 export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
-  // Use the numeric DB id — this is what the API and routes use
+  // Must be a string — same as what project.id uses in ProjectRow
   const id = String(transition.id);
 
   const fields: [string, string][] = [
@@ -55,7 +55,7 @@ export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
             {fields.map(([label, value]) => (
               <Link
                 key={label}
-                to="/projects/$id_/update"
+                to="/projects/$id/update"
                 params={{ id }}
                 title="Click to update this transition"
                 className="bg-card p-4 transition-colors hover:bg-muted/40"
