@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { Card, CardHeader, Button } from "@/components/ui-kit";
-import { PageHeader } from "@/components/AppLayout";
+import { PageHeader } from "@/components/app-layout/AppLayout";
 import { CheckCircle2, AlertCircle, LogOut } from "lucide-react";
 import { ROLE_LABEL } from "@/data/mock";
 

@@ -1,3 +1,5 @@
+// components/AppLayout.tsx — restore original but add overflow-y-auto to main
+
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, type ReactNode } from "react";
 import {
@@ -58,13 +60,13 @@ function getSSCMeta(option: SSCType) {
   return { icon: Users };
 }
 
-/** Returns a page label for the current route to show next to the search bar */
 function usePageLabel() {
   const location = useRouterState({ select: (s) => s.location });
   const path = location.pathname;
   if (path === "/projects" || path === "/projects/") return "Dashboard";
   if (path.startsWith("/projects/new")) return "Create Transition";
   if (path.includes("/doi/")) return "Gantt chart";
+  if (path.includes("/update")) return "Update Transition";
   if (path.startsWith("/projects/")) return "Project Detail";
   if (path === "/settings") return "Settings";
   return "";
@@ -83,7 +85,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
     ITSSC: 0,
   });
   const [searchQuery, setSearchQuery] = useState("");
-
   const pageLabel = usePageLabel();
   const sscOptions = useMemo(
     () => getVisibleSSCOptions(user?.role),
@@ -91,7 +92,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
   );
   const visibleFilter = visibleSSCFilter(user?.role);
 
-  // Load real SSC counts from API
   useEffect(() => {
     const loadCounts = async () => {
       try {
@@ -126,19 +126,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
-    navigate({
-      to: "/projects",
-      search: { q: searchQuery.trim() } as any,
-    });
+    navigate({ to: "/projects", search: { q: searchQuery.trim() } as any });
   };
 
   return (
-    <div className="flex min-h-screen w-full bg-background">
+    <div className="flex h-screen w-full overflow-hidden bg-background">
       {/* Sidebar */}
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-all duration-200 md:flex ${
-          collapsed ? "w-16" : "w-64"
-        }`}
+        className={`hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-all duration-200 md:flex ${collapsed ? "w-16" : "w-64"}`}
       >
         <div className="flex h-16 items-center justify-between px-4">
           {!collapsed && <PhoenixLogo />}
@@ -154,7 +149,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
             )}
           </button>
         </div>
-
         <nav className="flex-1 overflow-y-auto px-2 py-2">
           {items.map((it, idx) => {
             const isSettings = it.to === "/settings";
@@ -165,7 +159,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 : path === it.to || path.startsWith(it.to);
             const Icon = it.icon;
             const isDashboard = idx === 0;
-
             return (
               <div key={it.to}>
                 {it.dividerBefore && (
@@ -176,19 +169,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <Link
                   to={it.to}
                   search={it.to === "/projects" ? {} : undefined}
-                  className={`mb-0.5 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-brand-soft text-brand-deep"
-                      : "text-foreground/70 hover:bg-muted hover:text-foreground"
-                  }`}
+                  className={`mb-0.5 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${active ? "bg-brand-soft text-brand-deep" : "text-foreground/70 hover:bg-muted hover:text-foreground"}`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${active ? "text-brand" : ""}`}
                   />
                   {!collapsed && <span className="truncate">{it.label}</span>}
                 </Link>
-
-                {/* SSC section after Dashboard */}
                 {isDashboard && !collapsed && (
                   <div className="mb-1 mt-3 border-t border-border pt-3">
                     <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -205,11 +192,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                             key={option}
                             to="/projects"
                             search={{ sscType: option }}
-                            className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
-                              optionActive
-                                ? "bg-brand-soft text-brand-deep"
-                                : "text-foreground/80 hover:bg-muted hover:text-foreground"
-                            }`}
+                            className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${optionActive ? "bg-brand-soft text-brand-deep" : "text-foreground/80 hover:bg-muted hover:text-foreground"}`}
                           >
                             <span
                               className={`flex h-8 w-8 items-center justify-center rounded-md ${optionActive ? "bg-white/70" : "bg-muted/70"}`}
@@ -218,11 +201,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                             </span>
                             <span className="flex-1 font-medium">{option}</span>
                             <span
-                              className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-[11px] font-semibold ${
-                                optionActive
-                                  ? "bg-brand text-white"
-                                  : "bg-muted text-foreground/70"
-                              }`}
+                              className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-[11px] font-semibold ${optionActive ? "bg-brand text-white" : "bg-muted text-foreground/70"}`}
                             >
                               {sscCounts[option]}
                             </span>
@@ -232,7 +211,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                 )}
-
                 {isDashboard && collapsed && (
                   <div className="mt-2 space-y-1">
                     {sscOptions.map((option) => {
@@ -245,11 +223,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                           key={option}
                           to="/projects"
                           search={{ sscType: option }}
-                          className={`flex items-center justify-center rounded-md p-2 transition-colors ${
-                            optionActive
-                              ? "bg-brand-soft text-brand-deep"
-                              : "text-foreground/70 hover:bg-muted"
-                          }`}
+                          className={`flex items-center justify-center rounded-md p-2 transition-colors ${optionActive ? "bg-brand-soft text-brand-deep" : "text-foreground/70 hover:bg-muted"}`}
                           title={option}
                         >
                           <OptionIcon className="h-4 w-4" />
@@ -262,7 +236,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-
         {!collapsed && (
           <div className="border-t border-border p-3 text-xs text-muted-foreground">
             <div className="font-medium text-foreground">v1.0 · India SSC</div>
@@ -271,14 +244,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
         )}
       </aside>
 
-      {/* Main */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur md:px-6">
+      {/* Main column — fixed height, header sticky, content scrolls */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur md:px-6">
           <div className="md:hidden">
             <PhoenixLogo />
           </div>
-
-          {/* Page label + search bar */}
           <div className="hidden flex-1 items-center gap-3 md:flex">
             {pageLabel && (
               <span className="shrink-0 text-sm font-semibold text-foreground">
@@ -295,7 +266,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
               />
             </form>
           </div>
-
           <div className="ml-auto flex items-center gap-2">
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium">
               <span className="hidden sm:inline text-muted-foreground">
@@ -333,7 +303,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 md:px-8 md:py-8 animate-fade-in">
+        {/* THE scroll container — only this scrolls */}
+        <main className="flex-1 overflow-y-auto px-4 py-6 animate-fade-in md:px-8 md:py-8">
           {children}
         </main>
       </div>

@@ -1,6 +1,4 @@
 // routes/_app.projects.$id_.update.tsx
-// Note: $id_ (with underscore) makes this a sibling of $id, not a child.
-// This means it renders as a full standalone page without the $id layout.
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
@@ -22,14 +20,6 @@ function Label({ children }: { children: React.ReactNode }) {
     <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
       {children}
     </label>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h3 className="mb-4 border-b border-border pb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-      {children}
-    </h3>
   );
 }
 
@@ -55,24 +45,16 @@ function UpdateTransitionPage() {
   }
 
   return (
-    <div className="animate-fade-in space-y-6">
-      {/* Page header with Update button */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
-            to="/projects"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">
-            Update Transition
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            All existing values are pre-loaded. Edit what you need and click
-            Update.
-          </p>
-        </div>
+    <div className="space-y-6">
+      {/* ── Sticky header — sticks inside the AppLayout scroll container ── */}
+      <div className="sticky top-[-32px] z-20 -mx-4 md:-mx-8 -mt-6 md:-mt-8 flex items-center justify-between gap-3 border-b border-border bg-card/90 px-4 md:px-8 py-3 backdrop-blur shadow-sm">
+        <Link
+          to="/projects"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Dashboard
+        </Link>
         <Button onClick={handleUpdate} disabled={submitting}>
           {submitting ? (
             <>
@@ -92,7 +74,7 @@ function UpdateTransitionPage() {
         </div>
       )}
 
-      {/* ── Service Details ─────────────────────────────────────── */}
+      {/* Service Details */}
       <Card>
         <CardHeader title="Service Details" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
@@ -150,7 +132,7 @@ function UpdateTransitionPage() {
         </div>
       </Card>
 
-      {/* ── Capacity & Dates ────────────────────────────────────── */}
+      {/* Capacity & Dates */}
       <Card>
         <CardHeader title="Capacity & Dates" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
@@ -208,7 +190,7 @@ function UpdateTransitionPage() {
         </div>
       </Card>
 
-      {/* ── Team ────────────────────────────────────────────────── */}
+      {/* Team */}
       <Card>
         <CardHeader title="Team Assignment" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
@@ -250,11 +232,11 @@ function UpdateTransitionPage() {
         </div>
       </Card>
 
-      {/* ── DOI Plan ────────────────────────────────────────────── */}
+      {/* DOI Plan */}
       <Card>
         <CardHeader
           title="DOI Plan"
-          subtitle="Existing workflow dates and completion are pre-loaded. Update as needed."
+          subtitle="Existing workflow dates and completion are pre-loaded."
         />
         <div className="p-5">
           <DOIPlanner
@@ -266,20 +248,7 @@ function UpdateTransitionPage() {
         </div>
       </Card>
 
-      {/* Bottom Update button */}
-      <div className="flex justify-end pb-6">
-        <Button onClick={handleUpdate} disabled={submitting} size="lg">
-          {submitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Updating…
-            </>
-          ) : (
-            <>
-              <Check className="h-4 w-4" /> Update Transition
-            </>
-          )}
-        </Button>
-      </div>
+      <div className="pb-8" />
     </div>
   );
 }
