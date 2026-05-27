@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { ArrowLeft, Edit3, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui-kit";
 import { DOIPanel } from "@/components/DOIPanel";
-import { UpdateProjectPanel } from "@/components/UpdateProjectPanel";
+import { UpdateProjectPanel } from "@/components/update-project-panel/UpdateProjectPanel";
 import { ExportButton } from "@/components/ExportButton";
 import { LogCard } from "@/components/project-detail/LogCard";
 import { ProjectInfoGrid } from "@/components/project-detail/ProjectInfoGrid";
