@@ -135,10 +135,7 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
   return (
     <>
       <Card>
-        <CardHeader
-          title="Gantt chart"
-          subtitle="Click a DOI stage on the left to open and update that stage."
-        />
+        <CardHeader title="Gantt chart" />
         <div className="p-5">
           <DOIGantt
             project={project}

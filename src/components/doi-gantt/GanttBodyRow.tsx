@@ -1,8 +1,11 @@
 // components/doi-gantt/GanttBodyRow.tsx
 
-import { cn } from "@/lib/utils";
 import { BRANDTEAL, COLORDONE, COLORPROGRESS } from "./constants";
+import { StatusIcon } from "./StatusIcon";
 import type { GanttCol, GanttRow, GroupedStage } from "./types";
+
+const GRID_LINE = "rgba(0,0,0,0.18)";
+const ROW_LINE = "rgba(0,0,0,0.12)";
 
 interface GanttBodyRowProps {
   group: GroupedStage;
@@ -25,20 +28,36 @@ export function GanttBodyRow({
   const isCurrent = stageDef.stage === currentDOI;
   const isComplete = stageDef.stage < currentDOI;
 
+  const firstInRange = row.bar
+    ? cols.findIndex(
+        (c) => c.key >= row.bar!.startKey && c.key <= row.bar!.endKey
+      )
+    : -1;
+  const lastInRange = row.bar
+    ? (() => {
+        let last = -1;
+        cols.forEach((c, i) => {
+          if (c.key >= row.bar!.startKey && c.key <= row.bar!.endKey) last = i;
+        });
+        return last;
+      })()
+    : -1;
+  const hasBar = firstInRange !== -1 && lastInRange !== -1;
+
   return (
-    <tr className="border-t border-border/40 transition-colors hover:bg-muted/10">
-      {/* Stage label cell — only on first row of the group (rowspan) */}
+    <tr style={{ borderTop: `1px solid ${ROW_LINE}` }}>
+      {/* Stage label — rowspan */}
       {rowIndex === 0 && (
         <td
           rowSpan={rows.length}
-          className="align-top border-r border-border/50 bg-card p-0"
+          className="align-top bg-card p-0"
+          style={{ borderRight: `1px solid ${GRID_LINE}` }}
         >
           <button
             type="button"
             onClick={() => onStageClick?.(stageDef.key)}
-            className="group relative flex h-full min-h-[40px] w-full items-center px-3 py-3 text-left transition-colors hover:bg-muted/30"
+            className="group relative flex h-full min-h-[34px] w-full items-center px-3 py-2 text-left transition-colors hover:bg-muted/30"
           >
-            {/* Coloured left accent bar */}
             <div
               className="absolute bottom-0 left-0 top-0 w-[3px]"
               style={{
@@ -71,41 +90,68 @@ export function GanttBodyRow({
       )}
 
       {/* Work package label */}
-      <td className="border-r border-border/50 bg-card px-3 py-2.5 align-middle text-[11px] leading-snug text-foreground">
+      <td
+        className="bg-card px-3 py-2 align-middle text-[11px] leading-snug text-foreground"
+        style={{ borderRight: `1px solid ${GRID_LINE}` }}
+      >
         {row.label}
       </td>
 
-      {/* Month cells */}
-      {cols.map((col) => {
-        const inRange = row.bar
-          ? col.key >= row.bar.startKey && col.key <= row.bar.endKey
-          : false;
+      {/* Month cells — continuous bar via z-index over box-shadow grid lines */}
+      {cols.map((col, colIndex) => {
+        const inRange =
+          hasBar && colIndex >= firstInRange && colIndex <= lastInRange;
+        const isFirst = colIndex === firstInRange;
+        const isLast = colIndex === lastInRange;
+        const isLastCol = colIndex === cols.length - 1;
+
         return (
           <td
             key={col.key}
-            className="relative border-r border-border/20 bg-card p-0 last:border-r-0"
-            style={{ height: 36 }}
+            className="relative bg-card p-0"
+            style={{
+              height: 34,
+              boxShadow: !isLastCol ? `inset -1px 0 0 ${GRID_LINE}` : "none",
+            }}
           >
             {inRange && (
               <div
-                className="absolute inset-x-0 inset-y-[5px] transition-colors"
-                style={{ backgroundColor: row.color }}
+                style={{
+                  position: "absolute",
+                  zIndex: 1,
+                  top: 4,
+                  bottom: 4,
+                  left: isFirst ? 3 : 0,
+                  right: isLast ? 3 : 0,
+                  borderRadius:
+                    isFirst && isLast
+                      ? 4
+                      : isFirst
+                        ? "4px 0 0 4px"
+                        : isLast
+                          ? "0 4px 4px 0"
+                          : 0,
+                  backgroundColor: row.striped ? "transparent" : row.color,
+                  backgroundImage: row.striped
+                    ? `repeating-linear-gradient(
+                        45deg,
+                        ${row.color} 0px, ${row.color} 5px,
+                        rgba(255,255,255,0.6) 5px, rgba(255,255,255,0.6) 10px
+                      )`
+                    : undefined,
+                }}
               />
             )}
           </td>
         );
       })}
 
-      {/* Status dot */}
-      <td className="bg-card px-2 py-2 text-center align-middle">
-        <span
-          className={cn(
-            "inline-block h-2.5 w-2.5 rounded-full",
-            row.statusDot === "done" && "bg-rag-green",
-            row.statusDot === "progress" && "bg-yellow-500",
-            row.statusDot === "empty" && "bg-slate-300"
-          )}
-        />
+      {/* Status — uses shared StatusIcon (circle or triangle) */}
+      <td
+        className="bg-card px-2 py-2 text-center align-middle"
+        style={{ borderLeft: `1px solid ${GRID_LINE}` }}
+      >
+        <StatusIcon status={row.statusDot} />
       </td>
     </tr>
   );

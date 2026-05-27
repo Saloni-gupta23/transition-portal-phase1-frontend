@@ -1,6 +1,7 @@
 // components/doi-gantt/types.ts
 
 import type { DOI_STAGES } from "@/data/doiData";
+import type { StatusDotKey } from "./constants";
 
 export interface GanttBar {
   startKey: number;
@@ -12,7 +13,9 @@ export interface GanttRow {
   label: string;
   bar: GanttBar | null;
   color: string;
-  statusDot: "done" | "progress" | "empty";
+  statusDot: StatusDotKey;
+  /** Renders bar with diagonal stripe pattern (e.g. Hypercare) */
+  striped?: boolean;
 }
 
 export interface GanttCol {

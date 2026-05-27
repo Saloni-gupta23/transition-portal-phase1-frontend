@@ -5,11 +5,14 @@ import type { ApiDOIStage, ApiDOIWorkflow } from "@/services/doiService";
 import {
   COLORDONE,
   COLORPROGRESS,
+  COLORATRISK,
+  COLORBLOCKED,
   COLOREMPTY,
   EXECUTION_GANTT_ROWS,
   SUMMARY_KEYS,
 } from "./constants";
 import type { GanttBar, GanttCol, GanttRow, GroupedStage } from "./types";
+import type { StatusDotKey } from "./constants";
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
 
@@ -102,6 +105,41 @@ export function buildCols(doiStages: ApiDOIStage[]): {
   return { years, cols };
 }
 
+// ── Status helpers ───────────────────────────────────────────────────────────
+
+function deriveStatus(
+  workflows: ApiDOIWorkflow[],
+  isCurrent: boolean,
+  isComplete: boolean,
+  anyDated: boolean
+): StatusDotKey {
+  if (workflows.length === 0) return "empty";
+
+  const allDone = workflows.every((wf) => wf.is_completed);
+  const allDated = workflows.every((wf) => wf.start_date && wf.end_date);
+
+  if (allDone && allDated) return "done";
+  if (isComplete) return "done"; // stage passed, counts as done
+  if (isCurrent) return "progress";
+  if (anyDated) return "progress";
+  return "empty";
+}
+
+function deriveColor(status: StatusDotKey, anyDated: boolean): string {
+  switch (status) {
+    case "done":
+      return COLORDONE;
+    case "progress":
+      return COLORPROGRESS;
+    case "at_risk":
+      return COLORATRISK;
+    case "blocked":
+      return COLORBLOCKED;
+    default:
+      return anyDated ? COLOREMPTY : COLOREMPTY;
+  }
+}
+
 // ── Row builder ──────────────────────────────────────────────────────────────
 
 export function buildGanttRows(
@@ -118,30 +156,17 @@ export function buildGanttRows(
     const isComplete = stageDef.stage < currentDOI;
     const stageBar = barFromDates(apiStage.start_date, apiStage.end_date);
 
-    const makeRow = (label: string, workflows: ApiDOIWorkflow[]): GanttRow => {
-      const allDone =
-        workflows.length > 0 && workflows.every((wf) => wf.is_completed);
+    const makeRow = (
+      label: string,
+      workflows: ApiDOIWorkflow[],
+      striped = false
+    ): GanttRow => {
       const anyDated = workflows.some((wf) => wf.start_date);
-      const allDated =
-        workflows.length > 0 &&
-        workflows.every((wf) => wf.start_date && wf.end_date);
       const bar = barFromWorkflows(workflows) ?? stageBar ?? null;
+      const status = deriveStatus(workflows, isCurrent, isComplete, anyDated);
+      const color = deriveColor(status, anyDated);
 
-      const color =
-        allDone && allDated
-          ? COLORDONE
-          : isComplete || isCurrent || anyDated
-            ? COLORPROGRESS
-            : COLOREMPTY;
-
-      const statusDot: GanttRow["statusDot"] =
-        allDone && allDated
-          ? "done"
-          : isCurrent || anyDated
-            ? "progress"
-            : "empty";
-
-      return { stageDef, label, bar, color, statusDot };
+      return { stageDef, label, bar, color, statusDot: status, striped };
     };
 
     if (SUMMARY_KEYS.has(apiStage.stage_key)) {
@@ -153,7 +178,7 @@ export function buildGanttRows(
         const grouped = apiStage.workflows.filter((wf) =>
           group.seqs.includes(wf.workflow_seq)
         );
-        rows.push(makeRow(group.label, grouped));
+        rows.push(makeRow(group.label, grouped, group.striped));
       }
     } else if (apiStage.stage_key === "monitoring") {
       rows.push(

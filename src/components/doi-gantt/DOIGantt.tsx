@@ -3,6 +3,7 @@
 import type { ApiDOIStage } from "@/services/doiService";
 import { GanttHeader } from "./GanttHeader";
 import { GanttBodyRow } from "./GanttBodyRow";
+import { GanttLegend } from "./GanttLegend";
 import { buildCols, buildGanttRows, groupRows } from "./utils";
 
 interface DOIGanttProps {
@@ -26,28 +27,31 @@ export function DOIGantt({ project, doiStages, onStageClick }: DOIGanttProps) {
   const grouped = groupRows(ganttRows);
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
-      <table
-        className="w-full border-collapse text-[11px]"
-        style={{ minWidth: 370 + cols.length * 38 }}
-      >
-        <GanttHeader years={years} cols={cols} />
-        <tbody>
-          {grouped.map((group) =>
-            group.rows.map((row, rowIndex) => (
-              <GanttBodyRow
-                key={`${group.stageDef.key}-${rowIndex}`}
-                group={group}
-                row={row}
-                rowIndex={rowIndex}
-                cols={cols}
-                currentDOI={currentDOI}
-                onStageClick={onStageClick}
-              />
-            ))
-          )}
-        </tbody>
-      </table>
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto">
+        <table
+          className="w-full border-collapse text-[11px]"
+          style={{ minWidth: 370 + cols.length * 36 }}
+        >
+          <GanttHeader years={years} cols={cols} />
+          <tbody>
+            {grouped.map((group) =>
+              group.rows.map((row, rowIndex) => (
+                <GanttBodyRow
+                  key={`${group.stageDef.key}-${rowIndex}`}
+                  group={group}
+                  row={row}
+                  rowIndex={rowIndex}
+                  cols={cols}
+                  currentDOI={currentDOI}
+                  onStageClick={onStageClick}
+                />
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <GanttLegend />
     </div>
   );
 }
