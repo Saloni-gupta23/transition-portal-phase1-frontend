@@ -83,11 +83,9 @@ export function StageCard({
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold text-foreground">
-                {stage.title}
+                DOI {stage.stage} - {stage.title}
               </div>
-              <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                {stage.subtitle}
-              </div>
+
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {!stageUnlocked ? (
                   <span className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
@@ -123,10 +121,7 @@ export function StageCard({
           <div className="grid gap-3 sm:grid-cols-2 lg:w-[360px]">
             <div>
               <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Stage Start
-                <span className="ml-1 normal-case font-normal text-muted-foreground/60">
-                  (auto)
-                </span>
+                Start Date
               </label>
               <div className="flex h-7 w-full items-center rounded border border-border bg-muted/40 px-2 text-[11px] text-foreground select-none">
                 {derivedStart || (
@@ -138,10 +133,7 @@ export function StageCard({
             </div>
             <div>
               <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Stage End
-                <span className="ml-1 normal-case font-normal text-muted-foreground/60">
-                  (auto)
-                </span>
+                End Date
               </label>
               <div className="flex h-7 w-full items-center rounded border border-border bg-muted/40 px-2 text-[11px] text-foreground select-none">
                 {derivedEnd || (
@@ -161,9 +153,6 @@ export function StageCard({
           <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Workflows
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Set start/end dates per workflow — stage dates update automatically.
-          </p>
         </div>
         <div className="overflow-hidden rounded-xl border border-border">
           <table className="w-full border-collapse">

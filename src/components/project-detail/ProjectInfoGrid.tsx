@@ -23,7 +23,6 @@ interface ProjectInfoGridProps {
 }
 
 export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
-  // Must be a string — same as what project.id uses in ProjectRow
   const id = String(transition.id);
 
   const fields: [string, string][] = [
@@ -42,33 +41,33 @@ export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
   ];
 
   return (
-    <Card>
-      <div className="overflow-x-auto">
-        <div className="min-w-[1400px]">
-          <div
-            className="grid gap-px overflow-hidden rounded-xl bg-border"
-            style={{
-              gridTemplateColumns:
-                "120px 110px 130px 180px 170px 150px 150px 110px 230px 150px 150px 130px",
-            }}
-          >
-            {fields.map(([label, value]) => (
-              <Link
-                key={label}
-                to="/projects/$id/update"
-                params={{ id }}
-                title="Click to update this transition"
-                className="bg-card p-4 transition-colors hover:bg-muted/40"
-              >
-                <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  {label}
-                </div>
-                <div className="mt-1 break-words text-sm font-semibold text-foreground">
-                  {value || "—"}
-                </div>
-              </Link>
-            ))}
-          </div>
+    <Card className="overflow-hidden">
+      {/* overflow-x-auto on this wrapper so the grid scrolls horizontally inside the card */}
+      <div className="overflow-x-auto w-full">
+        <div
+          className="grid gap-px bg-border"
+          style={{
+            gridTemplateColumns:
+              "120px 110px 130px 180px 170px 150px 150px 110px 230px 150px 150px 130px",
+            minWidth: "max-content",
+          }}
+        >
+          {fields.map(([label, value]) => (
+            <Link
+              key={label}
+              to="/projects/$id/update"
+              params={{ id }}
+              title="Click to update this transition"
+              className="bg-card p-4 transition-colors hover:bg-muted/40"
+            >
+              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                {label}
+              </div>
+              <div className="mt-1 break-words text-sm font-semibold text-foreground">
+                {value || "—"}
+              </div>
+            </Link>
+          ))}
         </div>
       </div>
     </Card>

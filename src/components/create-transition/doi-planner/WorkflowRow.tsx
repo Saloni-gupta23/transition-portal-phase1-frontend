@@ -83,23 +83,6 @@ export function WorkflowRow({
         >
           {workflow.label}
         </span>
-        {(isFirst || isLast) && (
-          <span className="ml-2 text-[10px] text-muted-foreground/50 italic">
-            {isFirst && isLast
-              ? "→ stage start & end"
-              : isFirst
-                ? "→ stage start"
-                : "→ stage end"}
-          </span>
-        )}
-        {/* Lock hint */}
-        {rowLocked && (
-          <span className="ml-2 text-[10px] text-muted-foreground/50 italic">
-            {!stageUnlocked
-              ? "· complete previous DOI stage first"
-              : "· set previous workflow end date first"}
-          </span>
-        )}
       </td>
 
       {/* Start date */}
