@@ -5,7 +5,7 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { AppLayout } from "@/components/AppLayout";
+import { AppLayout } from "@/components/app-layout/AppLayout";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/_app")({

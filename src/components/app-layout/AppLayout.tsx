@@ -12,7 +12,7 @@ import {
   Settings,
   Search,
 } from "lucide-react";
-import { PhoenixLogo } from "./PhoenixLogo";
+import { PhoenixLogo } from "../PhoenixLogo";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
 import { ROLE_LABEL, type SSCType } from "@/data/mock";
 import type { Role } from "@/lib/auth";
