@@ -1,23 +1,23 @@
+// routes/_app.projects.index.tsx
+
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useCallback } from "react";
-import { Archive, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { DashboardCellEditor } from "@/components/DashboardCellEditor";
 import { ProjectsToolbar } from "@/components/projects/ProjectsToolbar";
 import { ProjectsTable } from "@/components/projects/ProjectsTable";
+import { ArchiveConfirmDialog } from "@/components/projects/ArchiveConfirmDialog";
+import { useTransitions } from "@/hooks/useTransitions";
+import { useDoiStagesCache } from "@/hooks/useDoiStagesCache";
 import {
   DOI_COLUMNS,
   type EditableField,
   type EditState,
 } from "@/components/projects/projects.constants";
+import { DOI_STAGES } from "@/data/doiData";
 import type { SSCType } from "@/data/mock";
 import { useAuth } from "@/lib/auth";
-import { DOI_STAGES } from "@/data/doiData";
-import {
-  transitionService,
-  type ApiTransition,
-} from "@/services/transitionService";
-import { doiService, type ApiDOIStage } from "@/services/doiService";
-import { Button } from "@/components/ui-kit";
+import { transitionService } from "@/services/transitionService";
 
 export const Route = createFileRoute("/_app/projects/")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -32,110 +32,56 @@ export const Route = createFileRoute("/_app/projects/")({
   component: ProjectsPage,
 });
 
-function mapTransition(t: ApiTransition) {
-  return {
-    id: String(t.id),
-    apiId: t.id,
-    unit: t.unit ?? "",
-    vertical: t.vertical ?? "",
-    serviceArea: t.service_area ?? "",
-    jobPosition: t.job_position ?? "",
-    sscType: (t.ssc_type as SSCType) ?? "TSSC",
-    requiredFTE: t.required_fte ?? 0,
-    capacityType: (t.capacity_type ?? "") as any,
-    overallStatus: (t.overall_status ?? "Yet to Start") as any,
-    currentDOI: t.current_doi ?? 1,
-    rag: (t.rag_status ?? "Green") as any,
-    plannedStart: t.planned_start_date ?? "",
-    plannedEnd: t.planned_end_date ?? "",
-    cutoverDate: "",
-    hypercareStart: "",
-    hypercareEnd: "",
-    ownerId: "",
-    supportId: "",
-    responsibleSSC: t.owner_name ?? "",
-    responsibleHQ: t.responsible_hq_name ?? "",
-    lastUpdated: t.updated_at ?? "",
-    workPackages: [],
-    results: t.results_text ? t.results_text.split("\n").filter(Boolean) : [],
-    nextSteps: t.next_steps_text
-      ? t.next_steps_text.split("\n").filter(Boolean)
-      : [],
-    criticalPoints: t.critical_points_text
-      ? t.critical_points_text.split("\n").filter(Boolean)
-      : [],
-  };
-}
-
 function ProjectsPage() {
   const { user } = useAuth();
   const navigate = useNavigate({ from: Route.fullPath });
   const { sscType: routeSSCType, q: routeQ } = Route.useSearch();
 
-  const [transitions, setTransitions] = useState<ApiTransition[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [doiStagesCache, setDoiStagesCache] = useState<
-    Record<number, ApiDOIStage[]>
-  >({});
+  const sscType = routeSSCType ?? "ALL";
+  const canArchive = user?.role === "TRANSITION_OWNER";
+
+  // ── Local filter state ───────────────────────────────────────────────────
   const [query, setQuery] = useState(routeQ ?? "");
   const [status, setStatus] = useState<string>("ALL");
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const [editState, setEditState] = useState<EditState>(null);
-  const [doiRefresh, setDoiRefresh] = useState(0);
   const [archiveTarget, setArchiveTarget] = useState<{
     id: string;
     name: string;
   } | null>(null);
   const [archiving, setArchiving] = useState(false);
 
-  const sscType = routeSSCType ?? "ALL";
-  const canArchive = user?.role === "TRANSITION_OWNER";
-
+  // Sync query from URL
   useEffect(() => {
     if (routeQ && routeQ !== query) setQuery(routeQ);
   }, [routeQ]);
 
-  const loadTransitions = useCallback(async () => {
-    setLoading(true);
-    try {
-      const filters: Record<string, string> = {};
-      if (sscType !== "ALL") filters.ssc_type = sscType;
-      if (status !== "ALL") filters.status = status;
-      if (query.trim()) filters.q = query.trim();
-      const data = await transitionService.getAll(filters);
-      setTransitions(data);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  }, [sscType, status, query]);
+  // ── Data hooks ───────────────────────────────────────────────────────────
+  const { transitions, projects, loading, reload } = useTransitions({
+    sscType,
+    status,
+    query,
+  });
 
-  useEffect(() => {
-    loadTransitions();
-  }, [loadTransitions]);
+  const {
+    doiStagesCache,
+    doiRefresh,
+    loadStages,
+    isWorkPackageChecked,
+    getWorkflowDates,
+    toggleWorkPackage,
+    handleWorkflowDatesUpdated,
+  } = useDoiStagesCache();
 
-  const loadDoiStages = useCallback(
-    async (transitionId: number) => {
-      if (doiStagesCache[transitionId]) return;
-      try {
-        const stages = await doiService.getAllStages(transitionId);
-        setDoiStagesCache((prev) => ({ ...prev, [transitionId]: stages }));
-      } catch (e) {
-        console.error(e);
-      }
-    },
-    [doiStagesCache]
-  );
-
+  // Load DOI stages for all transitions when a stage column is expanded
   useEffect(() => {
     if (!expandedStage) return;
-    transitions.forEach((t) => loadDoiStages(t.id));
-  }, [expandedStage, transitions, loadDoiStages]);
+    transitions.forEach((t) => loadStages(t.id));
+  }, [expandedStage, transitions, loadStages]);
 
-  const projects = useMemo(() => transitions.map(mapTransition), [transitions]);
-
+  // ── Derived values ───────────────────────────────────────────────────────
   const expandedIndex = DOI_COLUMNS.findIndex((s) => s.key === expandedStage);
+
   const activeStage = expandedStage
     ? (DOI_COLUMNS.find((s) => s.key === expandedStage) ?? null)
     : null;
@@ -159,115 +105,7 @@ function ProjectsPage() {
     ? (DOI_STAGES.find((s) => s.key === expandedStage)?.title ?? null)
     : null;
 
-  const isWorkPackageChecked = useCallback(
-    (projectId: string, stageKey: string, wpId: number): boolean => {
-      const stages = doiStagesCache[Number(projectId)];
-      if (!stages) return false;
-      const stage = stages.find((s) => s.stage_key === stageKey);
-      return (
-        stage?.workflows.find((w) => w.workflow_seq === wpId)?.is_completed ??
-        false
-      );
-    },
-    [doiStagesCache]
-  );
-
-  const getWorkflowDates = useCallback(
-    (projectId: string, stageKey: string, wpId: number) => {
-      const stages = doiStagesCache[Number(projectId)];
-      if (!stages) return { startDate: "", endDate: "" };
-      const stage = stages.find((s) => s.stage_key === stageKey);
-      const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
-      return {
-        startDate: wf?.start_date ? wf.start_date.split("T")[0] : "",
-        endDate: wf?.end_date ? wf.end_date.split("T")[0] : "",
-      };
-    },
-    [doiStagesCache]
-  );
-
-  const handleWorkflowDatesUpdated = useCallback(
-    (
-      projectId: string,
-      stageKey: string,
-      wpId: number,
-      start: string,
-      end: string
-    ) => {
-      const apiId = Number(projectId);
-      setDoiStagesCache((prev) => ({
-        ...prev,
-        [apiId]: (prev[apiId] ?? []).map((s) =>
-          s.stage_key !== stageKey
-            ? s
-            : {
-                ...s,
-                workflows: s.workflows.map((w) =>
-                  w.workflow_seq !== wpId
-                    ? w
-                    : { ...w, start_date: start || null, end_date: end || null }
-                ),
-              }
-        ),
-      }));
-    },
-    []
-  );
-
-  const toggleWorkPackage = useCallback(
-    async (projectId: string, stageKey: string, wpId: number) => {
-      const apiId = Number(projectId);
-      const stages = doiStagesCache[apiId];
-      const stage = stages?.find((s) => s.stage_key === stageKey);
-      const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
-      const currentlyChecked = wf?.is_completed ?? false;
-
-      setDoiStagesCache((prev) => ({
-        ...prev,
-        [apiId]: (prev[apiId] ?? []).map((s) =>
-          s.stage_key !== stageKey
-            ? s
-            : {
-                ...s,
-                workflows: s.workflows.map((w) =>
-                  w.workflow_seq !== wpId
-                    ? w
-                    : { ...w, is_completed: !currentlyChecked }
-                ),
-              }
-        ),
-      }));
-      setDoiRefresh((v) => v + 1);
-
-      try {
-        await doiService.toggleWorkflow(
-          apiId,
-          stageKey,
-          wpId,
-          !currentlyChecked
-        );
-      } catch {
-        setDoiStagesCache((prev) => ({
-          ...prev,
-          [apiId]: (prev[apiId] ?? []).map((s) =>
-            s.stage_key !== stageKey
-              ? s
-              : {
-                  ...s,
-                  workflows: s.workflows.map((w) =>
-                    w.workflow_seq !== wpId
-                      ? w
-                      : { ...w, is_completed: currentlyChecked }
-                  ),
-                }
-          ),
-        }));
-        setDoiRefresh((v) => v + 1);
-      }
-    },
-    [doiStagesCache]
-  );
-
+  // ── Cell editor ──────────────────────────────────────────────────────────
   function openEditor(
     projectId: string,
     field: EditableField,
@@ -303,18 +141,20 @@ function ProjectsPage() {
       setEditState(null);
       return;
     }
+
     try {
       await transitionService.update(Number(editState.projectId), {
         [backendField]:
           editState.field === "requiredFTE" ? Number(value || 0) : value,
       });
-      await loadTransitions();
+      await reload();
     } catch (e) {
       console.error(e);
     }
     setEditState(null);
   }
 
+  // ── Archive ──────────────────────────────────────────────────────────────
   function handleArchiveRequest(projectId: string) {
     const t = transitions.find((tr) => String(tr.id) === projectId);
     setArchiveTarget({
@@ -329,7 +169,7 @@ function ProjectsPage() {
     try {
       await transitionService.archive(Number(archiveTarget.id));
       setArchiveTarget(null);
-      await loadTransitions();
+      await reload();
     } catch (e) {
       console.error(e);
     } finally {
@@ -337,6 +177,7 @@ function ProjectsPage() {
     }
   }
 
+  // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div>
       <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-card">
@@ -350,6 +191,7 @@ function ProjectsPage() {
           status={status}
           onStatusChange={setStatus}
         />
+
         {loading ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="h-6 w-6 animate-spin text-brand" />
@@ -391,60 +233,12 @@ function ProjectsPage() {
         onSave={handleSaveEdit}
       />
 
-      {/* Archive confirmation */}
-      {archiveTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl">
-            <div className="p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rag-amber/10">
-                  <Archive className="h-5 w-5 text-rag-amber" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-foreground">
-                    Archive Transition
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    Data is preserved — you can export it anytime.
-                  </p>
-                </div>
-              </div>
-              <p className="text-sm text-foreground mb-6">
-                Are you sure you want to archive{" "}
-                <span className="font-semibold">"{archiveTarget.name}"</span>?{" "}
-                It will be hidden from the dashboard but all data remains in the
-                database.
-              </p>
-              <div className="flex items-center justify-end gap-3">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setArchiveTarget(null)}
-                  disabled={archiving}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={handleArchiveConfirm}
-                  disabled={archiving}
-                >
-                  {archiving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Archiving…
-                    </>
-                  ) : (
-                    <>
-                      <Archive className="h-4 w-4" /> Yes, Archive
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <ArchiveConfirmDialog
+        target={archiveTarget}
+        archiving={archiving}
+        onConfirm={handleArchiveConfirm}
+        onCancel={() => setArchiveTarget(null)}
+      />
     </div>
   );
 }
