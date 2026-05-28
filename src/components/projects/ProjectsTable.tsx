@@ -1,5 +1,4 @@
 // components/projects/ProjectTable.tsx
-
 import { Minus, Plus } from "lucide-react";
 import { ProjectRow } from "@/components/projects/ProjectRow";
 import {
@@ -24,6 +23,7 @@ interface ProjectsTableProps {
   activeStageTitle: string | null;
   setExpandedStage: React.Dispatch<React.SetStateAction<string | null>>;
   canArchive: boolean;
+  isViewer: boolean;
   onArchive: (projectId: string) => void;
   onEdit: (
     projectId: string,
@@ -66,6 +66,7 @@ export function ProjectsTable({
   activeStageTitle,
   setExpandedStage,
   canArchive,
+  isViewer,
   onArchive,
   onEdit,
   isWorkPackageChecked,
@@ -86,7 +87,6 @@ export function ProjectsTable({
       >
         <thead>
           <tr className="bg-[#0a7c86] text-white">
-            {/* No. to End — slightly wider so all fit in one view */}
             <th className={`${TH_CTR} w-[44px]`}>No.</th>
             <th className={`${TH}    w-[64px]`}>Unit</th>
             <th className={`${TH}    w-[76px]`}>Vertical</th>
@@ -155,9 +155,13 @@ export function ProjectsTable({
 
             <th className={`${TH_CTR} w-[64px]`}>Status</th>
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
-            <th className="w-[54px] border-l border-white/10 px-2.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
-              Arc.
-            </th>
+
+            {/* Archive column — only shown if user can archive */}
+            {canArchive && (
+              <th className="w-[54px] border-l border-white/10 px-2.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
+                Arc.
+              </th>
+            )}
           </tr>
 
           {expandedStage && activeStageTitle && activeStageData && (
@@ -190,6 +194,7 @@ export function ProjectsTable({
               activeStage={activeStage}
               activeStageData={activeStageData}
               canArchive={canArchive}
+              isViewer={isViewer}
               onArchive={onArchive}
               onEdit={onEdit}
               isWorkPackageChecked={isWorkPackageChecked}

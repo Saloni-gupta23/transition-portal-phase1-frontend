@@ -1,5 +1,4 @@
 // components/projects/ProjectRow.tsx
-
 import { Link } from "@tanstack/react-router";
 import { Archive, BarChart2 } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
@@ -35,16 +34,28 @@ function WorkflowCell({ checked }: { checked: boolean }) {
   );
 }
 
-/** Clickable cell — entire cell navigates to the update form */
+/**
+ * Clickable cell — navigates to update form (disabled for VIEWERs who get read-only project detail)
+ */
 function ClickCell({
   value,
   projectId,
   className,
+  isViewer,
 }: {
   value?: string | number | null;
   projectId: string;
   className?: string;
+  isViewer: boolean;
 }) {
+  if (isViewer) {
+    // Viewer: not clickable to edit, just plain text
+    return (
+      <td className={className}>
+        <span className="text-foreground">{value || "—"}</span>
+      </td>
+    );
+  }
   return (
     <td className={className}>
       <Link
@@ -66,6 +77,7 @@ interface ProjectRowProps {
   activeStage: DOIColumn | null;
   activeStageData: ReturnType<typeof getStagePageData>;
   canArchive: boolean;
+  isViewer: boolean;
   onArchive: (projectId: string) => void;
   onEdit: (
     projectId: string,
@@ -105,6 +117,7 @@ export function ProjectRow({
   activeStage,
   activeStageData,
   canArchive,
+  isViewer,
   onArchive,
   onEdit,
   isWorkPackageChecked,
@@ -114,57 +127,71 @@ export function ProjectRow({
 }: ProjectRowProps) {
   return (
     <tr className="border-b border-border bg-card align-middle transition-colors hover:bg-muted/20">
-      {/* No. — plain, no link */}
+      {/* No. */}
       <td className={`${TD_CTR} font-medium text-muted-foreground`}>
         {index + 1}
       </td>
 
-      {/* All value cells — click navigates to update form */}
-      <ClickCell value={project.unit} projectId={project.id} className={TD} />
+      {/* All value cells */}
+      <ClickCell
+        value={project.unit}
+        projectId={project.id}
+        className={TD}
+        isViewer={isViewer}
+      />
       <ClickCell
         value={project.vertical}
         projectId={project.id}
         className={TD}
+        isViewer={isViewer}
       />
       <ClickCell
         value={project.serviceArea}
         projectId={project.id}
         className={TD}
+        isViewer={isViewer}
       />
       <ClickCell
         value={project.jobPosition}
         projectId={project.id}
         className={TD}
+        isViewer={isViewer}
       />
       <ClickCell
         value={project.responsibleSSC}
         projectId={project.id}
         className={TD}
+        isViewer={isViewer}
       />
       <ClickCell
         value={project.responsibleHQ}
         projectId={project.id}
         className={TD}
+        isViewer={isViewer}
       />
       <ClickCell
         value={project.requiredFTE}
         projectId={project.id}
         className={TD_CTR}
+        isViewer={isViewer}
       />
       <ClickCell
         value={project.capacityType}
         projectId={project.id}
         className={TD}
+        isViewer={isViewer}
       />
       <ClickCell
         value={formatDate(project.plannedStart)}
         projectId={project.id}
         className={TD_CTR}
+        isViewer={isViewer}
       />
       <ClickCell
         value={formatDate((project as any).plannedEnd)}
         projectId={project.id}
         className={TD_CTR}
+        isViewer={isViewer}
       />
 
       {/* DOI columns */}
@@ -217,19 +244,16 @@ export function ProjectRow({
               ]
             : []),
 
-          // DOI badge — also clickable to update
+          // DOI badge
           <td
             key={`doi-${project.id}-${stage.key}`}
             className="border-r border-border px-1.5 py-3.5 text-center"
           >
-            <Link
-              to="/projects/$id/update"
-              params={{ id: project.id }}
-              title="Click to update this transition"
-            >
+            {isViewer ? (
+              // Viewer just sees the badge, no link
               <span
                 className={[
-                  "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-semibold border transition-opacity hover:opacity-80",
+                  "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-semibold border",
                   active
                     ? "border-brand/30 bg-brand-soft text-brand-deep"
                     : done
@@ -239,23 +263,46 @@ export function ProjectRow({
               >
                 {done ? "Done" : active ? "Current" : "Open"}
               </span>
-            </Link>
+            ) : (
+              <Link
+                to="/projects/$id/update"
+                params={{ id: project.id }}
+                title="Click to update this transition"
+              >
+                <span
+                  className={[
+                    "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-semibold border transition-opacity hover:opacity-80",
+                    active
+                      ? "border-brand/30 bg-brand-soft text-brand-deep"
+                      : done
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                        : "border-border bg-muted text-muted-foreground",
+                  ].join(" ")}
+                >
+                  {done ? "Done" : active ? "Current" : "Open"}
+                </span>
+              </Link>
+            )}
           </td>,
         ];
       })}
 
-      {/* Status dot — clickable */}
+      {/* Status dot */}
       <td className="border-r border-border px-3 py-3.5 text-center align-middle">
-        <Link
-          to="/projects/$id/update"
-          params={{ id: project.id }}
-          title="Click to update"
-        >
+        {isViewer ? (
           <StatusDot status={project.overallStatus} />
-        </Link>
+        ) : (
+          <Link
+            to="/projects/$id/update"
+            params={{ id: project.id }}
+            title="Click to update"
+          >
+            <StatusDot status={project.overallStatus} />
+          </Link>
+        )}
       </td>
 
-      {/* Gantt Chart — links to project detail (NOT update) */}
+      {/* Gantt Chart — always links to project detail (read-only, accessible to all) */}
       <td className="border-r border-border px-3 py-3.5 text-center align-middle">
         <Link
           to="/projects/$id"
@@ -267,9 +314,9 @@ export function ProjectRow({
         </Link>
       </td>
 
-      {/* Archive */}
-      <td className="border-l border-border px-3 py-3.5 text-center align-middle">
-        {canArchive ? (
+      {/* Archive — only rendered for TRANSITION_OWNER */}
+      {canArchive && (
+        <td className="border-l border-border px-3 py-3.5 text-center align-middle">
           <button
             type="button"
             onClick={() => onArchive(project.id)}
@@ -278,10 +325,8 @@ export function ProjectRow({
           >
             <Archive className="h-3.5 w-3.5" />
           </button>
-        ) : (
-          <span className="text-muted-foreground/30">—</span>
-        )}
-      </td>
+        </td>
+      )}
     </tr>
   );
 }

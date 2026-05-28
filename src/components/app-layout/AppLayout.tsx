@@ -1,5 +1,4 @@
-// components/AppLayout.tsx — restore original but add overflow-y-auto to main
-
+// components/app-layout/AppLayout.tsx
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, type ReactNode } from "react";
 import {
@@ -30,19 +29,19 @@ interface NavItem {
   dividerBefore?: boolean;
 }
 
+// Role-based nav rules:
+// - Create Transition: TRANSITION_OWNER (all SSCs), TSSC_LEAD (TSSC only), CSSC_LEAD (CSSC only), ITSSC_LEAD (ITSSC only)
+//   SSC_HEAD has R,U,A only — no Create. GLOBAL_BOARD also no Create.
+// - Draft Dashboard: create roles + GLOBAL_BOARD + SSC_HEAD + VIEWER (read-only view)
+// - Settings: everyone
+// - Dashboard: everyone
 const NAV: NavItem[] = [
   { to: "/projects", label: "Dashboard", icon: LayoutDashboard },
   {
     to: "/projects/new",
     label: "Create Transition",
     icon: Plus,
-    roles: [
-      "TRANSITION_OWNER",
-      "SSC_HEAD",
-      "TSSC_LEAD",
-      "ITSSC_LEAD",
-      "CSSC_LEAD",
-    ],
+    roles: ["TRANSITION_OWNER", "TSSC_LEAD", "ITSSC_LEAD", "CSSC_LEAD"],
     dividerBefore: true,
   },
   {
@@ -104,6 +103,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [draftCount, setDraftCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const pageLabel = usePageLabel();
+
   const sscOptions = useMemo(
     () => getVisibleSSCOptions(user?.role),
     [user?.role]
@@ -121,14 +121,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
         await Promise.all(
           allTypes.map(async (type) => {
             const data = await transitionService.getAll({ ssc_type: type });
-            // Exclude Hold — those are drafts, not active transitions
             counts[type] = data.filter(
               (t) => t.overall_status !== "Hold"
             ).length;
           })
         );
         setSscCounts(counts);
-        // Load draft count (Hold status)
         try {
           const drafts = await transitionService.getAll({ status: "Hold" });
           setDraftCount(drafts.length);
@@ -140,6 +138,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     loadCounts();
   }, [visibleFilter]);
 
+  // Filter nav items by role
   const items = NAV.filter(
     (n) => !n.roles || (user && n.roles.includes(user.role))
   );
@@ -175,6 +174,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             )}
           </button>
         </div>
+
         <nav className="flex-1 overflow-y-auto px-2 py-2">
           {items.map((it, idx) => {
             const isSettings = it.to === "/settings";
@@ -185,6 +185,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 : path === it.to || path.startsWith(it.to);
             const Icon = it.icon;
             const isDashboard = idx === 0;
+
             return (
               <div key={it.to}>
                 {it.dividerBefore && (
@@ -213,6 +214,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                       </span>
                     )}
                 </Link>
+
+                {/* SSC sub-section — expanded */}
                 {isDashboard && !collapsed && (
                   <div className="mb-1 mt-3 border-t border-border pt-3">
                     <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -248,6 +251,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                 )}
+
+                {/* SSC sub-section — collapsed (icons only) */}
                 {isDashboard && collapsed && (
                   <div className="mt-2 space-y-1">
                     {sscOptions.map((option) => {
@@ -273,6 +278,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+
         {!collapsed && (
           <div className="border-t border-border p-3 text-xs text-muted-foreground">
             <div className="font-medium text-foreground">v1.0 · India SSC</div>
@@ -281,7 +287,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         )}
       </aside>
 
-      {/* Main column — fixed height, header sticky, content scrolls */}
+      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur md:px-6">
           <div className="md:hidden">
@@ -340,7 +346,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {/* THE scroll container — only this scrolls */}
         <main className="flex-1 overflow-y-auto px-4 py-6 animate-fade-in md:px-8 md:py-8">
           {children}
         </main>

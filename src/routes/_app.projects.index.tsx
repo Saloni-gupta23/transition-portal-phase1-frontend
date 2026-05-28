@@ -1,5 +1,4 @@
 // routes/_app.projects.index.tsx
-
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { Loader2 } from "lucide-react";
@@ -36,9 +35,13 @@ function ProjectsPage() {
   const { user } = useAuth();
   const navigate = useNavigate({ from: Route.fullPath });
   const { sscType: routeSSCType, q: routeQ } = Route.useSearch();
-
   const sscType = routeSSCType ?? "ALL";
+
+  // Only TRANSITION_OWNER can archive
   const canArchive = user?.role === "TRANSITION_OWNER";
+
+  // VIEWER is read-only — no edits at all
+  const isViewer = user?.role === "VIEWER";
 
   // ── Local filter state ───────────────────────────────────────────────────
   const [query, setQuery] = useState(routeQ ?? "");
@@ -81,7 +84,6 @@ function ProjectsPage() {
 
   // ── Derived values ───────────────────────────────────────────────────────
   const expandedIndex = DOI_COLUMNS.findIndex((s) => s.key === expandedStage);
-
   const activeStage = expandedStage
     ? (DOI_COLUMNS.find((s) => s.key === expandedStage) ?? null)
     : null;
@@ -105,7 +107,7 @@ function ProjectsPage() {
     ? (DOI_STAGES.find((s) => s.key === expandedStage)?.title ?? null)
     : null;
 
-  // ── Cell editor ──────────────────────────────────────────────────────────
+  // ── Cell editor — disabled for VIEWERs ──────────────────────────────────
   function openEditor(
     projectId: string,
     field: EditableField,
@@ -113,6 +115,8 @@ function ProjectsPage() {
     value: string | number | undefined,
     inputType: "text" | "date" = "text"
   ) {
+    // VIEWER role cannot edit anything
+    if (isViewer) return;
     setEditState({
       projectId,
       field,
@@ -141,7 +145,6 @@ function ProjectsPage() {
       setEditState(null);
       return;
     }
-
     try {
       await transitionService.update(Number(editState.projectId), {
         [backendField]:
@@ -154,8 +157,9 @@ function ProjectsPage() {
     setEditState(null);
   }
 
-  // ── Archive ──────────────────────────────────────────────────────────────
+  // ── Archive — only TRANSITION_OWNER ─────────────────────────────────────
   function handleArchiveRequest(projectId: string) {
+    if (!canArchive) return;
     const t = transitions.find((tr) => String(tr.id) === projectId);
     setArchiveTarget({
       id: projectId,
@@ -191,7 +195,6 @@ function ProjectsPage() {
           status={status}
           onStatusChange={setStatus}
         />
-
         {loading ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="h-6 w-6 animate-spin text-brand" />
@@ -211,6 +214,7 @@ function ProjectsPage() {
             activeStageTitle={activeStageTitle}
             setExpandedStage={setExpandedStage}
             canArchive={canArchive}
+            isViewer={isViewer}
             onArchive={handleArchiveRequest}
             onEdit={openEditor}
             isWorkPackageChecked={isWorkPackageChecked}
