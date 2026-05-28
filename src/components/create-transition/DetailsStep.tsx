@@ -1,8 +1,5 @@
 // components/create-transition/DetailsStep.tsx
-//
-// Step 0 of the Create Transition flow.
-// Renders three sections: Service Details, Capacity & Dates, Team Assignment.
-
+import { useMemo } from "react";
 import { CustomSelect } from "@/components/CustomSelect";
 import type { DropdownOptions, ApiUser } from "@/services/transitionService";
 import type { NewTransitionForm } from "./types";
@@ -38,16 +35,31 @@ interface DetailsStepProps {
 }
 
 export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
-  // Filter verticals and service areas based on selected SSC type
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
-  const verticalOptions =
-    ssc && options?.verticalsBySSC?.[ssc]?.length
-      ? options.verticalsBySSC[ssc]
-      : (options?.verticals ?? []);
-  const serviceAreaOptions =
-    ssc && options?.serviceAreasBySSC?.[ssc]?.length
-      ? options.serviceAreasBySSC[ssc]
-      : (options?.serviceAreas ?? []);
+
+  // Verticals: always filtered by SSC type
+  const verticalOptions = useMemo(() => {
+    if (ssc && options?.verticalsBySSC?.[ssc]?.length) {
+      return options.verticalsBySSC[ssc];
+    }
+    return options?.verticals ?? [];
+  }, [ssc, options]);
+
+  // Service areas:
+  // - TSSC: filtered by selected vertical (serviceAreasByTSSCVertical)
+  // - CSSC/ITSSC: filtered by SSC type (serviceAreasBySSC), as before
+  const serviceAreaOptions = useMemo(() => {
+    if (ssc === "TSSC" && form.vertical) {
+      const byVertical = (options as any)?.serviceAreasByTSSCVertical?.[
+        form.vertical
+      ];
+      if (byVertical?.length) return byVertical;
+    }
+    if (ssc && options?.serviceAreasBySSC?.[ssc]?.length) {
+      return options.serviceAreasBySSC[ssc];
+    }
+    return options?.serviceAreas ?? [];
+  }, [ssc, form.vertical, options]);
 
   return (
     <div className="space-y-8">
@@ -72,7 +84,10 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
             <Label>Vertical</Label>
             <CustomSelect
               value={form.vertical}
-              onChange={(v) => set("vertical", v)}
+              onChange={(v) => {
+                set("vertical", v);
+                set("serviceArea", "");
+              }}
               options={verticalOptions}
               placeholder="Select vertical"
               allowOther
@@ -144,7 +159,6 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               value={form.plannedStart}
               onChange={(e) => {
                 set("plannedStart", e.target.value);
-                // Clear end date if it's now before the new start
                 if (form.plannedEnd && e.target.value > form.plannedEnd) {
                   set("plannedEnd", "");
                 }

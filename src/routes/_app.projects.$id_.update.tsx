@@ -1,6 +1,6 @@
 // routes/_app.projects.$id_.update.tsx
-
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import { DOIPlanner } from "@/components/create-transition/doi-planner/DOIPlanner";
@@ -36,16 +36,27 @@ function UpdateTransitionPage() {
     handleUpdate,
   } = useUpdateTransition(id);
 
-  // Filter verticals and service areas based on selected SSC type
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
-  const verticalOptions =
-    ssc && options?.verticalsBySSC?.[ssc]?.length
-      ? options.verticalsBySSC[ssc]
-      : (options?.verticals ?? []);
-  const serviceAreaOptions =
-    ssc && options?.serviceAreasBySSC?.[ssc]?.length
-      ? options.serviceAreasBySSC[ssc]
-      : (options?.serviceAreas ?? []);
+
+  const verticalOptions = useMemo(() => {
+    if (ssc && options?.verticalsBySSC?.[ssc]?.length) {
+      return options.verticalsBySSC[ssc];
+    }
+    return options?.verticals ?? [];
+  }, [ssc, options]);
+
+  const serviceAreaOptions = useMemo(() => {
+    if (ssc === "TSSC" && form.vertical) {
+      const byVertical = (options as any)?.serviceAreasByTSSCVertical?.[
+        form.vertical
+      ];
+      if (byVertical?.length) return byVertical;
+    }
+    if (ssc && options?.serviceAreasBySSC?.[ssc]?.length) {
+      return options.serviceAreasBySSC[ssc];
+    }
+    return options?.serviceAreas ?? [];
+  }, [ssc, form.vertical, options]);
 
   if (loading) {
     return (
@@ -57,7 +68,7 @@ function UpdateTransitionPage() {
 
   return (
     <div className="space-y-6">
-      {/* ── Sticky header — sticks inside the AppLayout scroll container ── */}
+      {/* ── Sticky header ── */}
       <div className="sticky top-[-32px] z-20 -mx-4 md:-mx-8 -mt-6 md:-mt-8 flex items-center justify-between gap-3 border-b border-border bg-card/90 px-4 md:px-8 py-3 backdrop-blur shadow-sm">
         <Link
           to="/projects"
@@ -106,7 +117,10 @@ function UpdateTransitionPage() {
             <Label>Vertical</Label>
             <CustomSelect
               value={form.vertical}
-              onChange={(v) => set("vertical", v)}
+              onChange={(v) => {
+                set("vertical", v);
+                set("serviceArea", "");
+              }}
               options={verticalOptions}
               placeholder="Select vertical"
               allowOther
