@@ -39,24 +39,23 @@ function UpdateTransitionPage() {
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
 
   const verticalOptions = useMemo(() => {
-    if (ssc && options?.verticalsBySSC?.[ssc]?.length) {
-      return options.verticalsBySSC[ssc];
-    }
-    return options?.verticals ?? [];
+    if (!ssc) return [];
+    return options?.verticalsBySSC?.[ssc] ?? [];
   }, [ssc, options]);
 
   const serviceAreaOptions = useMemo(() => {
+    if (!ssc) return [];
     if (ssc === "TSSC" && form.vertical) {
       const byVertical = (options as any)?.serviceAreasByTSSCVertical?.[
         form.vertical
       ];
       if (byVertical?.length) return byVertical;
+      return [];
     }
-    if (ssc && options?.serviceAreasBySSC?.[ssc]?.length) {
-      return options.serviceAreasBySSC[ssc];
-    }
-    return options?.serviceAreas ?? [];
+    return options?.serviceAreasBySSC?.[ssc] ?? [];
   }, [ssc, form.vertical, options]);
+
+  const serviceAreaDisabled = !ssc || (ssc === "TSSC" && !form.vertical);
 
   if (loading) {
     return (
@@ -100,6 +99,7 @@ function UpdateTransitionPage() {
       <Card>
         <CardHeader title="Service Details" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
+          {/* Function — always enabled */}
           <div>
             <Label>Function (SSC Type)</Label>
             <CustomSelect
@@ -113,6 +113,8 @@ function UpdateTransitionPage() {
               placeholder="Select function"
             />
           </div>
+
+          {/* Vertical — disabled until function selected */}
           <div>
             <Label>Vertical</Label>
             <CustomSelect
@@ -124,8 +126,11 @@ function UpdateTransitionPage() {
               options={verticalOptions}
               placeholder="Select vertical"
               allowOther
+              disabled={!ssc}
             />
           </div>
+
+          {/* Service Area — disabled until function (and for TSSC, vertical) selected */}
           <div>
             <Label>Service Area</Label>
             <CustomSelect
@@ -135,8 +140,11 @@ function UpdateTransitionPage() {
               placeholder="Select service area"
               searchable
               allowOther
+              disabled={serviceAreaDisabled}
             />
           </div>
+
+          {/* Unit */}
           <div>
             <Label>Unit</Label>
             <CustomSelect
@@ -148,6 +156,8 @@ function UpdateTransitionPage() {
               allowOther
             />
           </div>
+
+          {/* Job Position */}
           <div>
             <Label>Job Position</Label>
             <input

@@ -96,11 +96,11 @@ export function WorkflowRow({
           onChange={(e) => onStartChange(e.target.value)}
           className={DATE_CLS}
         />
-        {effectiveMinStart && isFirst && !rowLocked && (
+        {/* {effectiveMinStart && isFirst && !rowLocked && (
           <div className="mt-0.5 text-[9px] text-muted-foreground/60">
             min: {effectiveMinStart}
           </div>
-        )}
+        )} */}
       </td>
 
       {/* End date */}

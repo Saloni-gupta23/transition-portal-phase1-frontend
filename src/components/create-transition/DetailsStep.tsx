@@ -37,29 +37,24 @@ interface DetailsStepProps {
 export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
 
-  // Verticals: always filtered by SSC type
   const verticalOptions = useMemo(() => {
-    if (ssc && options?.verticalsBySSC?.[ssc]?.length) {
-      return options.verticalsBySSC[ssc];
-    }
-    return options?.verticals ?? [];
+    if (!ssc) return [];
+    return options?.verticalsBySSC?.[ssc] ?? [];
   }, [ssc, options]);
 
-  // Service areas:
-  // - TSSC: filtered by selected vertical (serviceAreasByTSSCVertical)
-  // - CSSC/ITSSC: filtered by SSC type (serviceAreasBySSC), as before
   const serviceAreaOptions = useMemo(() => {
+    if (!ssc) return [];
     if (ssc === "TSSC" && form.vertical) {
       const byVertical = (options as any)?.serviceAreasByTSSCVertical?.[
         form.vertical
       ];
       if (byVertical?.length) return byVertical;
+      return [];
     }
-    if (ssc && options?.serviceAreasBySSC?.[ssc]?.length) {
-      return options.serviceAreasBySSC[ssc];
-    }
-    return options?.serviceAreas ?? [];
+    return options?.serviceAreasBySSC?.[ssc] ?? [];
   }, [ssc, form.vertical, options]);
+
+  const serviceAreaDisabled = !ssc || (ssc === "TSSC" && !form.vertical);
 
   return (
     <div className="space-y-8">
@@ -67,6 +62,7 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
       <div>
         <SectionTitle>Service Details</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2">
+          {/* Function — always enabled */}
           <div>
             <Label>Function</Label>
             <CustomSelect
@@ -80,6 +76,8 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               placeholder="Select function"
             />
           </div>
+
+          {/* Vertical — disabled until function selected */}
           <div>
             <Label>Vertical</Label>
             <CustomSelect
@@ -91,8 +89,11 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               options={verticalOptions}
               placeholder="Select vertical"
               allowOther
+              disabled={!ssc}
             />
           </div>
+
+          {/* Service Area — disabled until function (and for TSSC, vertical) selected */}
           <div>
             <Label>Service Area</Label>
             <CustomSelect
@@ -102,8 +103,11 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               placeholder="Select service area"
               searchable
               allowOther
+              disabled={serviceAreaDisabled}
             />
           </div>
+
+          {/* Unit */}
           <div>
             <Label>Unit</Label>
             <CustomSelect
@@ -115,6 +119,8 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               allowOther
             />
           </div>
+
+          {/* Job Position */}
           <div>
             <Label>Job Position</Label>
             <input

@@ -107,11 +107,11 @@ export function MatrixTable({
                     style={STAGE_DATE_STYLE}
                     className="h-8 cursor-pointer rounded px-2"
                   />
-                  {prevStageEnd && (
+                  {/* {prevStageEnd && (
                     <div className="mt-0.5 text-[10px] text-emerald-900">
                       Min: {prevStageEnd}
                     </div>
-                  )}
+                  )} */}
                 </>
               ) : (
                 <span className="text-[13px]">{draft.start_date || "—"}</span>
