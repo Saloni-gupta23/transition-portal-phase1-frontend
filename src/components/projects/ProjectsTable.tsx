@@ -14,6 +14,9 @@ const TH =
 const TH_CTR =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-center whitespace-nowrap";
 
+// Toned-down teal header for expanded columns
+const EXPANDED_HEADER_BG = "#2a8a94";
+
 interface ProjectsTableProps {
   projects: Project[];
   expandedStage: string | null;
@@ -96,8 +99,8 @@ export function ProjectsTable({
             <th className={`${TH}    w-[110px]`}>Resp. HQ</th>
             <th className={`${TH_CTR} w-[48px]`}>FTE</th>
             <th className={`${TH}    w-[110px]`}>Capacity</th>
-            <th className={`${TH_CTR} w-[84px]`}>Start</th>
-            <th className={`${TH_CTR} w-[84px]`}>End</th>
+            <th className={`${TH_CTR} w-[84px]`}>P. Start</th>
+            <th className={`${TH_CTR} w-[84px]`}>P. End</th>
 
             {/* DOI columns */}
             {DOI_COLUMNS.map((stage, index) => {
@@ -105,27 +108,44 @@ export function ProjectsTable({
               const insertBeforeThis = expandedIndex === index;
               return (
                 <>
+                  {/* Expanded section headers — Start, End, then per-workflow */}
                   {insertBeforeThis && activeStageData && activeStage && (
                     <>
-                      <th className="min-w-[90px] border-l-2 border-white/20 border-r border-white/10 bg-[#08b444] px-2.5 py-2.5 text-center text-[10px] font-bold uppercase text-black">
-                        {activeStage.label}
-                      </th>
-                      <th className="min-w-[90px] border-r border-white/10 bg-[#08b444] px-2.5 py-2.5 text-center text-[10px] font-bold uppercase text-black">
+                      <th
+                        className="min-w-[90px] border-l-2 border-r px-2.5 py-2.5 text-center text-[10px] font-bold uppercase"
+                        style={{
+                          backgroundColor: EXPANDED_HEADER_BG,
+                          borderColor: "rgba(255,255,255,0.15)",
+                        }}
+                      >
                         Start
                       </th>
-                      <th className="min-w-[90px] border-r border-white/10 bg-[#08b444] px-2.5 py-2.5 text-center text-[10px] font-bold uppercase text-black">
+                      <th
+                        className="min-w-[90px] border-r px-2.5 py-2.5 text-center text-[10px] font-bold uppercase"
+                        style={{
+                          backgroundColor: EXPANDED_HEADER_BG,
+                          borderColor: "rgba(255,255,255,0.15)",
+                        }}
+                      >
                         End
                       </th>
                       {activeStageData.workPackages.map((wp) => (
                         <th
                           key={`header-${activeStage.key}-${wp.id}`}
-                          className="min-w-[200px] border-r border-slate-400 bg-[#d9e4f8] px-3 py-2.5 text-left text-[10px] font-bold leading-snug text-black"
+                          className="min-w-[200px] border-r px-3 py-2.5 text-left text-[10px] font-bold leading-snug"
+                          style={{
+                            backgroundColor: "#1e6b74",
+                            borderColor: "rgba(255,255,255,0.12)",
+                            color: "rgba(255,255,255,0.9)",
+                          }}
                         >
                           {wp.label}
                         </th>
                       ))}
                     </>
                   )}
+
+                  {/* DOI badge column toggle */}
                   <th
                     key={stage.key}
                     className="w-[76px] border-r border-white/10 px-1.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]"
@@ -156,7 +176,6 @@ export function ProjectsTable({
             <th className={`${TH_CTR} w-[64px]`}>Status</th>
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
 
-            {/* Archive column — only shown if user can archive */}
             {canArchive && (
               <th className="w-[54px] border-l border-white/10 px-2.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
                 Arc.
@@ -171,7 +190,7 @@ export function ProjectsTable({
                 className="px-3 py-1.5 text-[11px] text-muted-foreground"
               />
               <td
-                colSpan={activeStageData.workPackages.length + 3}
+                colSpan={activeStageData.workPackages.length + 2}
                 className="border-l-2 border-border px-3 py-1.5 text-[11px] font-medium text-foreground"
               >
                 Selected view: {activeStageTitle}

@@ -16,6 +16,10 @@ const TD =
 const TD_CTR =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle text-center";
 
+// Toned-down teal that matches the app palette
+const EXPANDED_BG = "#e6f4f5";
+const EXPANDED_BG_DARK = "#cceaec";
+
 function formatDate(value?: string | number) {
   if (value === undefined || value === null || value === "") return "—";
   const str = String(value);
@@ -28,15 +32,12 @@ function formatDate(value?: string | number) {
 function WorkflowCell({ checked }: { checked: boolean }) {
   if (!checked) return null;
   return (
-    <div className="flex items-center justify-center font-semibold text-black">
+    <div className="flex items-center justify-center font-semibold text-foreground">
       X
     </div>
   );
 }
 
-/**
- * Clickable cell — navigates to update form (disabled for VIEWERs who get read-only project detail)
- */
 function ClickCell({
   value,
   projectId,
@@ -49,7 +50,6 @@ function ClickCell({
   isViewer: boolean;
 }) {
   if (isViewer) {
-    // Viewer: not clickable to edit, just plain text
     return (
       <td className={className}>
         <span className="text-foreground">{value || "—"}</span>
@@ -132,7 +132,6 @@ export function ProjectRow({
         {index + 1}
       </td>
 
-      {/* All value cells */}
       <ClickCell
         value={project.unit}
         projectId={project.id}
@@ -203,34 +202,31 @@ export function ProjectRow({
         const insertBeforeThis = expandedIndex === indexInLoop;
 
         return [
+          // ── Expanded section columns (start, end, workflows) ──────────
           ...(insertBeforeThis && activeStage && activeStageData
             ? [
-                <td
-                  key={`ef-${project.id}-${activeStage.key}`}
-                  className="min-w-[80px] border-l-2 border-r border-border bg-[#08b444] px-3 py-3.5 text-center text-sm font-semibold text-black"
-                >
-                  {activeStageData.workPackages.some((wp) =>
-                    isWorkPackageChecked(project.id, activeStage.key, wp.id)
-                  )
-                    ? "X"
-                    : ""}
-                </td>,
+                // Start date
                 <td
                   key={`es-${project.id}-${activeStage.key}`}
-                  className="min-w-[80px] border-r border-border bg-[#08b444] px-3 py-3.5 text-center text-[13px] text-black"
+                  className="border-l-2 border-r border-border px-3 py-3.5 text-center text-[13px]"
+                  style={{ backgroundColor: EXPANDED_BG }}
                 >
                   {formatDate((project as any).plannedStart)}
                 </td>,
+                // End date
                 <td
                   key={`ee-${project.id}-${activeStage.key}`}
-                  className="min-w-[80px] border-r border-border bg-[#08b444] px-3 py-3.5 text-center text-[13px] text-black"
+                  className="border-r border-border px-3 py-3.5 text-center text-[13px]"
+                  style={{ backgroundColor: EXPANDED_BG }}
                 >
                   {formatDate((project as any).plannedEnd)}
                 </td>,
+                // Per-workflow columns
                 ...activeStageData.workPackages.map((wp) => (
                   <td
                     key={`${project.id}-${activeStage.key}-${wp.id}`}
-                    className="min-w-[180px] border-r border-border px-3 py-3.5 text-center align-middle"
+                    className="border-r border-border px-3 py-3.5 text-center align-middle"
+                    style={{ backgroundColor: EXPANDED_BG_DARK }}
                   >
                     <WorkflowCell
                       checked={isWorkPackageChecked(
@@ -250,7 +246,6 @@ export function ProjectRow({
             className="border-r border-border px-1.5 py-3.5 text-center"
           >
             {isViewer ? (
-              // Viewer just sees the badge, no link
               <span
                 className={[
                   "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-semibold border",
@@ -302,7 +297,7 @@ export function ProjectRow({
         )}
       </td>
 
-      {/* Gantt Chart — always links to project detail (read-only, accessible to all) */}
+      {/* Gantt */}
       <td className="border-r border-border px-3 py-3.5 text-center align-middle">
         <Link
           to="/projects/$id"
@@ -314,7 +309,7 @@ export function ProjectRow({
         </Link>
       </td>
 
-      {/* Archive — only rendered for TRANSITION_OWNER */}
+      {/* Archive — only TRANSITION_OWNER */}
       {canArchive && (
         <td className="border-l border-border px-3 py-3.5 text-center align-middle">
           <button
