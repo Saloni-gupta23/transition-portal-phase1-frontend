@@ -15,6 +15,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
 import { Route as AppProjectsNewRouteImport } from './routes/_app.projects.new'
+import { Route as AppProjectsDraftRouteImport } from './routes/_app.projects.draft'
 import { Route as AppProjectsIdRouteImport } from './routes/_app.projects.$id'
 import { Route as AppProjectsIdUpdateRouteImport } from './routes/_app.projects.$id_.update'
 import { Route as AppProjectsIdDoiStageRouteImport } from './routes/_app.projects.$id.doi.$stage'
@@ -48,6 +49,11 @@ const AppProjectsNewRoute = AppProjectsNewRouteImport.update({
   path: '/projects/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsDraftRoute = AppProjectsDraftRouteImport.update({
+  id: '/projects/draft',
+  path: '/projects/draft',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProjectsIdRoute = AppProjectsIdRouteImport.update({
   id: '/projects/$id',
   path: '/projects/$id',
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/settings': typeof AppSettingsRoute
   '/projects/$id': typeof AppProjectsIdRouteWithChildren
+  '/projects/draft': typeof AppProjectsDraftRoute
   '/projects/new': typeof AppProjectsNewRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$id/update': typeof AppProjectsIdUpdateRoute
@@ -79,6 +86,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/settings': typeof AppSettingsRoute
   '/projects/$id': typeof AppProjectsIdRouteWithChildren
+  '/projects/draft': typeof AppProjectsDraftRoute
   '/projects/new': typeof AppProjectsNewRoute
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$id/update': typeof AppProjectsIdUpdateRoute
@@ -91,6 +99,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/projects/$id': typeof AppProjectsIdRouteWithChildren
+  '/_app/projects/draft': typeof AppProjectsDraftRoute
   '/_app/projects/new': typeof AppProjectsNewRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$id_/update': typeof AppProjectsIdUpdateRoute
@@ -103,6 +112,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/projects/$id'
+    | '/projects/draft'
     | '/projects/new'
     | '/projects/'
     | '/projects/$id/update'
@@ -113,6 +123,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/projects/$id'
+    | '/projects/draft'
     | '/projects/new'
     | '/projects'
     | '/projects/$id/update'
@@ -124,6 +135,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/settings'
     | '/_app/projects/$id'
+    | '/_app/projects/draft'
     | '/_app/projects/new'
     | '/_app/projects/'
     | '/_app/projects/$id_/update'
@@ -180,6 +192,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/draft': {
+      id: '/_app/projects/draft'
+      path: '/projects/draft'
+      fullPath: '/projects/draft'
+      preLoaderRoute: typeof AppProjectsDraftRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$id': {
       id: '/_app/projects/$id'
       path: '/projects/$id'
@@ -219,6 +238,7 @@ const AppProjectsIdRouteWithChildren = AppProjectsIdRoute._addFileChildren(
 interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppProjectsIdRoute: typeof AppProjectsIdRouteWithChildren
+  AppProjectsDraftRoute: typeof AppProjectsDraftRoute
   AppProjectsNewRoute: typeof AppProjectsNewRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppProjectsIdUpdateRoute: typeof AppProjectsIdUpdateRoute
@@ -227,6 +247,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppProjectsIdRoute: AppProjectsIdRouteWithChildren,
+  AppProjectsDraftRoute: AppProjectsDraftRoute,
   AppProjectsNewRoute: AppProjectsNewRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppProjectsIdUpdateRoute: AppProjectsIdUpdateRoute,

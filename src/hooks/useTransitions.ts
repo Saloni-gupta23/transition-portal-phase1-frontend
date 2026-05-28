@@ -63,7 +63,8 @@ export function useTransitions({ sscType, status, query }: UseTransitionsArgs) {
       if (status !== "ALL") filters.status = status;
       if (query.trim()) filters.q = query.trim();
       const data = await transitionService.getAll(filters);
-      setTransitions(data);
+      // Exclude "Hold" — those go to Draft Dashboard
+      setTransitions(data.filter((t) => t.overall_status !== "Hold"));
     } catch (e) {
       console.error(e);
     } finally {

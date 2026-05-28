@@ -1,11 +1,13 @@
 // components/doi-gantt/GanttBodyRow.tsx
 
-import { BRANDTEAL, COLORDONE, COLORPROGRESS } from "./constants";
 import { StatusIcon } from "./StatusIcon";
 import type { GanttCol, GanttRow, GroupedStage } from "./types";
 
-const GRID_LINE = "rgba(0,0,0,0.18)";
-const ROW_LINE = "rgba(0,0,0,0.12)";
+const GRID_LINE = "1px solid rgba(0,0,0,0.45)";
+const ROW_LINE = "1px solid rgba(0,0,0,0.18)";
+
+// Fixed row height — uniform for all rows
+const ROW_H = 34;
 
 interface GanttBodyRowProps {
   group: GroupedStage;
@@ -25,8 +27,6 @@ export function GanttBodyRow({
   onStageClick,
 }: GanttBodyRowProps) {
   const { stageDef, rows } = group;
-  const isCurrent = stageDef.stage === currentDOI;
-  const isComplete = stageDef.stage < currentDOI;
 
   const firstInRange = row.bar
     ? cols.findIndex(
@@ -45,59 +45,57 @@ export function GanttBodyRow({
   const hasBar = firstInRange !== -1 && lastInRange !== -1;
 
   return (
-    <tr style={{ borderTop: `1px solid ${ROW_LINE}` }}>
-      {/* Stage label — rowspan */}
+    <tr style={{ borderTop: ROW_LINE, height: ROW_H }}>
+      {/* ── DOI label — rowspan, fixed height, no color ─────────────── */}
       {rowIndex === 0 && (
         <td
           rowSpan={rows.length}
-          className="align-top bg-card p-0"
-          style={{ borderRight: `1px solid ${GRID_LINE}` }}
+          className="bg-card p-0"
+          style={{
+            borderRight: GRID_LINE,
+            verticalAlign: "middle",
+            height: ROW_H * rows.length,
+          }}
         >
           <button
             type="button"
             onClick={() => onStageClick?.(stageDef.key)}
-            className="group relative flex h-full min-h-[34px] w-full items-center px-3 py-2 text-left transition-colors hover:bg-muted/30"
+            className="flex h-full w-full items-center gap-2 px-2 py-1 text-left transition-colors hover:bg-muted/20"
           >
-            <div
-              className="absolute bottom-0 left-0 top-0 w-[3px]"
-              style={{
-                backgroundColor: isComplete
-                  ? COLORDONE
-                  : isCurrent
-                    ? COLORPROGRESS
-                    : "#d1d5db",
-              }}
-            />
-            <div className="flex items-center gap-1.5 pl-2">
-              <span
-                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                style={{
-                  backgroundColor: isComplete
-                    ? COLORDONE
-                    : isCurrent
-                      ? BRANDTEAL
-                      : "#9ca3af",
-                }}
-              >
-                {stageDef.stage}
-              </span>
-              <span className="text-[11px] font-semibold leading-tight text-foreground">
-                DOI {stageDef.stage} {stageDef.title}
-              </span>
-            </div>
+            <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[9px] font-bold text-foreground">
+              {stageDef.stage}
+            </span>
+            <span className="text-[11px] font-semibold text-foreground leading-tight">
+              DOI {stageDef.stage} {stageDef.title}
+            </span>
           </button>
         </td>
       )}
 
-      {/* Work package label */}
+      {/* ── Work package label — fixed height ─────────────────────── */}
       <td
-        className="bg-card px-3 py-2 align-middle text-[11px] leading-snug text-foreground"
-        style={{ borderRight: `1px solid ${GRID_LINE}` }}
+        className="bg-card px-2 py-0 align-middle"
+        style={{
+          borderRight: GRID_LINE,
+          height: ROW_H,
+          maxWidth: 260,
+          overflow: "hidden",
+        }}
       >
-        {row.label}
+        <div
+          style={{
+            overflowX: "auto",
+            whiteSpace: "nowrap",
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+          }}
+          className="text-[11px] text-foreground [&::-webkit-scrollbar]:hidden"
+        >
+          {row.label}
+        </div>
       </td>
 
-      {/* Month cells — continuous bar via z-index over box-shadow grid lines */}
+      {/* ── Month cells ────────────────────────────────────────────── */}
       {cols.map((col, colIndex) => {
         const inRange =
           hasBar && colIndex >= firstInRange && colIndex <= lastInRange;
@@ -110,8 +108,12 @@ export function GanttBodyRow({
             key={col.key}
             className="relative bg-card p-0"
             style={{
-              height: 34,
-              boxShadow: !isLastCol ? `inset -1px 0 0 ${GRID_LINE}` : "none",
+              height: ROW_H,
+              width: 32,
+              maxWidth: 32,
+              boxShadow: !isLastCol
+                ? `inset -1px 0 0 rgba(0,0,0,0.45)`
+                : "none",
             }}
           >
             {inRange && (
@@ -119,26 +121,19 @@ export function GanttBodyRow({
                 style={{
                   position: "absolute",
                   zIndex: 1,
-                  top: 4,
-                  bottom: 4,
+                  top: 6,
+                  bottom: 6,
                   left: isFirst ? 3 : 0,
                   right: isLast ? 3 : 0,
                   borderRadius:
                     isFirst && isLast
-                      ? 4
+                      ? 3
                       : isFirst
-                        ? "4px 0 0 4px"
+                        ? "3px 0 0 3px"
                         : isLast
-                          ? "0 4px 4px 0"
+                          ? "0 3px 3px 0"
                           : 0,
-                  backgroundColor: row.striped ? "transparent" : row.color,
-                  backgroundImage: row.striped
-                    ? `repeating-linear-gradient(
-                        45deg,
-                        ${row.color} 0px, ${row.color} 5px,
-                        rgba(255,255,255,0.6) 5px, rgba(255,255,255,0.6) 10px
-                      )`
-                    : undefined,
+                  backgroundColor: row.color,
                 }}
               />
             )}
@@ -146,10 +141,10 @@ export function GanttBodyRow({
         );
       })}
 
-      {/* Status — uses shared StatusIcon (circle or triangle) */}
+      {/* ── Status ─────────────────────────────────────────────────── */}
       <td
-        className="bg-card px-2 py-2 text-center align-middle"
-        style={{ borderLeft: `1px solid ${GRID_LINE}` }}
+        className="bg-card px-1 text-center align-middle"
+        style={{ borderLeft: GRID_LINE, height: ROW_H, width: 52 }}
       >
         <StatusIcon status={row.statusDot} />
       </td>

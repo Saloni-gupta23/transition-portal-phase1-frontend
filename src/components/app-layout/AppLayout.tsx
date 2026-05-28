@@ -13,6 +13,7 @@ import {
   Users,
   Settings,
   Search,
+  PauseCircle,
 } from "lucide-react";
 import { PhoenixLogo } from "../PhoenixLogo";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
@@ -44,6 +45,21 @@ const NAV: NavItem[] = [
     ],
     dividerBefore: true,
   },
+  {
+    to: "/projects/draft",
+    label: "Draft Dashboard",
+    icon: PauseCircle,
+    roles: [
+      "TRANSITION_OWNER",
+      "SSC_HEAD",
+      "TSSC_LEAD",
+      "ITSSC_LEAD",
+      "CSSC_LEAD",
+      "GLOBAL_BOARD",
+      "VIEWER",
+    ],
+    dividerBefore: true,
+  },
   { to: "/settings", label: "Settings", icon: Settings, dividerBefore: true },
 ];
 
@@ -64,6 +80,7 @@ function usePageLabel() {
   const location = useRouterState({ select: (s) => s.location });
   const path = location.pathname;
   if (path === "/projects" || path === "/projects/") return "Dashboard";
+  if (path === "/projects/draft") return "Draft Dashboard";
   if (path.startsWith("/projects/new")) return "Create Transition";
   if (path.includes("/doi/")) return "Gantt chart";
   if (path.includes("/update")) return "Update Transition";
@@ -84,6 +101,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     CSSC: 0,
     ITSSC: 0,
   });
+  const [draftCount, setDraftCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const pageLabel = usePageLabel();
   const sscOptions = useMemo(
@@ -103,10 +121,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
         await Promise.all(
           allTypes.map(async (type) => {
             const data = await transitionService.getAll({ ssc_type: type });
-            counts[type] = data.length;
+            // Exclude Hold — those are drafts, not active transitions
+            counts[type] = data.filter(
+              (t) => t.overall_status !== "Hold"
+            ).length;
           })
         );
         setSscCounts(counts);
+        // Load draft count (Hold status)
+        try {
+          const drafts = await transitionService.getAll({ status: "Hold" });
+          setDraftCount(drafts.length);
+        } catch {}
       } catch (e) {
         console.error("Failed to load SSC counts", e);
       }
@@ -174,7 +200,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <Icon
                     className={`h-4 w-4 shrink-0 ${active ? "text-brand" : ""}`}
                   />
-                  {!collapsed && <span className="truncate">{it.label}</span>}
+                  {!collapsed && (
+                    <span className="flex-1 truncate">{it.label}</span>
+                  )}
+                  {!collapsed &&
+                    it.to === "/projects/draft" &&
+                    draftCount > 0 && (
+                      <span
+                        className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${active ? "bg-brand text-white" : "bg-rag-amber/20 text-rag-amber"}`}
+                      >
+                        {draftCount}
+                      </span>
+                    )}
                 </Link>
                 {isDashboard && !collapsed && (
                   <div className="mb-1 mt-3 border-t border-border pt-3">
