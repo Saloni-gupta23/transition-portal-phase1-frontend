@@ -36,6 +36,17 @@ function UpdateTransitionPage() {
     handleUpdate,
   } = useUpdateTransition(id);
 
+  // Filter verticals and service areas based on selected SSC type
+  const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
+  const verticalOptions =
+    ssc && options?.verticalsBySSC?.[ssc]?.length
+      ? options.verticalsBySSC[ssc]
+      : (options?.verticals ?? []);
+  const serviceAreaOptions =
+    ssc && options?.serviceAreasBySSC?.[ssc]?.length
+      ? options.serviceAreasBySSC[ssc]
+      : (options?.serviceAreas ?? []);
+
   if (loading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
@@ -82,7 +93,11 @@ function UpdateTransitionPage() {
             <Label>Function (SSC Type)</Label>
             <CustomSelect
               value={form.sscType}
-              onChange={(v) => set("sscType", v)}
+              onChange={(v) => {
+                set("sscType", v);
+                set("vertical", "");
+                set("serviceArea", "");
+              }}
               options={options?.sscTypes ?? []}
               placeholder="Select function"
             />
@@ -92,7 +107,7 @@ function UpdateTransitionPage() {
             <CustomSelect
               value={form.vertical}
               onChange={(v) => set("vertical", v)}
-              options={options?.verticals ?? []}
+              options={verticalOptions}
               placeholder="Select vertical"
               allowOther
             />
@@ -102,8 +117,19 @@ function UpdateTransitionPage() {
             <CustomSelect
               value={form.serviceArea}
               onChange={(v) => set("serviceArea", v)}
-              options={options?.serviceAreas ?? []}
+              options={serviceAreaOptions}
               placeholder="Select service area"
+              searchable
+              allowOther
+            />
+          </div>
+          <div>
+            <Label>Unit</Label>
+            <CustomSelect
+              value={form.unit}
+              onChange={(v) => set("unit", v)}
+              options={options?.units ?? []}
+              placeholder="Select unit"
               searchable
               allowOther
             />
@@ -116,17 +142,6 @@ function UpdateTransitionPage() {
               value={form.jobPosition}
               onChange={(e) => set("jobPosition", e.target.value)}
               placeholder="Enter job position"
-            />
-          </div>
-          <div>
-            <Label>Unit</Label>
-            <CustomSelect
-              value={form.unit}
-              onChange={(v) => set("unit", v)}
-              options={options?.units ?? []}
-              placeholder="Select unit"
-              searchable
-              allowOther
             />
           </div>
         </div>

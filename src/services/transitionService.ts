@@ -11,7 +11,6 @@ export interface ApiTransition {
   ssc_type: string;
   status: string;
   overall_status: string;
-  rag_status: string;
   planned_start_date: string;
   planned_end_date: string;
   required_fte: number | null;
@@ -23,7 +22,6 @@ export interface ApiTransition {
   next_steps_text: string;
   critical_points_text: string;
   owner_name: string;
-  support_name: string;
   is_active: number;
   created_at: string;
   updated_at: string;
@@ -37,6 +35,9 @@ export interface DropdownOptions {
   capacityTypes: string[];
   overallStatuses: string[];
   ragOptions: string[];
+  // SSC-specific filtered options
+  verticalsBySSC: Record<string, string[]>;
+  serviceAreasBySSC: Record<string, string[]>;
 }
 
 export interface ApiUser {
@@ -57,7 +58,6 @@ export interface CreateTransitionPayload {
   planned_start_date?: string;
   planned_end_date?: string;
   overall_status?: string;
-  rag_status?: string;
   responsible_hq_name?: string;
   responsible_tssc_user_id?: number;
   doiPlan?: Record<
@@ -77,7 +77,6 @@ export interface UpdateTransitionPayload {
   planned_start_date?: string;
   planned_end_date?: string;
   overall_status?: string;
-  rag_status?: string;
   responsible_hq_name?: string;
   responsible_tssc_user_id?: number;
   results_text?: string;

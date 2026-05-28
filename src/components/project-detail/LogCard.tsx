@@ -91,7 +91,7 @@ export function LogCard({
               onClick={() => setAddingNew(true)}
               className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] font-medium transition-colors hover:bg-muted"
             >
-              <Plus className="h-3 w-3" /> Add Log
+              <Plus className="h-3 w-3" /> Edit/Add log
             </button>
           )}
         </div>

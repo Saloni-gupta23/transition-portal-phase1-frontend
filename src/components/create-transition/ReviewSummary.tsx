@@ -76,8 +76,8 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
         <Row label="Function" value={form.sscType} />
         <Row label="Vertical" value={form.vertical} />
         <Row label="Service Area" value={form.serviceArea} />
-        <Row label="Job Position" value={form.jobPosition} />
         <Row label="Unit" value={form.unit} />
+        <Row label="Job Position" value={form.jobPosition} />
       </SectionCard>
 
       <SectionCard title="Capacity & Dates">
