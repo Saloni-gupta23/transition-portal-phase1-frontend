@@ -14,8 +14,8 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
+import { Route as AppProjectsOnHoldRouteImport } from './routes/_app.projects.on-hold'
 import { Route as AppProjectsNewRouteImport } from './routes/_app.projects.new'
-import { Route as AppProjectsDraftRouteImport } from './routes/_app.projects.draft'
 import { Route as AppProjectsIdRouteImport } from './routes/_app.projects.$id'
 import { Route as AppProjectsIdUpdateRouteImport } from './routes/_app.projects.$id_.update'
 import { Route as AppProjectsIdDoiStageRouteImport } from './routes/_app.projects.$id.doi.$stage'
@@ -44,14 +44,14 @@ const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
   path: '/projects/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsOnHoldRoute = AppProjectsOnHoldRouteImport.update({
+  id: '/projects/on-hold',
+  path: '/projects/on-hold',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProjectsNewRoute = AppProjectsNewRouteImport.update({
   id: '/projects/new',
   path: '/projects/new',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppProjectsDraftRoute = AppProjectsDraftRouteImport.update({
-  id: '/projects/draft',
-  path: '/projects/draft',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProjectsIdRoute = AppProjectsIdRouteImport.update({
@@ -75,8 +75,8 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/settings': typeof AppSettingsRoute
   '/projects/$id': typeof AppProjectsIdRouteWithChildren
-  '/projects/draft': typeof AppProjectsDraftRoute
   '/projects/new': typeof AppProjectsNewRoute
+  '/projects/on-hold': typeof AppProjectsOnHoldRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$id/update': typeof AppProjectsIdUpdateRoute
   '/projects/$id/doi/$stage': typeof AppProjectsIdDoiStageRoute
@@ -86,8 +86,8 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/settings': typeof AppSettingsRoute
   '/projects/$id': typeof AppProjectsIdRouteWithChildren
-  '/projects/draft': typeof AppProjectsDraftRoute
   '/projects/new': typeof AppProjectsNewRoute
+  '/projects/on-hold': typeof AppProjectsOnHoldRoute
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$id/update': typeof AppProjectsIdUpdateRoute
   '/projects/$id/doi/$stage': typeof AppProjectsIdDoiStageRoute
@@ -99,8 +99,8 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/projects/$id': typeof AppProjectsIdRouteWithChildren
-  '/_app/projects/draft': typeof AppProjectsDraftRoute
   '/_app/projects/new': typeof AppProjectsNewRoute
+  '/_app/projects/on-hold': typeof AppProjectsOnHoldRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$id_/update': typeof AppProjectsIdUpdateRoute
   '/_app/projects/$id/doi/$stage': typeof AppProjectsIdDoiStageRoute
@@ -112,8 +112,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/projects/$id'
-    | '/projects/draft'
     | '/projects/new'
+    | '/projects/on-hold'
     | '/projects/'
     | '/projects/$id/update'
     | '/projects/$id/doi/$stage'
@@ -123,8 +123,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/projects/$id'
-    | '/projects/draft'
     | '/projects/new'
+    | '/projects/on-hold'
     | '/projects'
     | '/projects/$id/update'
     | '/projects/$id/doi/$stage'
@@ -135,8 +135,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/settings'
     | '/_app/projects/$id'
-    | '/_app/projects/draft'
     | '/_app/projects/new'
+    | '/_app/projects/on-hold'
     | '/_app/projects/'
     | '/_app/projects/$id_/update'
     | '/_app/projects/$id/doi/$stage'
@@ -185,18 +185,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/on-hold': {
+      id: '/_app/projects/on-hold'
+      path: '/projects/on-hold'
+      fullPath: '/projects/on-hold'
+      preLoaderRoute: typeof AppProjectsOnHoldRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/new': {
       id: '/_app/projects/new'
       path: '/projects/new'
       fullPath: '/projects/new'
       preLoaderRoute: typeof AppProjectsNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/projects/draft': {
-      id: '/_app/projects/draft'
-      path: '/projects/draft'
-      fullPath: '/projects/draft'
-      preLoaderRoute: typeof AppProjectsDraftRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$id': {
@@ -238,8 +238,8 @@ const AppProjectsIdRouteWithChildren = AppProjectsIdRoute._addFileChildren(
 interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppProjectsIdRoute: typeof AppProjectsIdRouteWithChildren
-  AppProjectsDraftRoute: typeof AppProjectsDraftRoute
   AppProjectsNewRoute: typeof AppProjectsNewRoute
+  AppProjectsOnHoldRoute: typeof AppProjectsOnHoldRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppProjectsIdUpdateRoute: typeof AppProjectsIdUpdateRoute
 }
@@ -247,8 +247,8 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppProjectsIdRoute: AppProjectsIdRouteWithChildren,
-  AppProjectsDraftRoute: AppProjectsDraftRoute,
   AppProjectsNewRoute: AppProjectsNewRoute,
+  AppProjectsOnHoldRoute: AppProjectsOnHoldRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppProjectsIdUpdateRoute: AppProjectsIdUpdateRoute,
 }

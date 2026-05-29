@@ -1,0 +1,91 @@
+// components/on-hold/OnHoldTable.tsx
+import { DOI_STAGES } from "@/data/doiData";
+import type { ApiTransition } from "@/services/transitionService";
+import { OnHoldRow } from "./OnHoldRow";
+
+const TH =
+  "border-r border-white/10 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-[0.06em] whitespace-nowrap";
+const TH_CTR =
+  "border-r border-white/10 px-3 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em] whitespace-nowrap";
+
+interface OnHoldTableProps {
+  transitions: ApiTransition[];
+  canArchive: boolean;
+  canActivate: boolean;
+  activating: number | null;
+  archiving: number | null;
+  onActivate: (id: number) => void;
+  onArchive: (id: number) => void;
+}
+
+export function OnHoldTable({
+  transitions,
+  canArchive,
+  canActivate,
+  activating,
+  archiving,
+  onActivate,
+  onArchive,
+}: OnHoldTableProps) {
+  return (
+    <div className="overflow-x-auto">
+      <table
+        className="w-full border-collapse"
+        style={{
+          fontFamily: "'Roboto', system-ui, -apple-system, sans-serif",
+          fontSize: 13,
+          tableLayout: "auto",
+        }}
+      >
+        <thead>
+          <tr className="bg-[#0a7c86] text-white">
+            <th className={`${TH_CTR} w-[44px]`}>No.</th>
+            <th className={`${TH}    w-[72px]`}>Function</th>
+            <th className={`${TH}    w-[64px]`}>Unit</th>
+            <th className={`${TH}    w-[76px]`}>Vertical</th>
+            <th className={`${TH}    w-[180px]`}>Service Area</th>
+            <th className={`${TH}    w-[120px]`}>Job Position</th>
+            <th className={`${TH}    w-[110px]`}>Resp. SSC</th>
+            <th className={`${TH}    w-[110px]`}>Resp. HQ</th>
+            <th className={`${TH_CTR} w-[48px]`}>FTE</th>
+            <th className={`${TH}    w-[100px]`}>Capacity</th>
+            <th className={`${TH_CTR} w-[84px]`}>Start</th>
+            <th className={`${TH_CTR} w-[84px]`}>End</th>
+
+            {DOI_STAGES.map((s) => (
+              <th key={s.key} className={`${TH_CTR} w-[76px]`}>
+                DOI-{s.stage}
+              </th>
+            ))}
+
+            <th className={`${TH_CTR} w-[80px]`}>Status</th>
+            <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
+
+            {canActivate && <th className={`${TH_CTR} w-[90px]`}>Activate</th>}
+            {canArchive && (
+              <th className="w-[54px] border-l border-white/10 px-3 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
+                Arc.
+              </th>
+            )}
+          </tr>
+        </thead>
+
+        <tbody>
+          {transitions.map((t, index) => (
+            <OnHoldRow
+              key={t.id}
+              transition={t}
+              index={index}
+              canArchive={canArchive}
+              canActivate={canActivate}
+              activating={activating}
+              archiving={archiving}
+              onActivate={onActivate}
+              onArchive={onArchive}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

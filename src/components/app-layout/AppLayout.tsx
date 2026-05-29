@@ -29,12 +29,6 @@ interface NavItem {
   dividerBefore?: boolean;
 }
 
-// Role-based nav rules:
-// - Create Transition: TRANSITION_OWNER (all SSCs), TSSC_LEAD (TSSC only), CSSC_LEAD (CSSC only), ITSSC_LEAD (ITSSC only)
-//   SSC_HEAD has R,U,A only — no Create. GLOBAL_BOARD also no Create.
-// - Draft Dashboard: create roles + GLOBAL_BOARD + SSC_HEAD + VIEWER (read-only view)
-// - Settings: everyone
-// - Dashboard: everyone
 const NAV: NavItem[] = [
   { to: "/projects", label: "Dashboard", icon: LayoutDashboard },
   {
@@ -45,8 +39,8 @@ const NAV: NavItem[] = [
     dividerBefore: true,
   },
   {
-    to: "/projects/draft",
-    label: "Draft Dashboard",
+    to: "/projects/on-hold",
+    label: "On Hold Transitions",
     icon: PauseCircle,
     roles: [
       "TRANSITION_OWNER",
@@ -79,7 +73,7 @@ function usePageLabel() {
   const location = useRouterState({ select: (s) => s.location });
   const path = location.pathname;
   if (path === "/projects" || path === "/projects/") return "Dashboard";
-  if (path === "/projects/draft") return "Draft Dashboard";
+  if (path === "/projects/on-hold") return "On Hold Transitions";
   if (path.startsWith("/projects/new")) return "Create Transition";
   if (path.includes("/doi/")) return "Gantt chart";
   if (path.includes("/update")) return "Update Transition";
@@ -100,7 +94,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     CSSC: 0,
     ITSSC: 0,
   });
-  const [draftCount, setDraftCount] = useState(0);
+  const [onHoldCount, setOnHoldCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const pageLabel = usePageLabel();
 
@@ -128,8 +122,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
         );
         setSscCounts(counts);
         try {
-          const drafts = await transitionService.getAll({ status: "Hold" });
-          setDraftCount(drafts.length);
+          const onHold = await transitionService.getAll({ status: "Hold" });
+          setOnHoldCount(onHold.length);
         } catch {}
       } catch (e) {
         console.error("Failed to load SSC counts", e);
@@ -138,7 +132,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
     loadCounts();
   }, [visibleFilter]);
 
-  // Filter nav items by role
   const items = NAV.filter(
     (n) => !n.roles || (user && n.roles.includes(user.role))
   );
@@ -205,12 +198,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     <span className="flex-1 truncate">{it.label}</span>
                   )}
                   {!collapsed &&
-                    it.to === "/projects/draft" &&
-                    draftCount > 0 && (
+                    it.to === "/projects/on-hold" &&
+                    onHoldCount > 0 && (
                       <span
                         className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${active ? "bg-brand text-white" : "bg-rag-amber/20 text-rag-amber"}`}
                       >
-                        {draftCount}
+                        {onHoldCount}
                       </span>
                     )}
                 </Link>
@@ -252,7 +245,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   </div>
                 )}
 
-                {/* SSC sub-section — collapsed (icons only) */}
+                {/* SSC sub-section — collapsed */}
                 {isDashboard && collapsed && (
                   <div className="mt-2 space-y-1">
                     {sscOptions.map((option) => {
