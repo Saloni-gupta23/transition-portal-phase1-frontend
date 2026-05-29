@@ -67,14 +67,10 @@ export function DesignFour({
           style={{ backgroundColor: "#96be0d" }}
         />
 
-        {/* Content */}
-        <div className="relative flex h-full flex-col justify-between px-10 py-10">
-          {/* Logo */}
-          <img
-            src={PhoenixLogoImage}
-            alt="Phoenix Contact"
-            className="h-8 w-auto object-contain brightness-0 invert"
-          />
+        {/* Content — centered vertically */}
+        <div className="relative flex h-full flex-col px-10 py-10">
+          {/* Spacer top */}
+          <div className="flex-1" />
 
           {/* Center content */}
           <div>
@@ -117,7 +113,10 @@ export function DesignFour({
             </div>
           </div>
 
-          {/* Footer */}
+          {/* Spacer bottom */}
+          <div className="flex-1" />
+
+          {/* Footer pinned to bottom */}
           <p className="text-[10px] text-white/25">
             © Phoenix Contact India · Confidential
           </p>
@@ -126,32 +125,19 @@ export function DesignFour({
 
       {/* RIGHT — clean airy form */}
       <div className="flex flex-1 flex-col">
-        {/* Top bar */}
+        {/* Top bar — logo top right */}
         <div className="flex items-center justify-between px-10 py-6">
-          {/* Mobile logo */}
-          <div className="lg:hidden">
-            <img
-              src={PhoenixLogoImage}
-              alt="Phoenix Contact"
-              className="h-7 w-auto object-contain"
-            />
-          </div>
-          <div className="hidden lg:block" />
           <span className="text-[11px] text-gray-400">Internal use only</span>
+          <img
+            src={PhoenixLogoImage}
+            alt="Phoenix Contact"
+            className="h-8 w-auto object-contain"
+          />
         </div>
 
         {/* Form — vertically centered */}
         <div className="flex flex-1 items-center justify-center px-8 pb-12">
           <div className="w-full max-w-[380px]">
-            {/* Logo on right panel for desktop */}
-            <div className="mb-10 hidden lg:block">
-              <img
-                src={PhoenixLogoImage}
-                alt="Phoenix Contact"
-                className="h-8 w-auto object-contain"
-              />
-            </div>
-
             <h1 className="text-[28px] font-bold tracking-tight text-gray-900">
               Sign in
             </h1>
