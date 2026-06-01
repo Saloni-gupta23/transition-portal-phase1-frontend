@@ -1,6 +1,6 @@
 // routes/login.tsx
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { DesignOne } from "@/components/login/DesignOne";
 import { DesignTwo } from "@/components/login/DesignTwo";
@@ -21,13 +21,40 @@ const DESIGNS = [
 ];
 
 function Login() {
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const navigate = useNavigate();
   const [active, setActive] = useState(1);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // ── Redirect if already logged in (handles tab sync) ──────────────────────
+  useEffect(() => {
+    // On mount: if token already in localStorage (e.g. logged in from another tab), hard reload to /projects
+    if (localStorage.getItem("pc.token")) {
+      window.location.href = "/projects";
+      return;
+    }
+
+    // Listen for localStorage changes from other tabs
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "pc.token" && e.newValue) {
+        // Another tab just logged in — hard reload so auth context rehydrates fresh
+        window.location.href = "/projects";
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [navigate]);
+
+  // Also redirect if auth context already has user (normal case)
+  useEffect(() => {
+    if (user) {
+      navigate({ to: "/projects" });
+    }
+  }, [user, navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
