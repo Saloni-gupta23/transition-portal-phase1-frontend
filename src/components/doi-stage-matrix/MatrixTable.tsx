@@ -8,7 +8,6 @@ const TEAL_DARK = "#005f68";
 const BLUE = "#dbe9f8";
 const BORDER = "#1f2937";
 
-// Prevent keyboard input on date fields — picker only
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
 interface MatrixTableProps {
@@ -39,48 +38,61 @@ export function MatrixTable({
   onWfField,
 }: MatrixTableProps) {
   return (
+    // overflow-x-auto here so the table scrolls horizontally inside the modal
     <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white shadow-sm">
-      <table className="min-w-full border-collapse text-[13px]">
+      <table
+        className="border-collapse text-[13px]"
+        style={{ minWidth: "max-content", width: "100%" }}
+      >
         <thead>
           <tr>
+            {/* DOI number — fixed narrow */}
             <th
-              className="w-[110px] border px-4 py-3 text-left font-bold"
+              className="border px-4 py-3 text-left font-bold whitespace-nowrap"
               style={{
                 backgroundColor: TEAL,
                 borderColor: BORDER,
                 color: "#fff",
+                minWidth: 80,
               }}
             >
               DOI {stageNo}
             </th>
+            {/* Start date — fixed width, no wrap */}
             <th
-              className="w-[160px] border px-4 py-3 text-left font-bold"
+              className="border px-4 py-3 text-left font-bold whitespace-nowrap"
               style={{
                 backgroundColor: TEAL,
                 borderColor: BORDER,
                 color: "#fff",
+                minWidth: 160,
               }}
             >
               DOI {stageNo} - Start Date
             </th>
+            {/* End date — fixed width, no wrap */}
             <th
-              className="w-[160px] border px-4 py-3 text-left font-bold"
+              className="border px-4 py-3 text-left font-bold whitespace-nowrap"
               style={{
                 backgroundColor: TEAL,
                 borderColor: BORDER,
                 color: "#fff",
+                minWidth: 160,
               }}
             >
               DOI {stageNo} - End Date
             </th>
+            {/* Workflow columns — min width so content fits */}
             {workflows.map((wf) => (
               <th
                 key={wf.workflow_seq}
-                className="min-w-[200px] border px-4 py-3 text-left align-top text-[12px] font-semibold leading-5"
+                className="border px-4 py-3 text-left align-top text-[12px] font-semibold leading-5"
                 style={{
                   backgroundColor: BLUE,
                   borderColor: BORDER,
                   color: "#000",
+                  minWidth: 220,
+                  maxWidth: 280,
                 }}
               >
                 {wf.workflow_label}
@@ -92,7 +104,7 @@ export function MatrixTable({
           <tr>
             {/* DOI label */}
             <td
-              className="border px-4 py-3 text-[16px] font-semibold"
+              className="border px-4 py-3 text-[16px] font-semibold whitespace-nowrap"
               style={{
                 backgroundColor: TEAL,
                 borderColor: BORDER,
@@ -104,12 +116,12 @@ export function MatrixTable({
 
             {/* Stage Start — read only */}
             <td
-              className="border px-4 py-3"
+              className="border px-4 py-3 whitespace-nowrap"
               style={{ backgroundColor: TEAL, borderColor: BORDER }}
             >
               <div
-                className="h-8 w-full rounded px-2 flex items-center text-[13px] text-white font-medium select-none"
-                style={{ backgroundColor: TEAL_DARK }}
+                className="h-8 rounded px-2 flex items-center text-[13px] text-white font-medium select-none"
+                style={{ backgroundColor: TEAL_DARK, minWidth: 130 }}
               >
                 {draft.start_date || "—"}
               </div>
@@ -122,12 +134,12 @@ export function MatrixTable({
 
             {/* Stage End — read only */}
             <td
-              className="border px-4 py-3"
+              className="border px-4 py-3 whitespace-nowrap"
               style={{ backgroundColor: TEAL, borderColor: BORDER }}
             >
               <div
-                className="h-8 w-full rounded px-2 flex items-center text-[13px] text-white font-medium select-none"
-                style={{ backgroundColor: TEAL_DARK }}
+                className="h-8 rounded px-2 flex items-center text-[13px] text-white font-medium select-none"
+                style={{ backgroundColor: TEAL_DARK, minWidth: 130 }}
               >
                 {draft.end_date || "—"}
               </div>
@@ -149,7 +161,11 @@ export function MatrixTable({
                 <td
                   key={wf.workflow_seq}
                   className="border px-3 py-3"
-                  style={{ borderColor: BORDER, verticalAlign: "top" }}
+                  style={{
+                    borderColor: BORDER,
+                    verticalAlign: "top",
+                    minWidth: 220,
+                  }}
                 >
                   {/* Checkbox */}
                   <div className="mb-2 flex items-center justify-center gap-1">
@@ -178,7 +194,7 @@ export function MatrixTable({
                     )}
                   </div>
 
-                  {/* Start + End on single line — keyboard blocked */}
+                  {/* Start + End on single line */}
                   <div className="flex items-center gap-1.5">
                     <span className="w-7 shrink-0 text-[10px] font-medium text-muted-foreground">
                       Start

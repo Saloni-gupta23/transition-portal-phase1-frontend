@@ -1,9 +1,4 @@
 // components/doi/DOIStageModal.tsx
-//
-// Uses createPortal so the modal always renders at the root of <body>,
-// meaning it's always perfectly centered in the viewport regardless of
-// scroll position or which container it's mounted inside.
-
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -42,12 +37,10 @@ export function DOIStageModal({
 }: DOIStageModalProps) {
   const [mounted, setMounted] = useState(false);
 
-  // Portal mount guard
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Escape key + scroll lock
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
@@ -61,14 +54,28 @@ export function DOIStageModal({
     };
   }, [open, onClose]);
 
-  if (!mounted) return null;
-  if (!stageKey || !apiStage) return null;
+  if (!mounted || !stageKey || !apiStage) return null;
 
   const stageDef = DOI_STAGES.find((s) => s.key === stageKey);
 
+  // Dynamically size modal width based on number of workflows
+  // 3 fixed cols (DOI label, start, end) + N workflow cols
+  const workflowCount = apiStage.workflows.length;
+  // Each workflow col needs ~220px min, fixed cols ~120px each
+  const estimatedWidth = 3 * 120 + workflowCount * 220;
+  // Cap modal max-width: wider for more workflows, but never beyond viewport
+  const modalMaxWidth =
+    workflowCount <= 1
+      ? "max-w-2xl"
+      : workflowCount <= 3
+        ? "max-w-4xl"
+        : workflowCount <= 5
+          ? "max-w-6xl"
+          : "max-w-[95vw]";
+
   return createPortal(
     <>
-      {/* ── Backdrop — fixed to viewport, fade in/out ─────────────── */}
+      {/* Backdrop */}
       <div
         aria-hidden="true"
         onClick={onClose}
@@ -81,26 +88,23 @@ export function DOIStageModal({
         )}
       />
 
-      {/* ── Modal panel — always centered in viewport ─────────────── */}
+      {/* Modal panel */}
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          // Fixed to viewport, flex-centered
           "fixed inset-0 z-50 flex items-center justify-center",
-          "p-4 sm:p-6 lg:p-8",
-          // Pointer events only when open
+          "p-4 sm:p-6",
           open ? "pointer-events-auto" : "pointer-events-none"
         )}
       >
         <div
           className={cn(
-            // Sizing
-            "relative w-full max-w-5xl max-h-[88vh]",
+            "relative w-full",
+            modalMaxWidth,
+            "max-h-[88vh]",
             "flex flex-col",
-            // Card
             "overflow-hidden rounded-2xl border border-border bg-card shadow-2xl",
-            // Smooth entry / exit — scale + fade + slight drop
             "transition-all duration-300 ease-in-out",
             open
               ? "opacity-100 scale-100 translate-y-0"
@@ -127,8 +131,8 @@ export function DOIStageModal({
             </button>
           </div>
 
-          {/* Scrollable body */}
-          <div className="flex-1 overflow-y-auto overflow-x-auto p-5">
+          {/* Scrollable body — both axes */}
+          <div className="flex-1 overflow-auto p-5">
             <DOIStageMatrix
               project={project}
               stageKey={stageKey}
