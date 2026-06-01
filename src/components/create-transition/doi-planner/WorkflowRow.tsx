@@ -1,5 +1,4 @@
 // components/create-transition/doi-planner/WorkflowRow.tsx
-
 import { cn } from "@/lib/utils";
 
 const DATE_CLS =
@@ -15,9 +14,7 @@ interface WorkflowRowProps {
   wfDates: { startDate: string; endDate: string };
   wfMinStart: string;
   projectEnd?: string;
-  /** End date of the previous workflow in this stage — locks this row until filled */
   prevWorkflowEndDate: string | null;
-  /** False when the previous DOI stage has no end date — locks the entire stage */
   stageUnlocked: boolean;
   onStartChange: (val: string) => void;
   onEndChange: (val: string) => void;
@@ -39,19 +36,15 @@ export function WorkflowRow({
   onEndChange,
   onToggle,
 }: WorkflowRowProps) {
-  // Entire row is locked when:
-  //   • the previous DOI stage has no end date (stageUnlocked = false), OR
-  //   • this is not the first workflow and the previous workflow has no end date
   const rowLocked = !stageUnlocked || (index > 0 && !prevWorkflowEndDate);
-
-  // Both dates must be filled before the Done checkbox is enabled
   const datesComplete = !!wfDates.startDate && !!wfDates.endDate;
-
-  // Min start is whichever is latest — stage constraint or prev workflow end
   const effectiveMinStart =
     prevWorkflowEndDate && prevWorkflowEndDate > wfMinStart
       ? prevWorkflowEndDate
       : wfMinStart;
+
+  // Prevent keyboard input on date fields — picker only
+  const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
   return (
     <tr
@@ -93,14 +86,15 @@ export function WorkflowRow({
           min={effectiveMinStart || undefined}
           max={projectEnd}
           disabled={rowLocked}
+          onKeyDown={blockKeyboard}
           onChange={(e) => onStartChange(e.target.value)}
           className={DATE_CLS}
         />
-        {/* {effectiveMinStart && isFirst && !rowLocked && (
+        {effectiveMinStart && isFirst && !rowLocked && (
           <div className="mt-0.5 text-[9px] text-muted-foreground/60">
             min: {effectiveMinStart}
           </div>
-        )} */}
+        )}
       </td>
 
       {/* End date */}
@@ -111,12 +105,13 @@ export function WorkflowRow({
           min={wfDates.startDate || effectiveMinStart || undefined}
           max={projectEnd}
           disabled={rowLocked || !wfDates.startDate}
+          onKeyDown={blockKeyboard}
           onChange={(e) => onEndChange(e.target.value)}
           className={DATE_CLS}
         />
       </td>
 
-      {/* Done checkbox — disabled until both dates are set */}
+      {/* Done checkbox */}
       <td className="px-3 py-2 text-center">
         <div className="flex items-center justify-center">
           <button

@@ -15,6 +15,9 @@ const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none " +
   "focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
 
+// Prevent keyboard input on date fields — picker only
+const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
+
 function Label({ children }: { children: React.ReactNode }) {
   return (
     <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -67,7 +70,7 @@ function UpdateTransitionPage() {
 
   return (
     <div className="space-y-6">
-      {/* ── Sticky header ── */}
+      {/* Sticky header */}
       <div className="sticky top-[-32px] z-20 -mx-4 md:-mx-8 -mt-6 md:-mt-8 flex items-center justify-between gap-3 border-b border-border bg-card/90 px-4 md:px-8 py-3 backdrop-blur shadow-sm">
         <Link
           to="/projects"
@@ -99,7 +102,6 @@ function UpdateTransitionPage() {
       <Card>
         <CardHeader title="Service Details" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
-          {/* Function — always enabled */}
           <div>
             <Label>Function (SSC Type)</Label>
             <CustomSelect
@@ -113,8 +115,6 @@ function UpdateTransitionPage() {
               placeholder="Select function"
             />
           </div>
-
-          {/* Vertical — disabled until function selected */}
           <div>
             <Label>Vertical</Label>
             <CustomSelect
@@ -129,8 +129,6 @@ function UpdateTransitionPage() {
               disabled={!ssc}
             />
           </div>
-
-          {/* Service Area — disabled until function (and for TSSC, vertical) selected */}
           <div>
             <Label>Service Area</Label>
             <CustomSelect
@@ -143,8 +141,6 @@ function UpdateTransitionPage() {
               disabled={serviceAreaDisabled}
             />
           </div>
-
-          {/* Unit */}
           <div>
             <Label>Unit</Label>
             <CustomSelect
@@ -156,8 +152,6 @@ function UpdateTransitionPage() {
               allowOther
             />
           </div>
-
-          {/* Job Position */}
           <div>
             <Label>Job Position</Label>
             <input
@@ -200,6 +194,7 @@ function UpdateTransitionPage() {
               type="date"
               className={INPUT}
               value={form.plannedStart}
+              onKeyDown={blockKeyboard}
               onChange={(e) => {
                 set("plannedStart", e.target.value);
                 if (form.plannedEnd && e.target.value > form.plannedEnd)
@@ -214,6 +209,7 @@ function UpdateTransitionPage() {
               className={INPUT}
               value={form.plannedEnd}
               min={form.plannedStart || undefined}
+              onKeyDown={blockKeyboard}
               onChange={(e) => set("plannedEnd", e.target.value)}
             />
           </div>

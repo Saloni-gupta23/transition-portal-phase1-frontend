@@ -3,11 +3,13 @@ import type { ApiDOIStage } from "@/services/doiService";
 import type { StageDraft, WorkflowDraft } from "./types";
 import { DATE_INPUT_CLS } from "./types";
 
-// App palette teal — matches dashboard header
 const TEAL = "#0a7c86";
 const TEAL_DARK = "#005f68";
 const BLUE = "#dbe9f8";
 const BORDER = "#1f2937";
+
+// Prevent keyboard input on date fields — picker only
+const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
 interface MatrixTableProps {
   stageNo: number;
@@ -41,7 +43,6 @@ export function MatrixTable({
       <table className="min-w-full border-collapse text-[13px]">
         <thead>
           <tr>
-            {/* DOI number cell */}
             <th
               className="w-[110px] border px-4 py-3 text-left font-bold"
               style={{
@@ -52,7 +53,6 @@ export function MatrixTable({
             >
               DOI {stageNo}
             </th>
-            {/* Start date header */}
             <th
               className="w-[160px] border px-4 py-3 text-left font-bold"
               style={{
@@ -63,7 +63,6 @@ export function MatrixTable({
             >
               DOI {stageNo} - Start Date
             </th>
-            {/* End date header */}
             <th
               className="w-[160px] border px-4 py-3 text-left font-bold"
               style={{
@@ -74,7 +73,6 @@ export function MatrixTable({
             >
               DOI {stageNo} - End Date
             </th>
-            {/* Workflow columns */}
             {workflows.map((wf) => (
               <th
                 key={wf.workflow_seq}
@@ -91,7 +89,6 @@ export function MatrixTable({
           </tr>
         </thead>
         <tbody>
-          {/* ── Single row: stage dates (read-only) + workflow checkboxes + dates ── */}
           <tr>
             {/* DOI label */}
             <td
@@ -105,7 +102,7 @@ export function MatrixTable({
               X
             </td>
 
-            {/* Stage Start — read only display */}
+            {/* Stage Start — read only */}
             <td
               className="border px-4 py-3"
               style={{ backgroundColor: TEAL, borderColor: BORDER }}
@@ -123,7 +120,7 @@ export function MatrixTable({
               )}
             </td>
 
-            {/* Stage End — read only display */}
+            {/* Stage End — read only */}
             <td
               className="border px-4 py-3"
               style={{ backgroundColor: TEAL, borderColor: BORDER }}
@@ -154,7 +151,7 @@ export function MatrixTable({
                   className="border px-3 py-3"
                   style={{ borderColor: BORDER, verticalAlign: "top" }}
                 >
-                  {/* Checkbox row */}
+                  {/* Checkbox */}
                   <div className="mb-2 flex items-center justify-center gap-1">
                     {editable ? (
                       <>
@@ -181,7 +178,7 @@ export function MatrixTable({
                     )}
                   </div>
 
-                  {/* Start + End on a single line */}
+                  {/* Start + End on single line — keyboard blocked */}
                   <div className="flex items-center gap-1.5">
                     <span className="w-7 shrink-0 text-[10px] font-medium text-muted-foreground">
                       Start
@@ -190,6 +187,7 @@ export function MatrixTable({
                       type="date"
                       value={wfd.start_date}
                       disabled={!editable}
+                      onKeyDown={blockKeyboard}
                       onChange={(e) => {
                         const v = e.target.value;
                         onWfField(wf.workflow_seq, "start_date", v);
@@ -206,6 +204,7 @@ export function MatrixTable({
                       value={wfd.end_date}
                       min={wfd.start_date || undefined}
                       disabled={!editable || !wfd.start_date}
+                      onKeyDown={blockKeyboard}
                       onChange={(e) =>
                         onWfField(wf.workflow_seq, "end_date", e.target.value)
                       }

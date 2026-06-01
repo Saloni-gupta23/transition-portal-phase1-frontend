@@ -8,6 +8,13 @@ const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none " +
   "focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
 
+const INPUT_DISABLED =
+  "h-9 w-full rounded-md border border-border bg-muted/40 px-3 text-sm " +
+  "text-muted-foreground cursor-not-allowed opacity-60";
+
+// Prevent keyboard input on date fields — picker only
+const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
+
 function Label({ children }: { children: React.ReactNode }) {
   return (
     <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -62,7 +69,6 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
       <div>
         <SectionTitle>Service Details</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2">
-          {/* Function — always enabled */}
           <div>
             <Label>Function</Label>
             <CustomSelect
@@ -76,8 +82,6 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               placeholder="Select function"
             />
           </div>
-
-          {/* Vertical — disabled until function selected */}
           <div>
             <Label>Vertical</Label>
             <CustomSelect
@@ -92,8 +96,6 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               disabled={!ssc}
             />
           </div>
-
-          {/* Service Area — disabled until function (and for TSSC, vertical) selected */}
           <div>
             <Label>Service Area</Label>
             <CustomSelect
@@ -106,8 +108,6 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               disabled={serviceAreaDisabled}
             />
           </div>
-
-          {/* Unit */}
           <div>
             <Label>Unit</Label>
             <CustomSelect
@@ -119,8 +119,6 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               allowOther
             />
           </div>
-
-          {/* Job Position */}
           <div>
             <Label>Job Position</Label>
             <input
@@ -163,6 +161,7 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               type="date"
               className={INPUT}
               value={form.plannedStart}
+              onKeyDown={blockKeyboard}
               onChange={(e) => {
                 set("plannedStart", e.target.value);
                 if (form.plannedEnd && e.target.value > form.plannedEnd) {
@@ -178,6 +177,7 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               className={INPUT}
               value={form.plannedEnd}
               min={form.plannedStart || undefined}
+              onKeyDown={blockKeyboard}
               onChange={(e) => set("plannedEnd", e.target.value)}
             />
           </div>
