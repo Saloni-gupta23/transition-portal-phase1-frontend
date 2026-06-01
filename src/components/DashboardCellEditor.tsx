@@ -14,7 +14,7 @@ const DROPDOWN_FIELDS: Record<string, keyof DropdownOptions | "statuses"> = {
   capacityType: "capacityTypes",
 };
 
-const OVERALL_STATUSES = ["Yet to Start", "In Process", "Hold", "Cut Over"];
+const OVERALL_STATUSES = ["Yet to Start", "In Process", "Hold"];
 
 interface DashboardCellEditorProps {
   open: boolean;

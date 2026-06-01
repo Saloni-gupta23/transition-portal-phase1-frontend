@@ -1,4 +1,5 @@
-import { Funnel, Search } from "lucide-react";
+// components/projects/ProjectToolbar.tsx
+import { Search } from "lucide-react";
 import type { SSCType } from "@/data/mock";
 import { ExportButton } from "@/components/ExportButton";
 
@@ -33,40 +34,61 @@ export function ProjectsToolbar({
           />
         </div>
 
-        {/* Filters + Export — wrap on small screens */}
+        {/* Filters + Export */}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-border bg-background text-muted-foreground hover:bg-muted"
-            aria-label="Filters"
-            type="button"
-          >
-            <Funnel className="h-4 w-4" />
-          </button>
+          {/* SSC Type — filter icon fused into the left of the select */}
+          <div className="flex h-10 items-center rounded-2xl border border-border bg-background overflow-hidden">
+            <div className="flex items-center justify-center px-3 border-r border-border h-full bg-background">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-4 w-4 text-muted-foreground"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+              </svg>
+            </div>
+            <select
+              value={sscType}
+              onChange={(e) =>
+                onSSCTypeChange(e.target.value as SSCType | "ALL")
+              }
+              className="h-full bg-background px-3 text-sm outline-none border-none appearance-none pr-8 cursor-pointer text-foreground"
+              style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`,
+                backgroundRepeat: "no-repeat",
+                backgroundPosition: "right 10px center",
+              }}
+            >
+              <option value="ALL">All SSC Types</option>
+              <option value="TSSC">TSSC</option>
+              <option value="CSSC">CSSC</option>
+              <option value="ITSSC">ITSSC</option>
+            </select>
+          </div>
 
-          <select
-            value={sscType}
-            onChange={(e) => onSSCTypeChange(e.target.value as SSCType | "ALL")}
-            className="h-10 rounded-2xl border border-border bg-background px-3 text-sm outline-none focus:border-ring"
-          >
-            <option value="ALL">All SSC Types</option>
-            <option value="TSSC">TSSC</option>
-            <option value="CSSC">CSSC</option>
-            <option value="ITSSC">ITSSC</option>
-          </select>
-
+          {/* Status filter */}
           <select
             value={status}
             onChange={(e) => onStatusChange(e.target.value)}
-            className="h-10 rounded-2xl border border-border bg-background px-3 text-sm outline-none focus:border-ring"
+            className="h-10 rounded-2xl border border-border bg-background px-3 text-sm outline-none focus:border-ring appearance-none pr-8 cursor-pointer"
+            style={{
+              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`,
+              backgroundRepeat: "no-repeat",
+              backgroundPosition: "right 10px center",
+            }}
           >
             <option value="ALL">All statuses</option>
             <option value="Yet to Start">Yet to Start</option>
             <option value="In Process">In Process</option>
             <option value="Hold">Hold</option>
-            <option value="Cut Over">Cut Over</option>
           </select>
 
-          {/* Export buttons — stack on mobile */}
+          {/* Export buttons */}
           <div className="flex flex-wrap items-center gap-2">
             <ExportButton
               sscType={sscType}

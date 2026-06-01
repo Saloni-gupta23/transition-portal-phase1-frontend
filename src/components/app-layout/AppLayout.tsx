@@ -20,6 +20,7 @@ import { ROLE_LABEL, type SSCType } from "@/data/mock";
 import type { Role } from "@/lib/auth";
 import { transitionService } from "@/services/transitionService";
 import { useNavigate } from "@tanstack/react-router";
+import { APP_VERSION, APP_NAME } from "../version/version";
 
 interface NavItem {
   to: string;
@@ -274,7 +275,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         {!collapsed && (
           <div className="border-t border-border p-3 text-xs text-muted-foreground">
-            <div className="font-medium text-foreground">v1.0 · India SSC</div>
+            <div className="font-medium text-foreground">
+              v{APP_VERSION} · {APP_NAME}
+            </div>
             <div>© Phoenix Contact</div>
           </div>
         )}
