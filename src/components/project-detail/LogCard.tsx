@@ -91,7 +91,7 @@ export function LogCard({
               onClick={() => setAddingNew(true)}
               className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] font-medium transition-colors hover:bg-muted"
             >
-              <Plus className="h-3 w-3" /> Edit/Add log
+              <Plus className="h-3 w-3" /> Update
             </button>
           )}
         </div>
@@ -138,7 +138,7 @@ export function LogCard({
       <div className="max-h-64 flex-1 divide-y divide-border overflow-y-auto">
         {logs.length === 0 && (
           <div className="flex items-center justify-center py-10 text-xs italic text-muted-foreground/50">
-            No logs yet.
+            No updates yet.
           </div>
         )}
         {logs.map((entry) => (

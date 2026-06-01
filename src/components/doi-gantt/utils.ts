@@ -1,21 +1,11 @@
 // components/doi-gantt/utils.ts
-
 import { DOI_STAGES } from "@/data/doiData";
 import type { ApiDOIStage, ApiDOIWorkflow } from "@/services/doiService";
-import {
-  COLORDONE,
-  COLORPROGRESS,
-  COLORATRISK,
-  COLORBLOCKED,
-  COLOREMPTY,
-  EXECUTION_GANTT_ROWS,
-  SUMMARY_KEYS,
-} from "./constants";
+import { EXECUTION_GANTT_ROWS, SUMMARY_KEYS } from "./constants";
 import type { GanttBar, GanttCol, GanttRow, GroupedStage } from "./types";
 import type { StatusDotKey } from "./constants";
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
-
 export function clean(date: string | null | undefined): string | null {
   if (!date) return null;
   return date.split("T")[0];
@@ -33,7 +23,6 @@ export function monthKey(year: number, month: number): number {
 }
 
 // ── Bar builders ─────────────────────────────────────────────────────────────
-
 export function barFromDates(
   start: string | null | undefined,
   end: string | null | undefined
@@ -66,7 +55,6 @@ export function barFromWorkflows(workflows: ApiDOIWorkflow[]): GanttBar | null {
 }
 
 // ── Column builder ───────────────────────────────────────────────────────────
-
 export function buildCols(doiStages: ApiDOIStage[]): {
   years: number[];
   cols: GanttCol[];
@@ -81,7 +69,6 @@ export function buildCols(doiStages: ApiDOIStage[]): {
       ]),
     ])
     .filter(Boolean) as Date[];
-
   const currentYear = new Date().getFullYear();
   const minYear = allDates.length
     ? Math.min(...allDates.map((d) => d.getFullYear()))
@@ -89,7 +76,6 @@ export function buildCols(doiStages: ApiDOIStage[]): {
   const maxYear = allDates.length
     ? Math.max(...allDates.map((d) => d.getFullYear()))
     : currentYear;
-
   const years = Array.from(
     { length: maxYear - minYear + 1 },
     (_, i) => minYear + i
@@ -101,12 +87,10 @@ export function buildCols(doiStages: ApiDOIStage[]): {
       key: monthKey(year, month),
     }))
   );
-
   return { years, cols };
 }
 
 // ── Status helpers ───────────────────────────────────────────────────────────
-
 function deriveStatus(
   workflows: ApiDOIWorkflow[],
   isCurrent: boolean,
@@ -114,34 +98,19 @@ function deriveStatus(
   anyDated: boolean
 ): StatusDotKey {
   if (workflows.length === 0) return "empty";
-
   const allDone = workflows.every((wf) => wf.is_completed);
   const allDated = workflows.every((wf) => wf.start_date && wf.end_date);
-
   if (allDone && allDated) return "done";
-  if (isComplete) return "done"; // stage passed, counts as done
+  if (isComplete) return "done";
   if (isCurrent) return "progress";
   if (anyDated) return "progress";
   return "empty";
 }
 
-function deriveColor(status: StatusDotKey, anyDated: boolean): string {
-  switch (status) {
-    case "done":
-      return COLORDONE;
-    case "progress":
-      return COLORPROGRESS;
-    case "at_risk":
-      return COLORATRISK;
-    case "blocked":
-      return COLORBLOCKED;
-    default:
-      return anyDated ? COLOREMPTY : COLOREMPTY;
-  }
-}
+// ── All bars are neutral grey — status color is shown via the dot only ───────
+const BAR_COLOR = "#d1d5db";
 
 // ── Row builder ──────────────────────────────────────────────────────────────
-
 export function buildGanttRows(
   doiStages: ApiDOIStage[],
   currentDOI: number
@@ -164,9 +133,14 @@ export function buildGanttRows(
       const anyDated = workflows.some((wf) => wf.start_date);
       const bar = barFromWorkflows(workflows) ?? stageBar ?? null;
       const status = deriveStatus(workflows, isCurrent, isComplete, anyDated);
-      const color = deriveColor(status, anyDated);
-
-      return { stageDef, label, bar, color, statusDot: status, striped };
+      return {
+        stageDef,
+        label,
+        bar,
+        color: BAR_COLOR,
+        statusDot: status,
+        striped,
+      };
     };
 
     if (SUMMARY_KEYS.has(apiStage.stage_key)) {
@@ -191,7 +165,6 @@ export function buildGanttRows(
 }
 
 // ── Grouping ─────────────────────────────────────────────────────────────────
-
 export function groupRows(rows: GanttRow[]): GroupedStage[] {
   const grouped: GroupedStage[] = [];
   for (const row of rows) {
