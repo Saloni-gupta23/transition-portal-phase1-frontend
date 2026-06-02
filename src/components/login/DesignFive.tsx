@@ -38,12 +38,10 @@ export function DesignFive({
           className="absolute inset-0 h-full w-full object-cover"
           style={{ objectPosition: "center center", transform: "scale(1.05)" }}
         />
-        {/* Right edge fade — blends into the teal panel */}
+        {/* F2F2F2 overlay to match right panel */}
         <div
-          className="absolute inset-y-0 right-0 w-24"
-          style={{
-            background: "linear-gradient(to right, transparent, #007982)",
-          }}
+          className="absolute inset-0"
+          style={{ backgroundColor: "#F2F2F2", opacity: 0.4 }}
         />
       </div>
 
@@ -52,11 +50,11 @@ export function DesignFive({
         className="relative flex flex-1 flex-col overflow-hidden"
         style={{
           background:
-            "linear-gradient(160deg, #007982 0%, #005f68 40%, #003d44 75%, #002830 100%)",
+            "linear-gradient(160deg, #F2F2F2 0%, #F2F2F2 30%, #F2F2F2 40%, #F2F2F2 200%)",
         }}
       >
         {/* Dot grid overlay — subtle */}
-        <svg
+        {/* <svg
           className="absolute inset-0 h-full w-full opacity-[0.07]"
           xmlns="http://www.w3.org/2000/svg"
         >
@@ -73,9 +71,8 @@ export function DesignFive({
             </pattern>
           </defs>
           <rect width="100%" height="100%" fill="url(#dots5)" />
-        </svg>
-
-        {/* Wavy curve on LEFT edge — white, creates the separation from image */}
+        </svg> */}
+        {/* Wavy curve on LEFT edge — white, creates the separation from image
         <svg
           className="absolute left-0 top-0 h-full"
           style={{ width: "60px" }}
@@ -93,8 +90,7 @@ export function DesignFive({
             fill="white"
             opacity="0.04"
           />
-        </svg>
-
+        </svg> */}
         {/* Decorative circles — same as Design 4 */}
         <div
           className="absolute -right-20 -top-20 h-72 w-72 rounded-full opacity-10"
@@ -104,7 +100,6 @@ export function DesignFive({
           className="absolute -bottom-16 right-8 h-48 w-48 rounded-full opacity-10"
           style={{ backgroundColor: "#96be0d" }}
         />
-
         {/* Top bar — logo on white pill so it stays readable */}
         <div className="relative z-10 flex items-center justify-end px-10 py-6">
           <div className="rounded-xl bg-white px-3 py-1.5 shadow-sm">
@@ -115,15 +110,14 @@ export function DesignFive({
             />
           </div>
         </div>
-
         {/* Form — vertically centered */}
         <div className="relative z-10 flex flex-1 items-center justify-center px-8 pb-12">
           <div className="w-full max-w-[380px]">
             {/* Heading */}
-            <h1 className="text-[28px] font-bold tracking-tight text-white">
+            <h1 className="text-[28px] font-bold tracking-tight text-black">
               Welcome back
             </h1>
-            <p className="mt-1.5 text-sm text-white/60">
+            <p className="mt-1.5 text-sm text-black/60">
               Sign in to access the SSC India transition control center.
             </p>
 
@@ -137,7 +131,7 @@ export function DesignFive({
             <form onSubmit={onSubmit} className="mt-7 space-y-4">
               {/* Email */}
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-white/60">
+                <label className="mb-1.5 block text-xs font-semibold text-black/60">
                   Work Email
                 </label>
                 <input
@@ -146,13 +140,13 @@ export function DesignFive({
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   placeholder="name@phoenixcontact.com"
-                  className="h-11 w-full rounded-xl border border-white/20 bg-white/10 px-4 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-white/40 focus:bg-white/15 focus:ring-2 focus:ring-white/10 backdrop-blur"
+                  className="h-11 w-full rounded-xl border border-black/20 bg-white/10 px-4 text-sm text-black outline-none transition placeholder:text-black/30 focus:border-black/40 focus:bg-white/15 focus:ring-2 focus:ring-black/10 backdrop-blur"
                 />
               </div>
 
               {/* Password */}
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-white/60">
+                <label className="mb-1.5 block text-xs font-semibold text-black/60">
                   Password
                 </label>
                 <div className="relative">
@@ -162,7 +156,7 @@ export function DesignFive({
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     placeholder="••••••••"
-                    className="h-11 w-full rounded-xl border border-white/20 bg-white/10 px-4 pr-12 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-white/40 focus:bg-white/15 focus:ring-2 focus:ring-white/10 backdrop-blur"
+                    className="h-11 w-full rounded-xl border border-black/20 bg-white/10 px-4 pr-12 text-sm text-black outline-none transition placeholder:text-black/30 focus:border-black/40 focus:bg-black/15 focus:ring-2 focus:ring-black/10 backdrop-blur"
                   />
                   <button
                     type="button"

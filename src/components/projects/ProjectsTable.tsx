@@ -14,8 +14,12 @@ const TH =
 const TH_CTR =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-center whitespace-nowrap";
 
-// Toned-down teal header for expanded columns
-const EXPANDED_HEADER_BG = "#2a8a94";
+// Colors for expanded DOI section
+const DOI_DATE_BG = "#cde8ea"; // start/end date columns
+const DOI_WF_BG = "#dff0f1"; // workflow checkbox columns
+const DOI_HEADER_BG = "#0a7c86"; // same teal as main header but we use a slight variant for date cols
+const DOI_DATE_HEADER_BG = "#0d8f9b"; // slightly lighter teal for date headers
+const DOI_WF_HEADER_BG = "#e6f4f5"; // light teal for workflow headers
 
 interface ProjectsTableProps {
   projects: Project[];
@@ -26,7 +30,7 @@ interface ProjectsTableProps {
   activeStageTitle: string | null;
   setExpandedStage: React.Dispatch<React.SetStateAction<string | null>>;
   canArchive: boolean;
-  isViewer: boolean;
+  isViewer?: boolean;
   onArchive: (projectId: string) => void;
   onEdit: (
     projectId: string,
@@ -69,7 +73,7 @@ export function ProjectsTable({
   activeStageTitle,
   setExpandedStage,
   canArchive,
-  isViewer,
+  isViewer = false,
   onArchive,
   onEdit,
   isWorkPackageChecked,
@@ -102,41 +106,49 @@ export function ProjectsTable({
             <th className={`${TH_CTR} w-[84px]`}>P. Start</th>
             <th className={`${TH_CTR} w-[84px]`}>P. End</th>
 
-            {/* DOI columns */}
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
               const insertBeforeThis = expandedIndex === index;
+
               return (
                 <>
-                  {/* Expanded section headers — Start, End, then per-workflow */}
+                  {/* ── Expanded DOI columns inserted before this DOI badge ── */}
                   {insertBeforeThis && activeStageData && activeStage && (
                     <>
+                      {/* DOI Start date header */}
                       <th
-                        className="min-w-[90px] border-l-2 border-r px-2.5 py-2.5 text-center text-[10px] font-bold uppercase"
-                        style={{
-                          backgroundColor: EXPANDED_HEADER_BG,
-                          borderColor: "rgba(255,255,255,0.15)",
-                        }}
+                        key={`th-start-${activeStage.key}`}
+                        className="min-w-[100px] border-l-2 border-white/30 border-r border-white/10 px-3 py-3 text-center text-[10px] font-bold uppercase whitespace-nowrap"
+                        style={{ backgroundColor: DOI_DATE_HEADER_BG }}
                       >
-                        Start
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className="text-white/60 text-[9px] font-medium">
+                            {activeStage.label}
+                          </span>
+                          <span className="text-white">DOI Start</span>
+                        </div>
                       </th>
+                      {/* DOI End date header */}
                       <th
-                        className="min-w-[90px] border-r px-2.5 py-2.5 text-center text-[10px] font-bold uppercase"
-                        style={{
-                          backgroundColor: EXPANDED_HEADER_BG,
-                          borderColor: "rgba(255,255,255,0.15)",
-                        }}
+                        key={`th-end-${activeStage.key}`}
+                        className="min-w-[100px] border-r border-white/10 px-3 py-3 text-center text-[10px] font-bold uppercase whitespace-nowrap"
+                        style={{ backgroundColor: DOI_DATE_HEADER_BG }}
                       >
-                        End
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className="text-white/60 text-[9px] font-medium">
+                            {activeStage.label}
+                          </span>
+                          <span className="text-white">DOI End</span>
+                        </div>
                       </th>
+                      {/* Workflow checkbox headers */}
                       {activeStageData.workPackages.map((wp) => (
                         <th
-                          key={`header-${activeStage.key}-${wp.id}`}
-                          className="min-w-[200px] border-r px-3 py-2.5 text-left text-[10px] font-bold leading-snug"
+                          key={`th-wp-${activeStage.key}-${wp.id}`}
+                          className="min-w-[160px] border-r border-white/10 px-3 py-3 text-left text-[10px] font-semibold leading-snug"
                           style={{
-                            backgroundColor: "#1e6b74",
-                            borderColor: "rgba(255,255,255,0.12)",
-                            color: "rgba(255,255,255,0.9)",
+                            backgroundColor: DOI_WF_HEADER_BG,
+                            color: "#0a7c86",
                           }}
                         >
                           {wp.label}
@@ -145,7 +157,7 @@ export function ProjectsTable({
                     </>
                   )}
 
-                  {/* DOI badge column toggle */}
+                  {/* DOI badge column header with expand/collapse toggle */}
                   <th
                     key={stage.key}
                     className="w-[76px] border-r border-white/10 px-1.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]"
@@ -175,14 +187,12 @@ export function ProjectsTable({
 
             <th className={`${TH_CTR} w-[64px]`}>Status</th>
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
-
-            {canArchive && (
-              <th className="w-[54px] border-l border-white/10 px-2.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
-                Arc.
-              </th>
-            )}
+            <th className="w-[54px] border-l border-white/10 px-2.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
+              Arc.
+            </th>
           </tr>
 
+          {/* Sub-header: "Selected view: X" banner */}
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
@@ -191,7 +201,12 @@ export function ProjectsTable({
               />
               <td
                 colSpan={activeStageData.workPackages.length + 2}
-                className="border-l-2 border-border px-3 py-1.5 text-[11px] font-medium text-foreground"
+                className="px-3 py-1.5 text-[11px] font-medium"
+                style={{
+                  borderLeft: "2px solid #0a7c86",
+                  color: "#0a7c86",
+                  backgroundColor: "#f0f9fa",
+                }}
               >
                 Selected view: {activeStageTitle}
               </td>

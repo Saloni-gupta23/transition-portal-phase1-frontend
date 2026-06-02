@@ -5,6 +5,8 @@ const DATE_CLS =
   "h-7 w-full rounded border border-border bg-card px-2 text-[11px] outline-none " +
   "focus:border-ring focus:ring-1 focus:ring-ring/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 
+const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
+
 interface WorkflowRowProps {
   workflow: { id: number; label: string };
   index: number;
@@ -43,9 +45,6 @@ export function WorkflowRow({
       ? prevWorkflowEndDate
       : wfMinStart;
 
-  // Prevent keyboard input on date fields — picker only
-  const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
-
   return (
     <tr
       className={cn(
@@ -78,13 +77,12 @@ export function WorkflowRow({
         </span>
       </td>
 
-      {/* Start date */}
+      {/* Start date — no max so dates can exceed plannedEnd (delayed projects) */}
       <td className="border-r border-border px-3 py-2">
         <input
           type="date"
           value={wfDates.startDate}
           min={effectiveMinStart || undefined}
-          max={projectEnd}
           disabled={rowLocked}
           onKeyDown={blockKeyboard}
           onChange={(e) => onStartChange(e.target.value)}
@@ -97,13 +95,12 @@ export function WorkflowRow({
         )}
       </td>
 
-      {/* End date */}
+      {/* End date — no max so dates can exceed plannedEnd (delayed projects) */}
       <td className="border-r border-border px-3 py-2">
         <input
           type="date"
           value={wfDates.endDate}
           min={wfDates.startDate || effectiveMinStart || undefined}
-          max={projectEnd}
           disabled={rowLocked || !wfDates.startDate}
           onKeyDown={blockKeyboard}
           onChange={(e) => onEndChange(e.target.value)}

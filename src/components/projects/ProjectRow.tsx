@@ -16,12 +16,12 @@ const TD =
 const TD_CTR =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle text-center";
 
-// Toned-down teal that matches the app palette
-const EXPANDED_BG = "#e6f4f5";
-const EXPANDED_BG_DARK = "#cceaec";
+// Match header colors exactly
+const DOI_DATE_BG = "#e8f6f7"; // start/end date cells — light teal
+const DOI_WF_BG = "#f0fafa"; // workflow checkbox cells — even lighter teal
 
-function formatDate(value?: string | number) {
-  if (value === undefined || value === null || value === "") return "—";
+function formatDate(value?: string | number | null) {
+  if (value === undefined || value === null || value === "") return null;
   const str = String(value);
   const raw = str.includes("T") ? str.split("T")[0] : str;
   const parts = raw.split("-");
@@ -30,10 +30,15 @@ function formatDate(value?: string | number) {
 }
 
 function WorkflowCell({ checked }: { checked: boolean }) {
-  if (!checked) return null;
   return (
-    <div className="flex items-center justify-center font-semibold text-foreground">
-      X
+    <div className="flex items-center justify-center">
+      {checked ? (
+        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#0a7c86] text-white text-[11px] font-bold shadow-sm">
+          ✓
+        </span>
+      ) : (
+        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-border/40 bg-white/60" />
+      )}
     </div>
   );
 }
@@ -47,12 +52,12 @@ function ClickCell({
   value?: string | number | null;
   projectId: string;
   className?: string;
-  isViewer: boolean;
+  isViewer?: boolean;
 }) {
   if (isViewer) {
     return (
       <td className={className}>
-        <span className="text-foreground">{value || "—"}</span>
+        <span>{value || "—"}</span>
       </td>
     );
   }
@@ -77,7 +82,7 @@ interface ProjectRowProps {
   activeStage: DOIColumn | null;
   activeStageData: ReturnType<typeof getStagePageData>;
   canArchive: boolean;
-  isViewer: boolean;
+  isViewer?: boolean;
   onArchive: (projectId: string) => void;
   onEdit: (
     projectId: string,
@@ -117,7 +122,7 @@ export function ProjectRow({
   activeStage,
   activeStageData,
   canArchive,
-  isViewer,
+  isViewer = false,
   onArchive,
   onEdit,
   isWorkPackageChecked,
@@ -125,6 +130,28 @@ export function ProjectRow({
   onToggleWorkPackage,
   onWorkflowDatesUpdated,
 }: ProjectRowProps) {
+  const plannedEnd = (project as any).plannedEnd as string | undefined;
+
+  // Derive DOI stage start = first workflow startDate
+  // Derive DOI stage end = latest endDate across all workflows
+  const getStageStartEnd = (stageKey: string) => {
+    if (!activeStageData) return { start: null, end: null };
+    const wps = activeStageData.workPackages;
+    if (!wps.length) return { start: null, end: null };
+
+    const firstWf = getWorkflowDates(project.id, stageKey, wps[0].id);
+    const stageStart = firstWf.startDate || null;
+
+    const endDates = wps
+      .map((wp) => getWorkflowDates(project.id, stageKey, wp.id).endDate)
+      .filter(Boolean);
+    const stageEnd = endDates.length
+      ? endDates.reduce((max, d) => (d > max ? d : max))
+      : null;
+
+    return { start: stageStart, end: stageEnd };
+  };
+
   return (
     <tr className="border-b border-border bg-card align-middle transition-colors hover:bg-muted/20">
       {/* No. */}
@@ -181,13 +208,13 @@ export function ProjectRow({
         isViewer={isViewer}
       />
       <ClickCell
-        value={formatDate(project.plannedStart)}
+        value={formatDate(project.plannedStart) ?? "—"}
         projectId={project.id}
         className={TD_CTR}
         isViewer={isViewer}
       />
       <ClickCell
-        value={formatDate((project as any).plannedEnd)}
+        value={formatDate(plannedEnd) ?? "—"}
         projectId={project.id}
         className={TD_CTR}
         isViewer={isViewer}
@@ -202,42 +229,70 @@ export function ProjectRow({
         const insertBeforeThis = expandedIndex === indexInLoop;
 
         return [
-          // ── Expanded section columns (start, end, workflows) ──────────
           ...(insertBeforeThis && activeStage && activeStageData
-            ? [
-                // Start date
-                <td
-                  key={`es-${project.id}-${activeStage.key}`}
-                  className="border-l-2 border-r border-border px-3 py-3.5 text-center text-[13px]"
-                  style={{ backgroundColor: EXPANDED_BG }}
-                >
-                  {formatDate((project as any).plannedStart)}
-                </td>,
-                // End date
-                <td
-                  key={`ee-${project.id}-${activeStage.key}`}
-                  className="border-r border-border px-3 py-3.5 text-center text-[13px]"
-                  style={{ backgroundColor: EXPANDED_BG }}
-                >
-                  {formatDate((project as any).plannedEnd)}
-                </td>,
-                // Per-workflow columns
-                ...activeStageData.workPackages.map((wp) => (
+            ? (() => {
+                const { start: stageStart, end: stageEnd } = getStageStartEnd(
+                  activeStage.key
+                );
+                const startFmt = formatDate(stageStart);
+                const endFmt = formatDate(stageEnd);
+
+                return [
+                  // DOI Stage Start cell
                   <td
-                    key={`${project.id}-${activeStage.key}-${wp.id}`}
-                    className="border-r border-border px-3 py-3.5 text-center align-middle"
-                    style={{ backgroundColor: EXPANDED_BG_DARK }}
+                    key={`es-${project.id}-${activeStage.key}`}
+                    className="min-w-[100px] border-l-2 border-r border-border/30 px-3 py-3.5 text-center align-middle"
+                    style={{
+                      backgroundColor: DOI_DATE_BG,
+                      borderLeftColor: "#0a7c86",
+                    }}
                   >
-                    <WorkflowCell
-                      checked={isWorkPackageChecked(
-                        project.id,
-                        activeStage.key,
-                        wp.id
-                      )}
-                    />
-                  </td>
-                )),
-              ]
+                    {startFmt ? (
+                      <span className="text-[13px] font-semibold text-[#0a7c86]">
+                        {startFmt}
+                      </span>
+                    ) : (
+                      <span className="text-[12px] text-muted-foreground/40 italic">
+                        —
+                      </span>
+                    )}
+                  </td>,
+
+                  // DOI Stage End cell
+                  <td
+                    key={`ee-${project.id}-${activeStage.key}`}
+                    className="min-w-[100px] border-r border-border/30 px-3 py-3.5 text-center align-middle"
+                    style={{ backgroundColor: DOI_DATE_BG }}
+                  >
+                    {endFmt ? (
+                      <span className="text-[13px] font-semibold text-[#0a7c86]">
+                        {endFmt}
+                      </span>
+                    ) : (
+                      <span className="text-[12px] text-muted-foreground/40 italic">
+                        —
+                      </span>
+                    )}
+                  </td>,
+
+                  // Per-workflow checkbox cells
+                  ...activeStageData.workPackages.map((wp) => (
+                    <td
+                      key={`${project.id}-${activeStage.key}-${wp.id}`}
+                      className="min-w-[160px] border-r border-border/20 px-3 py-3.5 text-center align-middle"
+                      style={{ backgroundColor: DOI_WF_BG }}
+                    >
+                      <WorkflowCell
+                        checked={isWorkPackageChecked(
+                          project.id,
+                          activeStage.key,
+                          wp.id
+                        )}
+                      />
+                    </td>
+                  )),
+                ];
+              })()
             : []),
 
           // DOI badge
@@ -262,7 +317,7 @@ export function ProjectRow({
               <Link
                 to="/projects/$id/update"
                 params={{ id: project.id }}
-                title="Click to update this transition"
+                title="Click to update"
               >
                 <span
                   className={[
@@ -285,14 +340,14 @@ export function ProjectRow({
       {/* Status dot */}
       <td className="border-r border-border px-3 py-3.5 text-center align-middle">
         {isViewer ? (
-          <StatusDot status={project.overallStatus} />
+          <StatusDot status={project.overallStatus} plannedEnd={plannedEnd} />
         ) : (
           <Link
             to="/projects/$id/update"
             params={{ id: project.id }}
             title="Click to update"
           >
-            <StatusDot status={project.overallStatus} />
+            <StatusDot status={project.overallStatus} plannedEnd={plannedEnd} />
           </Link>
         )}
       </td>
@@ -309,9 +364,9 @@ export function ProjectRow({
         </Link>
       </td>
 
-      {/* Archive — only TRANSITION_OWNER */}
-      {canArchive && (
-        <td className="border-l border-border px-3 py-3.5 text-center align-middle">
+      {/* Archive */}
+      <td className="border-l border-border px-3 py-3.5 text-center align-middle">
+        {canArchive ? (
           <button
             type="button"
             onClick={() => onArchive(project.id)}
@@ -320,8 +375,10 @@ export function ProjectRow({
           >
             <Archive className="h-3.5 w-3.5" />
           </button>
-        </td>
-      )}
+        ) : (
+          <span className="text-muted-foreground/30">—</span>
+        )}
+      </td>
     </tr>
   );
 }

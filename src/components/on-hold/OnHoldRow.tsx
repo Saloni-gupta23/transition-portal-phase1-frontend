@@ -34,7 +34,6 @@ function DoiBadge({ active, done }: { active: boolean; done: boolean }) {
   );
 }
 
-// Clickable cell that links to update form
 function Cell({
   value,
   id,
@@ -84,7 +83,6 @@ export function OnHoldRow({
 
   return (
     <tr className="border-b border-border bg-card align-middle transition-colors hover:bg-muted/20">
-      {/* No. */}
       <td className={`${TD_CTR} font-medium text-muted-foreground`}>
         {index + 1}
       </td>
@@ -123,11 +121,14 @@ export function OnHoldRow({
         );
       })}
 
-      {/* Status */}
+      {/* Status — always yellow circle for on-hold */}
       <td className={TD_CTR}>
-        <span className="inline-flex items-center rounded-full border border-rag-amber/40 bg-rag-amber/10 px-2 py-0.5 text-[10px] font-semibold text-rag-amber">
-          On Hold
-        </span>
+        <span
+          className="inline-block h-5 w-5 rounded-full border shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
+          style={{ backgroundColor: "#f3af12", borderColor: "#e29f0c" }}
+          aria-label="On Hold"
+          title="On Hold"
+        />
       </td>
 
       {/* Gantt */}
