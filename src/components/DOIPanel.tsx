@@ -1,3 +1,4 @@
+// components/DOIPanel.tsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardHeader } from "@/components/ui-kit";
 import { DOIGantt } from "@/components/doi-gantt/DOIGantt";
@@ -15,6 +16,7 @@ interface DOIPanelProps {
 export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
   const { user } = useAuth();
   const editable = canEdit(user?.role);
+
   const [localStages, setLocalStages] = useState<ApiDOIStage[]>(doiStages);
   const [selectedStageKey, setSelectedStageKey] = useState<string | null>(null);
 
@@ -132,6 +134,48 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
     [project.apiId, selectedStageKey, syncRefresh]
   );
 
+  // ── NEW: handle milestone type set from Gantt column ─────────────────────
+  const handleSetMilestone = useCallback(
+    async (
+      stageKey: string,
+      workflowSeq: number,
+      type: "milestone" | "golive" | "monitoring" | null
+    ) => {
+      if (!editable) return;
+
+      // Optimistic update
+      setLocalStages((prev) =>
+        prev.map((s) =>
+          s.stage_key !== stageKey
+            ? s
+            : {
+                ...s,
+                workflows: s.workflows.map((wf) =>
+                  wf.workflow_seq !== workflowSeq
+                    ? wf
+                    : { ...wf, milestone_type: type }
+                ),
+              }
+        )
+      );
+
+      try {
+        await doiService.setMilestone(
+          Number(project.apiId),
+          stageKey,
+          workflowSeq,
+          type
+        );
+        await syncRefresh();
+      } catch (e) {
+        console.error("Milestone set failed", e);
+        // Rollback on error
+        await syncRefresh();
+      }
+    },
+    [editable, project.apiId, syncRefresh]
+  );
+
   return (
     <>
       <Card>
@@ -141,6 +185,8 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
             project={project}
             doiStages={localStages}
             onStageClick={openStage}
+            onSetMilestone={handleSetMilestone}
+            editable={editable}
           />
         </div>
       </Card>

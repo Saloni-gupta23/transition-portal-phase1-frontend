@@ -8,6 +8,7 @@ export interface ApiDOIWorkflow {
   is_completed: boolean;
   start_date: string | null;
   end_date: string | null;
+  milestone_type: "milestone" | "golive" | "monitoring" | null;
   updated_by: number | null;
   updated_at: string;
 }
@@ -86,7 +87,6 @@ export const doiService = {
     );
   },
 
-  // Update start/end dates on a specific workflow item
   updateWorkflowDates: async (
     transitionId: number | string,
     stageKey: string,
@@ -97,6 +97,19 @@ export const doiService = {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/dates`,
       { start_date: startDate, end_date: endDate }
+    );
+  },
+
+  // ── NEW: set or clear milestone_type on a workflow ──────────────────────
+  setMilestone: async (
+    transitionId: number | string,
+    stageKey: string,
+    workflowSeq: number,
+    milestoneType: "milestone" | "golive" | "monitoring" | null
+  ): Promise<void> => {
+    await api.patch(
+      `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/milestone`,
+      { milestone_type: milestoneType }
     );
   },
 

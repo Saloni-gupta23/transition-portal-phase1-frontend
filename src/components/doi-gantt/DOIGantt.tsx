@@ -1,5 +1,4 @@
-// components/DOIGantt.tsx
-
+// components/doi-gantt/DOIGantt.tsx
 import type { ApiDOIStage } from "@/services/doiService";
 import { GanttHeader } from "./GanttHeader";
 import { GanttBodyRow } from "./GanttBodyRow";
@@ -10,9 +9,21 @@ interface DOIGanttProps {
   project: { id: string; currentDOI?: number };
   doiStages: ApiDOIStage[];
   onStageClick?: (stageKey: string) => void;
+  onSetMilestone?: (
+    stageKey: string,
+    workflowSeq: number,
+    type: "milestone" | "golive" | "monitoring" | null
+  ) => void;
+  editable?: boolean;
 }
 
-export function DOIGantt({ project, doiStages, onStageClick }: DOIGanttProps) {
+export function DOIGantt({
+  project,
+  doiStages,
+  onStageClick,
+  onSetMilestone,
+  editable = false,
+}: DOIGanttProps) {
   if (!doiStages || doiStages.length === 0) {
     return (
       <div className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
@@ -23,7 +34,13 @@ export function DOIGantt({ project, doiStages, onStageClick }: DOIGanttProps) {
 
   const currentDOI = project.currentDOI ?? 1;
   const { years, cols } = buildCols(doiStages);
-  const ganttRows = buildGanttRows(doiStages, currentDOI);
+
+  // Pass onSetMilestone only if editable
+  const ganttRows = buildGanttRows(
+    doiStages,
+    currentDOI,
+    editable ? onSetMilestone : undefined
+  );
   const grouped = groupRows(ganttRows);
 
   return (

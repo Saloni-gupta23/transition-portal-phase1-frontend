@@ -6,6 +6,7 @@ import type { GanttBar, GanttCol, GanttRow, GroupedStage } from "./types";
 import type { StatusDotKey } from "./constants";
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
+
 export function clean(date: string | null | undefined): string | null {
   if (!date) return null;
   return date.split("T")[0];
@@ -23,6 +24,7 @@ export function monthKey(year: number, month: number): number {
 }
 
 // ── Bar builders ─────────────────────────────────────────────────────────────
+
 export function barFromDates(
   start: string | null | undefined,
   end: string | null | undefined
@@ -55,6 +57,7 @@ export function barFromWorkflows(workflows: ApiDOIWorkflow[]): GanttBar | null {
 }
 
 // ── Column builder ───────────────────────────────────────────────────────────
+
 export function buildCols(doiStages: ApiDOIStage[]): {
   years: number[];
   cols: GanttCol[];
@@ -69,6 +72,7 @@ export function buildCols(doiStages: ApiDOIStage[]): {
       ]),
     ])
     .filter(Boolean) as Date[];
+
   const currentYear = new Date().getFullYear();
   const minYear = allDates.length
     ? Math.min(...allDates.map((d) => d.getFullYear()))
@@ -76,6 +80,7 @@ export function buildCols(doiStages: ApiDOIStage[]): {
   const maxYear = allDates.length
     ? Math.max(...allDates.map((d) => d.getFullYear()))
     : currentYear;
+
   const years = Array.from(
     { length: maxYear - minYear + 1 },
     (_, i) => minYear + i
@@ -91,6 +96,7 @@ export function buildCols(doiStages: ApiDOIStage[]): {
 }
 
 // ── Status helpers ───────────────────────────────────────────────────────────
+
 function deriveStatus(
   workflows: ApiDOIWorkflow[],
   isCurrent: boolean,
@@ -107,13 +113,32 @@ function deriveStatus(
   return "empty";
 }
 
-// ── All bars are neutral grey — status color is shown via the dot only ───────
+// All bars are neutral grey — status color is shown via the dot only
 const BAR_COLOR = "#d1d5db";
 
+// ── Milestone type helper ────────────────────────────────────────────────────
+// For grouped rows (summary/execution/monitoring) we pick the first
+// non-null milestone_type from the workflows in that group.
+
+function pickMilestoneType(
+  workflows: ApiDOIWorkflow[]
+): "milestone" | "golive" | "monitoring" | null {
+  for (const wf of workflows) {
+    if (wf.milestone_type) return wf.milestone_type as any;
+  }
+  return null;
+}
+
 // ── Row builder ──────────────────────────────────────────────────────────────
+
 export function buildGanttRows(
   doiStages: ApiDOIStage[],
-  currentDOI: number
+  currentDOI: number,
+  onSetMilestone?: (
+    stageKey: string,
+    workflowSeq: number,
+    type: "milestone" | "golive" | "monitoring" | null
+  ) => void
 ): GanttRow[] {
   const rows: GanttRow[] = [];
 
@@ -133,6 +158,11 @@ export function buildGanttRows(
       const anyDated = workflows.some((wf) => wf.start_date);
       const bar = barFromWorkflows(workflows) ?? stageBar ?? null;
       const status = deriveStatus(workflows, isCurrent, isComplete, anyDated);
+      const milestoneType = pickMilestoneType(workflows);
+
+      // For the milestone setter: use the first workflow's seq in the group
+      const firstWfSeq = workflows[0]?.workflow_seq ?? 1;
+
       return {
         stageDef,
         label,
@@ -140,6 +170,10 @@ export function buildGanttRows(
         color: BAR_COLOR,
         statusDot: status,
         striped,
+        milestoneType,
+        onSetMilestone: onSetMilestone
+          ? (type) => onSetMilestone(apiStage.stage_key, firstWfSeq, type)
+          : undefined,
       };
     };
 
@@ -165,6 +199,7 @@ export function buildGanttRows(
 }
 
 // ── Grouping ─────────────────────────────────────────────────────────────────
+
 export function groupRows(rows: GanttRow[]): GroupedStage[] {
   const grouped: GroupedStage[] = [];
   for (const row of rows) {

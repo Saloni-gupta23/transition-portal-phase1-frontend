@@ -1,5 +1,4 @@
 // components/doi-gantt/GanttLegend.tsx
-
 import { STATUS_COLORS, type StatusDotKey } from "./constants";
 import { StatusIcon } from "./StatusIcon";
 
@@ -24,6 +23,22 @@ export function GanttLegend() {
           <span className="text-muted-foreground">{label}</span>
         </div>
       ))}
+      {/* Monitoring arrow legend */}
+      <div className="flex items-center gap-1.5">
+        <svg width="20" height="14" viewBox="0 0 20 14">
+          <line
+            x1="1"
+            y1="7"
+            x2="13"
+            y2="7"
+            stroke="#005f68"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+          <polygon points="13,3 19,7 13,11" fill="#005f68" />
+        </svg>
+        <span className="text-muted-foreground">Monitoring ongoing</span>
+      </div>
     </div>
   );
 }

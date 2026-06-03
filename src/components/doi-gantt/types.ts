@@ -1,5 +1,4 @@
 // components/doi-gantt/types.ts
-
 import type { DOI_STAGES } from "@/data/doiData";
 import type { StatusDotKey } from "./constants";
 
@@ -16,6 +15,10 @@ export interface GanttRow {
   statusDot: StatusDotKey;
   /** Renders bar with diagonal stripe pattern (e.g. Hypercare) */
   striped?: boolean;
+  /** milestone_type from DB — drives the triangle / arrow symbol */
+  milestoneType: "milestone" | "golive" | "monitoring" | null;
+  /** Called when user sets/clears milestone in the new column */
+  onSetMilestone?: (type: "milestone" | "golive" | "monitoring" | null) => void;
 }
 
 export interface GanttCol {
