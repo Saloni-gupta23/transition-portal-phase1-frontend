@@ -9,17 +9,15 @@ import {
 import type { Project } from "@/data/mock";
 import type { getStagePageData } from "@/data/doiStageData";
 
+type RagValue = "green" | "amber" | "red" | null;
+
 const TH =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-left whitespace-nowrap";
 const TH_CTR =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-center whitespace-nowrap";
 
-// Colors for expanded DOI section
-const DOI_DATE_BG = "#cde8ea"; // start/end date columns
-const DOI_WF_BG = "#dff0f1"; // workflow checkbox columns
-const DOI_HEADER_BG = "#0a7c86"; // same teal as main header but we use a slight variant for date cols
-const DOI_DATE_HEADER_BG = "#0d8f9b"; // slightly lighter teal for date headers
-const DOI_WF_HEADER_BG = "#e6f4f5"; // light teal for workflow headers
+const DOI_DATE_HEADER_BG = "#0d8f9b";
+const DOI_WF_HEADER_BG = "#e6f4f5";
 
 interface ProjectsTableProps {
   projects: Project[];
@@ -49,6 +47,12 @@ interface ProjectsTableProps {
     stageKey: string,
     wpId: number
   ) => { startDate: string; endDate: string };
+  getWorkflowTickColor: (
+    projectId: string,
+    stageKey: string,
+    wpId: number
+  ) => RagValue;
+  getTransitionRagStatus: (projectId: string) => RagValue;
   onToggleWorkPackage: (
     projectId: string,
     stageKey: string,
@@ -61,6 +65,13 @@ interface ProjectsTableProps {
     start: string,
     end: string
   ) => void;
+  onSetWorkflowTickColor: (
+    projectId: string,
+    stageKey: string,
+    wpId: number,
+    color: RagValue
+  ) => void;
+  onSetTransitionRag: (projectId: string, color: RagValue) => void;
   rowKeySeed: number;
 }
 
@@ -78,8 +89,12 @@ export function ProjectsTable({
   onEdit,
   isWorkPackageChecked,
   getWorkflowDates,
+  getWorkflowTickColor,
+  getTransitionRagStatus,
   onToggleWorkPackage,
   onWorkflowDatesUpdated,
+  onSetWorkflowTickColor,
+  onSetTransitionRag,
   rowKeySeed,
 }: ProjectsTableProps) {
   return (
@@ -108,13 +123,10 @@ export function ProjectsTable({
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
               const insertBeforeThis = expandedIndex === index;
-
               return (
                 <>
-                  {/* ── Expanded DOI columns inserted before this DOI badge ── */}
                   {insertBeforeThis && activeStageData && activeStage && (
                     <>
-                      {/* DOI Start date header */}
                       <th
                         key={`th-start-${activeStage.key}`}
                         className="min-w-[100px] border-l-2 border-white/30 border-r border-white/10 px-3 py-3 text-center text-[10px] font-bold uppercase whitespace-nowrap"
@@ -127,7 +139,6 @@ export function ProjectsTable({
                           <span className="text-white">DOI Start</span>
                         </div>
                       </th>
-                      {/* DOI End date header */}
                       <th
                         key={`th-end-${activeStage.key}`}
                         className="min-w-[100px] border-r border-white/10 px-3 py-3 text-center text-[10px] font-bold uppercase whitespace-nowrap"
@@ -140,7 +151,6 @@ export function ProjectsTable({
                           <span className="text-white">DOI End</span>
                         </div>
                       </th>
-                      {/* Workflow checkbox headers */}
                       {activeStageData.workPackages.map((wp) => (
                         <th
                           key={`th-wp-${activeStage.key}-${wp.id}`}
@@ -155,8 +165,6 @@ export function ProjectsTable({
                       ))}
                     </>
                   )}
-
-                  {/* DOI badge column header with expand/collapse toggle */}
                   <th
                     key={stage.key}
                     className="w-[76px] border-r border-white/10 px-1.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]"
@@ -191,7 +199,6 @@ export function ProjectsTable({
             </th>
           </tr>
 
-          {/* Sub-header: "Selected view: X" banner */}
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
@@ -216,7 +223,6 @@ export function ProjectsTable({
             </tr>
           )}
         </thead>
-
         <tbody>
           {projects.map((project, index) => (
             <ProjectRow
@@ -232,8 +238,12 @@ export function ProjectsTable({
               onEdit={onEdit}
               isWorkPackageChecked={isWorkPackageChecked}
               getWorkflowDates={getWorkflowDates}
+              getWorkflowTickColor={getWorkflowTickColor}
+              getTransitionRagStatus={getTransitionRagStatus}
               onToggleWorkPackage={onToggleWorkPackage}
               onWorkflowDatesUpdated={onWorkflowDatesUpdated}
+              onSetWorkflowTickColor={onSetWorkflowTickColor}
+              onSetTransitionRag={onSetTransitionRag}
             />
           ))}
         </tbody>

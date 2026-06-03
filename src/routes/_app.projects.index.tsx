@@ -18,6 +18,8 @@ import type { SSCType } from "@/data/mock";
 import { useAuth } from "@/lib/auth";
 import { transitionService } from "@/services/transitionService";
 
+type RagValue = "green" | "amber" | "red" | null;
+
 export const Route = createFileRoute("/_app/projects/")({
   validateSearch: (search: Record<string, unknown>) => ({
     sscType:
@@ -37,11 +39,7 @@ function ProjectsPage() {
   const { sscType: routeSSCType, q: routeQ } = Route.useSearch();
   const sscType = routeSSCType ?? "ALL";
 
-  // Only TRANSITION_OWNER can archive
   const canArchive = user?.role === "TRANSITION_OWNER";
-  const canCancel = user?.role === "TRANSITION_OWNER";
-
-  // VIEWER is read-only — no edits at all
   const isViewer = user?.role === "VIEWER";
 
   // ── Local filter state ───────────────────────────────────────────────────
@@ -55,7 +53,11 @@ function ProjectsPage() {
   } | null>(null);
   const [archiving, setArchiving] = useState(false);
 
-  // Sync query from URL
+  // ── Transition RAG status map (dashboard status dot color) ───────────────
+  const [transitionRagMap, setTransitionRagMap] = useState<
+    Record<string, RagValue>
+  >({});
+
   useEffect(() => {
     if (routeQ && routeQ !== query) setQuery(routeQ);
   }, [routeQ]);
@@ -73,16 +75,26 @@ function ProjectsPage() {
     loadStages,
     isWorkPackageChecked,
     getWorkflowDates,
+    getWorkflowTickColor,
     toggleWorkPackage,
     handleWorkflowDatesUpdated,
+    setWorkflowTickColor,
   } = useDoiStagesCache();
 
-  // Load DOI stages for ALL transitions on mount (needed for tick badges on DOI columns)
+  // Seed RAG map from loaded transitions
+  useEffect(() => {
+    const map: Record<string, RagValue> = {};
+    transitions.forEach((t) => {
+      map[String(t.id)] = (t.gantt_rag_status as RagValue) ?? null;
+    });
+    setTransitionRagMap(map);
+  }, [transitions]);
+
+  // Load DOI stages for all transitions
   useEffect(() => {
     transitions.forEach((t) => loadStages(t.id));
   }, [transitions, loadStages]);
 
-  // Also re-load when a stage is expanded (ensures fresh data)
   useEffect(() => {
     if (!expandedStage) return;
     transitions.forEach((t) => loadStages(t.id));
@@ -113,7 +125,25 @@ function ProjectsPage() {
     ? (DOI_STAGES.find((s) => s.key === expandedStage)?.title ?? null)
     : null;
 
-  // ── Cell editor — disabled for VIEWERs ──────────────────────────────────
+  // ── RAG helpers ──────────────────────────────────────────────────────────
+  const getTransitionRagStatus = useCallback(
+    (projectId: string): RagValue => transitionRagMap[projectId] ?? null,
+    [transitionRagMap]
+  );
+
+  const handleSetTransitionRag = useCallback(
+    async (projectId: string, color: RagValue) => {
+      setTransitionRagMap((prev) => ({ ...prev, [projectId]: color }));
+      try {
+        await transitionService.setGanttRag(Number(projectId), color);
+      } catch (e) {
+        console.error("Failed to set gantt RAG", e);
+      }
+    },
+    []
+  );
+
+  // ── Cell editor ──────────────────────────────────────────────────────────
   function openEditor(
     projectId: string,
     field: EditableField,
@@ -121,7 +151,6 @@ function ProjectsPage() {
     value: string | number | undefined,
     inputType: "text" | "date" = "text"
   ) {
-    // VIEWER role cannot edit anything
     if (isViewer) return;
     setEditState({
       projectId,
@@ -163,7 +192,7 @@ function ProjectsPage() {
     setEditState(null);
   }
 
-  // ── Archive — only TRANSITION_OWNER ─────────────────────────────────────
+  // ── Archive ──────────────────────────────────────────────────────────────
   function handleArchiveRequest(projectId: string) {
     if (!canArchive) return;
     const t = transitions.find((tr) => String(tr.id) === projectId);
@@ -184,17 +213,6 @@ function ProjectsPage() {
       console.error(e);
     } finally {
       setArchiving(false);
-    }
-  }
-
-  // ── Cancel — moves to Cancelled status, disappears from dashboard ────────
-  async function handleCancel(projectId: string) {
-    if (!canCancel) return;
-    try {
-      await transitionService.changeStatus(Number(projectId), "Cancelled");
-      await reload();
-    } catch (e) {
-      console.error("Failed to cancel transition", e);
     }
   }
 
@@ -231,15 +249,17 @@ function ProjectsPage() {
             activeStageTitle={activeStageTitle}
             setExpandedStage={setExpandedStage}
             canArchive={canArchive}
-            canCancel={canCancel}
             isViewer={isViewer}
             onArchive={handleArchiveRequest}
-            onCancel={handleCancel}
             onEdit={openEditor}
             isWorkPackageChecked={isWorkPackageChecked}
             getWorkflowDates={getWorkflowDates}
+            getWorkflowTickColor={getWorkflowTickColor}
+            getTransitionRagStatus={getTransitionRagStatus}
             onToggleWorkPackage={toggleWorkPackage}
             onWorkflowDatesUpdated={handleWorkflowDatesUpdated}
+            onSetWorkflowTickColor={setWorkflowTickColor}
+            onSetTransitionRag={handleSetTransitionRag}
             rowKeySeed={doiRefresh}
           />
         )}

@@ -1,15 +1,10 @@
 // hooks/useDoiStagesCache.ts
-//
-// Manages the per-transition DOI stages cache used by the dashboard table.
-// Exposes helpers for toggling workflow completion and updating workflow dates,
-// both with optimistic updates and rollback on failure.
-
 import { useState, useCallback } from "react";
 import { doiService, type ApiDOIStage } from "@/services/doiService";
 
+type RagValue = "green" | "amber" | "red" | null;
 type Cache = Record<number, ApiDOIStage[]>;
 
-/** Immutably update a single workflow inside the cache */
 function patchWorkflow(
   cache: Cache,
   apiId: number,
@@ -36,7 +31,6 @@ export function useDoiStagesCache() {
   const [cache, setCache] = useState<Cache>({});
   const [doiRefresh, setDoiRefresh] = useState(0);
 
-  // ── Load stages for one transition (skips if already cached) ────────────
   const loadStages = useCallback(
     async (transitionId: number) => {
       if (cache[transitionId]) return;
@@ -50,7 +44,6 @@ export function useDoiStagesCache() {
     [cache]
   );
 
-  // ── Read helpers ─────────────────────────────────────────────────────────
   const isWorkPackageChecked = useCallback(
     (projectId: string, stageKey: string, wpId: number): boolean => {
       const stages = cache[Number(projectId)];
@@ -78,9 +71,18 @@ export function useDoiStagesCache() {
     [cache]
   );
 
-  // ── Write helpers ────────────────────────────────────────────────────────
+  // ── NEW: get tick color for a workflow ───────────────────────────────────
+  const getWorkflowTickColor = useCallback(
+    (projectId: string, stageKey: string, wpId: number): RagValue => {
+      const stages = cache[Number(projectId)];
+      if (!stages) return null;
+      const stage = stages.find((s) => s.stage_key === stageKey);
+      const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
+      return (wf?.tick_color as RagValue) ?? null;
+    },
+    [cache]
+  );
 
-  /** Optimistic toggle with rollback */
   const toggleWorkPackage = useCallback(
     async (projectId: string, stageKey: string, wpId: number) => {
       const apiId = Number(projectId);
@@ -104,7 +106,6 @@ export function useDoiStagesCache() {
           !currentlyChecked
         );
       } catch {
-        // Rollback
         setCache((prev) =>
           patchWorkflow(prev, apiId, stageKey, wpId, {
             is_completed: currentlyChecked,
@@ -116,7 +117,6 @@ export function useDoiStagesCache() {
     [cache]
   );
 
-  /** Local-only update (called after successful API save in WorkflowDateCell) */
   const handleWorkflowDatesUpdated = useCallback(
     (
       projectId: string,
@@ -136,13 +136,37 @@ export function useDoiStagesCache() {
     []
   );
 
+  // ── NEW: set tick color for a workflow ───────────────────────────────────
+  const setWorkflowTickColor = useCallback(
+    async (
+      projectId: string,
+      stageKey: string,
+      wpId: number,
+      color: RagValue
+    ) => {
+      const apiId = Number(projectId);
+      setCache((prev) =>
+        patchWorkflow(prev, apiId, stageKey, wpId, { tick_color: color })
+      );
+      setDoiRefresh((v) => v + 1);
+      try {
+        await doiService.setTickColor(apiId, stageKey, wpId, color);
+      } catch {
+        console.error("Failed to set tick color");
+      }
+    },
+    []
+  );
+
   return {
     doiStagesCache: cache,
     doiRefresh,
     loadStages,
     isWorkPackageChecked,
     getWorkflowDates,
+    getWorkflowTickColor,
     toggleWorkPackage,
     handleWorkflowDatesUpdated,
+    setWorkflowTickColor,
   };
 }

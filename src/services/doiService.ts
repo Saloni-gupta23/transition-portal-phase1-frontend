@@ -1,6 +1,8 @@
 import { api } from "./api";
 import type { RagStatus } from "@/components/doi-gantt/RagStatusCell";
 
+type RagValue = "green" | "amber" | "red" | null;
+
 export interface ApiDOIWorkflow {
   id: number;
   doi_stage_id: number;
@@ -11,6 +13,7 @@ export interface ApiDOIWorkflow {
   end_date: string | null;
   milestone_type: "milestone" | "golive" | "monitoring" | null;
   rag_status: RagStatus;
+  tick_color: RagValue;
   updated_by: number | null;
   updated_at: string;
 }
@@ -114,7 +117,6 @@ export const doiService = {
     );
   },
 
-  // ── NEW: set or clear rag_status on a workflow ───────────────────────────
   setRagStatus: async (
     transitionId: number | string,
     stageKey: string,
@@ -124,6 +126,19 @@ export const doiService = {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/rag`,
       { rag_status: ragStatus }
+    );
+  },
+
+  // ── NEW: set tick color on a workflow ────────────────────────────────────
+  setTickColor: async (
+    transitionId: number | string,
+    stageKey: string,
+    workflowSeq: number,
+    tickColor: RagValue
+  ): Promise<void> => {
+    await api.patch(
+      `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/tick-color`,
+      { tick_color: tickColor }
     );
   },
 

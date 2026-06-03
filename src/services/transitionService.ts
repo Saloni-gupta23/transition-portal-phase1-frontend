@@ -1,3 +1,4 @@
+// services/transitionService.ts
 import { api } from "./api";
 
 export interface ApiTransition {
@@ -22,6 +23,7 @@ export interface ApiTransition {
   next_steps_text: string;
   critical_points_text: string;
   owner_name: string;
+  gantt_rag_status: "green" | "amber" | "red" | null;
   is_active: number;
   created_at: string;
   updated_at: string;
@@ -35,7 +37,6 @@ export interface DropdownOptions {
   capacityTypes: string[];
   overallStatuses: string[];
   ragOptions: string[];
-  // SSC-specific filtered options
   verticalsBySSC: Record<string, string[]>;
   serviceAreasBySSC: Record<string, string[]>;
 }
@@ -83,6 +84,7 @@ export interface UpdateTransitionPayload {
   next_steps_text?: string;
   critical_points_text?: string;
   current_doi?: number;
+  gantt_rag_status?: "green" | "amber" | "red" | null;
 }
 
 export interface TransitionFilters {
@@ -148,6 +150,16 @@ export const transitionService = {
     payload: UpdateTransitionPayload
   ): Promise<void> => {
     await api.put(`/transitions/${id}`, payload);
+  },
+
+  // ── NEW: set gantt RAG status on a transition ────────────────────────────
+  setGanttRag: async (
+    id: number | string,
+    ragStatus: "green" | "amber" | "red" | null
+  ): Promise<void> => {
+    await api.patch(`/transitions/${id}/gantt-rag`, {
+      gantt_rag_status: ragStatus,
+    });
   },
 
   changeStatus: async (id: number | string, status: string): Promise<void> => {
