@@ -42,7 +42,6 @@ function ProjectsPage() {
   const canArchive = user?.role === "TRANSITION_OWNER";
   const isViewer = user?.role === "VIEWER";
 
-  // ── Local filter state ───────────────────────────────────────────────────
   const [query, setQuery] = useState(routeQ ?? "");
   const [status, setStatus] = useState<string>("ALL");
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
@@ -52,8 +51,6 @@ function ProjectsPage() {
     name: string;
   } | null>(null);
   const [archiving, setArchiving] = useState(false);
-
-  // ── Transition RAG status map (dashboard status dot color) ───────────────
   const [transitionRagMap, setTransitionRagMap] = useState<
     Record<string, RagValue>
   >({});
@@ -62,7 +59,6 @@ function ProjectsPage() {
     if (routeQ && routeQ !== query) setQuery(routeQ);
   }, [routeQ]);
 
-  // ── Data hooks ───────────────────────────────────────────────────────────
   const { transitions, projects, loading, reload } = useTransitions({
     sscType,
     status,
@@ -76,12 +72,14 @@ function ProjectsPage() {
     isWorkPackageChecked,
     getWorkflowDates,
     getWorkflowTickColor,
+    getDoiBadgeColor,
     toggleWorkPackage,
     handleWorkflowDatesUpdated,
     setWorkflowTickColor,
+    setDoiBadgeColor,
   } = useDoiStagesCache();
 
-  // Seed RAG map from loaded transitions
+  // Seed transition RAG map from loaded transitions
   useEffect(() => {
     const map: Record<string, RagValue> = {};
     transitions.forEach((t) => {
@@ -100,10 +98,12 @@ function ProjectsPage() {
     transitions.forEach((t) => loadStages(t.id));
   }, [expandedStage]);
 
-  // ── Derived values ───────────────────────────────────────────────────────
   const expandedIndex = DOI_COLUMNS.findIndex((s) => s.key === expandedStage);
   const activeStage = expandedStage
     ? (DOI_COLUMNS.find((s) => s.key === expandedStage) ?? null)
+    : null;
+  const activeStageTitle = expandedStage
+    ? (DOI_STAGES.find((s) => s.key === expandedStage)?.title ?? null)
     : null;
 
   const activeStageData = useMemo(() => {
@@ -121,11 +121,7 @@ function ProjectsPage() {
     };
   }, [expandedStage, doiStagesCache, doiRefresh]);
 
-  const activeStageTitle = expandedStage
-    ? (DOI_STAGES.find((s) => s.key === expandedStage)?.title ?? null)
-    : null;
-
-  // ── RAG helpers ──────────────────────────────────────────────────────────
+  // RAG helpers
   const getTransitionRagStatus = useCallback(
     (projectId: string): RagValue => transitionRagMap[projectId] ?? null,
     [transitionRagMap]
@@ -143,7 +139,7 @@ function ProjectsPage() {
     []
   );
 
-  // ── Cell editor ──────────────────────────────────────────────────────────
+  // Cell editor
   function openEditor(
     projectId: string,
     field: EditableField,
@@ -192,7 +188,6 @@ function ProjectsPage() {
     setEditState(null);
   }
 
-  // ── Archive ──────────────────────────────────────────────────────────────
   function handleArchiveRequest(projectId: string) {
     if (!canArchive) return;
     const t = transitions.find((tr) => String(tr.id) === projectId);
@@ -216,7 +211,6 @@ function ProjectsPage() {
     }
   }
 
-  // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div>
       <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-card">
@@ -255,16 +249,17 @@ function ProjectsPage() {
             isWorkPackageChecked={isWorkPackageChecked}
             getWorkflowDates={getWorkflowDates}
             getWorkflowTickColor={getWorkflowTickColor}
+            getDoiBadgeColor={getDoiBadgeColor}
             getTransitionRagStatus={getTransitionRagStatus}
             onToggleWorkPackage={toggleWorkPackage}
             onWorkflowDatesUpdated={handleWorkflowDatesUpdated}
             onSetWorkflowTickColor={setWorkflowTickColor}
+            onSetDoiBadgeColor={setDoiBadgeColor}
             onSetTransitionRag={handleSetTransitionRag}
             rowKeySeed={doiRefresh}
           />
         )}
       </div>
-
       <DashboardCellEditor
         open={!!editState}
         title="Update field"
@@ -275,7 +270,6 @@ function ProjectsPage() {
         onClose={() => setEditState(null)}
         onSave={handleSaveEdit}
       />
-
       <ArchiveConfirmDialog
         target={archiveTarget}
         archiving={archiving}

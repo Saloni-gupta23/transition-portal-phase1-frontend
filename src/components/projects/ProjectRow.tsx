@@ -1,6 +1,8 @@
 // components/projects/ProjectRow.tsx
+import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { BarChart2 } from "lucide-react";
+import { Archive, BarChart2 } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
 import { StatusDot } from "@/components/projects/StatusDot";
 import type { Project } from "@/data/mock";
@@ -11,21 +13,23 @@ import type {
 } from "@/components/projects/projects.constants";
 import { DOI_COLUMNS } from "@/components/projects/projects.constants";
 
+type RagValue = "green" | "amber" | "red" | null;
+
 const TD =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle";
 const TD_CTR =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle text-center";
-
 const DOI_DATE_BG = "#e8f6f7";
 const DOI_WF_BG = "#f0fafa";
-
-type RagValue = "green" | "amber" | "red" | null;
 
 const TICK_COLORS: Record<string, { bg: string; border: string }> = {
   green: { bg: "#96be0d", border: "#7fa50b" },
   amber: { bg: "#f3af12", border: "#e29f0c" },
   red: { bg: "#ef4444", border: "#dc2626" },
 };
+
+// Default (no color selected) — white with teal border, teal tick
+const DEFAULT_TICK = { bg: "white", border: "#0a7c86", tickColor: "#0a7c86" };
 
 function formatDate(value?: string | number | null) {
   if (value === undefined || value === null || value === "") return null;
@@ -36,21 +40,109 @@ function formatDate(value?: string | number | null) {
   return raw;
 }
 
-// ── Colored workflow tick circle ──────────────────────────────────────────────
+// ── RAG color popup (shared) ──────────────────────────────────────────────────
 
-interface WorkflowCellProps {
-  checked: boolean;
-  tickColor?: RagValue;
-  editable?: boolean;
-  onSetColor?: (color: RagValue) => void;
+function RagColorPopup({
+  current,
+  popupRef,
+  popupPos,
+  onSelect,
+}: {
+  current: RagValue;
+  popupRef: React.RefObject<HTMLDivElement>;
+  popupPos: { top: number; left: number };
+  onSelect: (val: RagValue) => void;
+}) {
+  return createPortal(
+    <div
+      ref={popupRef}
+      style={{
+        position: "fixed",
+        top: popupPos.top,
+        left: popupPos.left,
+        transform: "translate(-50%, -100%)",
+        zIndex: 9999,
+      }}
+    >
+      <div
+        style={{
+          backgroundColor: "var(--color-card)",
+          border: "1px solid var(--color-border)",
+          borderRadius: 8,
+          padding: "6px 8px",
+          boxShadow: "0 4px 16px rgba(0,0,0,0.18)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+        }}
+      >
+        {(["green", "amber", "red"] as const).map((val) => {
+          const c = TICK_COLORS[val];
+          return (
+            <button
+              key={val}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onSelect(current === val ? null : val);
+              }}
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: "50%",
+                backgroundColor: c.bg,
+                border: `2px solid ${c.border}`,
+                boxShadow:
+                  current === val
+                    ? `0 0 0 2px white, 0 0 0 4px ${c.border}`
+                    : "none",
+                cursor: "pointer",
+                outline: "none",
+                transition: "transform 0.1s",
+              }}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.transform = "scale(1.2)")
+              }
+              onMouseLeave={(e) =>
+                (e.currentTarget.style.transform = "scale(1)")
+              }
+            />
+          );
+        })}
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          bottom: -5,
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: 0,
+          height: 0,
+          borderLeft: "5px solid transparent",
+          borderRight: "5px solid transparent",
+          borderTop: "5px solid var(--color-border)",
+        }}
+      />
+    </div>,
+    document.body
+  );
 }
 
-function WorkflowCell({
+// ── DOI Badge tick — independent color, stored in doi_stages.badge_color ──────
+
+function DoiBadgeCell({
   checked,
-  tickColor,
+  badgeColor,
   editable,
   onSetColor,
-}: WorkflowCellProps) {
+}: {
+  checked: boolean;
+  badgeColor: RagValue;
+  editable: boolean;
+  onSetColor?: (color: RagValue) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [popupPos, setPopupPos] = useState<{
     top: number;
@@ -73,32 +165,21 @@ function WorkflowCell({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const handleClick = (e: React.MouseEvent) => {
-    if (!editable || !checked) return;
-    e.stopPropagation();
-    if (!open && buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      setPopupPos({ top: rect.top - 8, left: rect.left + rect.width / 2 });
-    }
-    setOpen((o) => !o);
-  };
+  if (!checked) return null;
 
-  if (!checked) {
-    return (
-      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-border/40 bg-white/60" />
-    );
-  }
-
-  const colors = tickColor
-    ? TICK_COLORS[tickColor]
-    : { bg: "#0a7c86", border: "#005f68" };
+  // White bg by default, colored only if manually set
+  const colors = badgeColor ? TICK_COLORS[badgeColor] : null;
+  const bg = colors?.bg ?? DEFAULT_TICK.bg;
+  const border = colors?.border ?? DEFAULT_TICK.border;
+  const tick = colors ? "white" : DEFAULT_TICK.tickColor;
 
   const circle = (
     <span
-      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white text-[11px] font-bold shadow-sm"
+      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold shadow-sm"
       style={{
-        backgroundColor: colors.bg,
-        border: `2px solid ${colors.border}`,
+        backgroundColor: bg,
+        border: `2px solid ${border}`,
+        color: tick,
       }}
     >
       ✓
@@ -112,97 +193,147 @@ function WorkflowCell({
       <button
         ref={buttonRef}
         type="button"
-        onClick={handleClick}
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          if (!open && buttonRef.current) {
+            const rect = buttonRef.current.getBoundingClientRect();
+            setPopupPos({
+              top: rect.top - 8,
+              left: rect.left + rect.width / 2,
+            });
+          }
+          setOpen((o) => !o);
+        }}
         style={{
           background: "none",
           border: "none",
           padding: 0,
-          cursor: checked ? "pointer" : "default",
+          cursor: "pointer",
         }}
       >
         {circle}
       </button>
-
-      {open &&
-        popupPos &&
-        createPortal(
-          <div
-            ref={popupRef}
-            style={{
-              position: "fixed",
-              top: popupPos.top,
-              left: popupPos.left,
-              transform: "translate(-50%, -100%)",
-              zIndex: 9999,
-            }}
-          >
-            <div
-              style={{
-                backgroundColor: "var(--color-card)",
-                border: "1px solid var(--color-border)",
-                borderRadius: 8,
-                padding: "6px 8px",
-                boxShadow: "0 4px 16px rgba(0,0,0,0.18)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-              }}
-            >
-              {(["green", "amber", "red"] as const).map((val) => {
-                const c = TICK_COLORS[val];
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSetColor?.(tickColor === val ? null : val);
-                      setOpen(false);
-                    }}
-                    style={{
-                      width: 20,
-                      height: 20,
-                      borderRadius: "50%",
-                      backgroundColor: c.bg,
-                      border: `2px solid ${c.border}`,
-                      boxShadow:
-                        tickColor === val
-                          ? `0 0 0 2px white, 0 0 0 4px ${c.border}`
-                          : "none",
-                      cursor: "pointer",
-                      outline: "none",
-                      transition: "transform 0.1s",
-                    }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.transform = "scale(1.2)")
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.transform = "scale(1)")
-                    }
-                  />
-                );
-              })}
-            </div>
-            <div
-              style={{
-                position: "absolute",
-                bottom: -5,
-                left: "50%",
-                transform: "translateX(-50%)",
-                width: 0,
-                height: 0,
-                borderLeft: "5px solid transparent",
-                borderRight: "5px solid transparent",
-                borderTop: "5px solid var(--color-border)",
-              }}
-            />
-          </div>,
-          document.body
-        )}
+      {open && popupPos && (
+        <RagColorPopup
+          current={badgeColor}
+          popupRef={popupRef}
+          popupPos={popupPos}
+          onSelect={(color) => {
+            onSetColor?.(color);
+            setOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }
+
+// ── Workflow tick — color stored in doi_workflows.tick_color ──────────────────
+
+function WorkflowCell({
+  checked,
+  tickColor,
+  editable,
+  onSetColor,
+}: {
+  checked: boolean;
+  tickColor: RagValue;
+  editable: boolean;
+  onSetColor?: (color: RagValue) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [popupPos, setPopupPos] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (
+        popupRef.current &&
+        !popupRef.current.contains(e.target as Node) &&
+        buttonRef.current &&
+        !buttonRef.current.contains(e.target as Node)
+      )
+        setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  if (!checked) {
+    return (
+      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-border/40 bg-white/60" />
+    );
+  }
+
+  // White bg by default, colored only if manually set
+  const colors = tickColor ? TICK_COLORS[tickColor] : null;
+  const bg = colors?.bg ?? DEFAULT_TICK.bg;
+  const border = colors?.border ?? DEFAULT_TICK.border;
+  const tick = colors ? "white" : DEFAULT_TICK.tickColor;
+
+  const circle = (
+    <span
+      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold shadow-sm"
+      style={{
+        backgroundColor: bg,
+        border: `2px solid ${border}`,
+        color: tick,
+      }}
+    >
+      ✓
+    </span>
+  );
+
+  if (!editable) return circle;
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          if (!checked) return;
+          if (!open && buttonRef.current) {
+            const rect = buttonRef.current.getBoundingClientRect();
+            setPopupPos({
+              top: rect.top - 8,
+              left: rect.left + rect.width / 2,
+            });
+          }
+          setOpen((o) => !o);
+        }}
+        style={{
+          background: "none",
+          border: "none",
+          padding: 0,
+          cursor: "pointer",
+        }}
+      >
+        {circle}
+      </button>
+      {open && popupPos && (
+        <RagColorPopup
+          current={tickColor}
+          popupRef={popupRef}
+          popupPos={popupPos}
+          onSelect={(color) => {
+            onSetColor?.(color);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// ── ClickCell ─────────────────────────────────────────────────────────────────
 
 function ClickCell({
   value,
@@ -235,6 +366,8 @@ function ClickCell({
   );
 }
 
+// ── ProjectRow ────────────────────────────────────────────────────────────────
+
 interface ProjectRowProps {
   project: Project;
   index: number;
@@ -266,6 +399,7 @@ interface ProjectRowProps {
     stageKey: string,
     wpId: number
   ) => RagValue;
+  getDoiBadgeColor: (projectId: string, stageKey: string) => RagValue;
   getTransitionRagStatus: (projectId: string) => RagValue;
   onToggleWorkPackage: (
     projectId: string,
@@ -285,12 +419,13 @@ interface ProjectRowProps {
     wpId: number,
     color: RagValue
   ) => void;
+  onSetDoiBadgeColor: (
+    projectId: string,
+    stageKey: string,
+    color: RagValue
+  ) => void;
   onSetTransitionRag: (projectId: string, color: RagValue) => void;
 }
-
-import { useState, useRef, useEffect } from "react";
-import { createPortal } from "react-dom";
-import { Archive } from "lucide-react";
 
 export function ProjectRow({
   project,
@@ -305,10 +440,12 @@ export function ProjectRow({
   isWorkPackageChecked,
   getWorkflowDates,
   getWorkflowTickColor,
+  getDoiBadgeColor,
   getTransitionRagStatus,
   onToggleWorkPackage,
   onWorkflowDatesUpdated,
   onSetWorkflowTickColor,
+  onSetDoiBadgeColor,
   onSetTransitionRag,
 }: ProjectRowProps) {
   const plannedEnd = (project as any).plannedEnd as string | undefined;
@@ -331,7 +468,6 @@ export function ProjectRow({
 
   return (
     <tr className="border-b border-border bg-card align-middle transition-colors hover:bg-muted/20">
-      {/* No. */}
       <td className={`${TD_CTR} font-medium text-muted-foreground`}>
         {index + 1}
       </td>
@@ -449,6 +585,7 @@ export function ProjectRow({
                         key={`${project.id}-${activeStage.key}-${wp.id}`}
                         className="min-w-[160px] border-r border-border/20 px-3 py-3.5 text-center align-middle"
                         style={{ backgroundColor: DOI_WF_BG }}
+                        onClick={(e) => e.stopPropagation()}
                       >
                         <WorkflowCell
                           checked={checked}
@@ -469,9 +606,12 @@ export function ProjectRow({
                 ];
               })()
             : []),
+
+          // ── DOI badge tick — independent color ──────────────────────────
           <td
             key={`doi-${project.id}-${stage.key}`}
             className="border-r border-border px-1.5 py-3.5 text-center align-middle"
+            onClick={(e) => e.stopPropagation()}
           >
             {(() => {
               const stageDef = DOI_STAGES.find((s) => s.key === stage.key);
@@ -481,28 +621,24 @@ export function ProjectRow({
                 stageWorkflows.every((wf) =>
                   isWorkPackageChecked(project.id, stage.key, wf.id)
                 );
-              const badge = allTicked ? (
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white text-[12px] font-bold shadow-sm">
-                  ✓
-                </span>
-              ) : null;
-              return isViewer ? (
-                badge
-              ) : (
-                <Link
-                  to="/projects/$id/update"
-                  params={{ id: project.id }}
-                  title="Click to update"
-                >
-                  {badge}
-                </Link>
+              if (!allTicked) return null;
+              const badgeColor = getDoiBadgeColor(project.id, stage.key);
+              return (
+                <DoiBadgeCell
+                  checked={true}
+                  badgeColor={badgeColor}
+                  editable={!isViewer}
+                  onSetColor={(color) =>
+                    onSetDoiBadgeColor(project.id, stage.key, color)
+                  }
+                />
               );
             })()}
           </td>,
         ];
       })}
 
-      {/* STATUS — now manual RAG color selection */}
+      {/* STATUS */}
       <td className="border-r border-border px-3 py-3.5 text-center align-middle">
         <StatusDot
           status={project.overallStatus}

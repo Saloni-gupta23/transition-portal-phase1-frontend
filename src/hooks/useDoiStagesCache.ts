@@ -27,6 +27,20 @@ function patchWorkflow(
   };
 }
 
+function patchStage(
+  cache: Cache,
+  apiId: number,
+  stageKey: string,
+  patch: Partial<ApiDOIStage>
+): Cache {
+  return {
+    ...cache,
+    [apiId]: (cache[apiId] ?? []).map((s) =>
+      s.stage_key !== stageKey ? s : { ...s, ...patch }
+    ),
+  };
+}
+
 export function useDoiStagesCache() {
   const [cache, setCache] = useState<Cache>({});
   const [doiRefresh, setDoiRefresh] = useState(0);
@@ -71,7 +85,7 @@ export function useDoiStagesCache() {
     [cache]
   );
 
-  // ── NEW: get tick color for a workflow ───────────────────────────────────
+  // ── Workflow tick color ───────────────────────────────────────────────────
   const getWorkflowTickColor = useCallback(
     (projectId: string, stageKey: string, wpId: number): RagValue => {
       const stages = cache[Number(projectId)];
@@ -79,6 +93,17 @@ export function useDoiStagesCache() {
       const stage = stages.find((s) => s.stage_key === stageKey);
       const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
       return (wf?.tick_color as RagValue) ?? null;
+    },
+    [cache]
+  );
+
+  // ── DOI badge color (per stage, independent) ─────────────────────────────
+  const getDoiBadgeColor = useCallback(
+    (projectId: string, stageKey: string): RagValue => {
+      const stages = cache[Number(projectId)];
+      if (!stages) return null;
+      const stage = stages.find((s) => s.stage_key === stageKey);
+      return (stage?.badge_color as RagValue) ?? null;
     },
     [cache]
   );
@@ -136,7 +161,7 @@ export function useDoiStagesCache() {
     []
   );
 
-  // ── NEW: set tick color for a workflow ───────────────────────────────────
+  // ── Set workflow tick color ───────────────────────────────────────────────
   const setWorkflowTickColor = useCallback(
     async (
       projectId: string,
@@ -158,6 +183,23 @@ export function useDoiStagesCache() {
     []
   );
 
+  // ── Set DOI badge color ───────────────────────────────────────────────────
+  const setDoiBadgeColor = useCallback(
+    async (projectId: string, stageKey: string, color: RagValue) => {
+      const apiId = Number(projectId);
+      setCache((prev) =>
+        patchStage(prev, apiId, stageKey, { badge_color: color } as any)
+      );
+      setDoiRefresh((v) => v + 1);
+      try {
+        await doiService.setBadgeColor(apiId, stageKey, color);
+      } catch {
+        console.error("Failed to set badge color");
+      }
+    },
+    []
+  );
+
   return {
     doiStagesCache: cache,
     doiRefresh,
@@ -165,8 +207,10 @@ export function useDoiStagesCache() {
     isWorkPackageChecked,
     getWorkflowDates,
     getWorkflowTickColor,
+    getDoiBadgeColor,
     toggleWorkPackage,
     handleWorkflowDatesUpdated,
     setWorkflowTickColor,
+    setDoiBadgeColor,
   };
 }

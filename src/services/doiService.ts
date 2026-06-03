@@ -31,6 +31,7 @@ export interface ApiDOIStage {
   critical_points_text: string | null;
   completion_pct: number;
   is_submitted: boolean;
+  badge_color: RagValue;
   workflows: ApiDOIWorkflow[];
 }
 
@@ -129,7 +130,6 @@ export const doiService = {
     );
   },
 
-  // ── NEW: set tick color on a workflow ────────────────────────────────────
   setTickColor: async (
     transitionId: number | string,
     stageKey: string,
@@ -139,6 +139,18 @@ export const doiService = {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/tick-color`,
       { tick_color: tickColor }
+    );
+  },
+
+  // ── NEW: set badge_color on a doi_stage ──────────────────────────────────
+  setBadgeColor: async (
+    transitionId: number | string,
+    stageKey: string,
+    badgeColor: RagValue
+  ): Promise<void> => {
+    await api.patch(
+      `/transitions/${transitionId}/doi/stages/${stageKey}/badge-color`,
+      { badge_color: badgeColor }
     );
   },
 

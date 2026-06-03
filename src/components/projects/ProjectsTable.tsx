@@ -15,7 +15,6 @@ const TH =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-left whitespace-nowrap";
 const TH_CTR =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-center whitespace-nowrap";
-
 const DOI_DATE_HEADER_BG = "#0d8f9b";
 const DOI_WF_HEADER_BG = "#e6f4f5";
 
@@ -52,6 +51,7 @@ interface ProjectsTableProps {
     stageKey: string,
     wpId: number
   ) => RagValue;
+  getDoiBadgeColor: (projectId: string, stageKey: string) => RagValue;
   getTransitionRagStatus: (projectId: string) => RagValue;
   onToggleWorkPackage: (
     projectId: string,
@@ -69,6 +69,11 @@ interface ProjectsTableProps {
     projectId: string,
     stageKey: string,
     wpId: number,
+    color: RagValue
+  ) => void;
+  onSetDoiBadgeColor: (
+    projectId: string,
+    stageKey: string,
     color: RagValue
   ) => void;
   onSetTransitionRag: (projectId: string, color: RagValue) => void;
@@ -90,10 +95,12 @@ export function ProjectsTable({
   isWorkPackageChecked,
   getWorkflowDates,
   getWorkflowTickColor,
+  getDoiBadgeColor,
   getTransitionRagStatus,
   onToggleWorkPackage,
   onWorkflowDatesUpdated,
   onSetWorkflowTickColor,
+  onSetDoiBadgeColor,
   onSetTransitionRag,
   rowKeySeed,
 }: ProjectsTableProps) {
@@ -119,7 +126,6 @@ export function ProjectsTable({
             <th className={`${TH_CTR} w-[48px]`}>FTE</th>
             <th className={`${TH}    w-[110px]`}>Capacity</th>
             <th className={`${TH_CTR} w-[100px]`}>Planned Start</th>
-
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
               const insertBeforeThis = expandedIndex === index;
@@ -191,14 +197,12 @@ export function ProjectsTable({
                 </>
               );
             })}
-
             <th className={`${TH_CTR} w-[64px]`}>Status</th>
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
             <th className="w-[54px] border-l border-white/10 px-2.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
               Arc.
             </th>
           </tr>
-
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
@@ -239,10 +243,12 @@ export function ProjectsTable({
               isWorkPackageChecked={isWorkPackageChecked}
               getWorkflowDates={getWorkflowDates}
               getWorkflowTickColor={getWorkflowTickColor}
+              getDoiBadgeColor={getDoiBadgeColor}
               getTransitionRagStatus={getTransitionRagStatus}
               onToggleWorkPackage={onToggleWorkPackage}
               onWorkflowDatesUpdated={onWorkflowDatesUpdated}
               onSetWorkflowTickColor={onSetWorkflowTickColor}
+              onSetDoiBadgeColor={onSetDoiBadgeColor}
               onSetTransitionRag={onSetTransitionRag}
             />
           ))}
