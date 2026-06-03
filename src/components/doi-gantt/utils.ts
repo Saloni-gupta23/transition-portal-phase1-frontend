@@ -56,6 +56,26 @@ export function barFromWorkflows(workflows: ApiDOIWorkflow[]): GanttBar | null {
   };
 }
 
+/** Returns the earliest start date string across workflows */
+function pickStartDate(workflows: ApiDOIWorkflow[]): string | null {
+  const dates = workflows
+    .map((wf) => toDate(wf.start_date))
+    .filter(Boolean) as Date[];
+  if (!dates.length) return null;
+  const min = dates.reduce((a, b) => (a < b ? a : b));
+  return min.toISOString().split("T")[0];
+}
+
+/** Returns the latest end date string across workflows */
+function pickEndDate(workflows: ApiDOIWorkflow[]): string | null {
+  const dates = workflows
+    .map((wf) => toDate(wf.end_date))
+    .filter(Boolean) as Date[];
+  if (!dates.length) return null;
+  const max = dates.reduce((a, b) => (a > b ? a : b));
+  return max.toISOString().split("T")[0];
+}
+
 // ── Column builder ───────────────────────────────────────────────────────────
 
 export function buildCols(doiStages: ApiDOIStage[]): {
@@ -113,12 +133,9 @@ function deriveStatus(
   return "empty";
 }
 
-// All bars are neutral grey — status color is shown via the dot only
 const BAR_COLOR = "#d1d5db";
 
 // ── Milestone type helper ────────────────────────────────────────────────────
-// For grouped rows (summary/execution/monitoring) we pick the first
-// non-null milestone_type from the workflows in that group.
 
 function pickMilestoneType(
   workflows: ApiDOIWorkflow[]
@@ -159,9 +176,12 @@ export function buildGanttRows(
       const bar = barFromWorkflows(workflows) ?? stageBar ?? null;
       const status = deriveStatus(workflows, isCurrent, isComplete, anyDated);
       const milestoneType = pickMilestoneType(workflows);
-
-      // For the milestone setter: use the first workflow's seq in the group
       const firstWfSeq = workflows[0]?.workflow_seq ?? 1;
+
+      // Precise dates for tooltip + date-accurate bar rendering
+      const barStartDate =
+        pickStartDate(workflows) ?? apiStage.start_date ?? null;
+      const barEndDate = pickEndDate(workflows) ?? apiStage.end_date ?? null;
 
       return {
         stageDef,
@@ -171,6 +191,8 @@ export function buildGanttRows(
         statusDot: status,
         striped,
         milestoneType,
+        barStartDate,
+        barEndDate,
         onSetMilestone: onSetMilestone
           ? (type) => onSetMilestone(apiStage.stage_key, firstWfSeq, type)
           : undefined,

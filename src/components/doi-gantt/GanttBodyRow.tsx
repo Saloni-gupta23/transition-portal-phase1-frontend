@@ -107,6 +107,8 @@ export function GanttBodyRow({
             lastInRange={lastInRange}
             milestoneType={milestoneType}
             isLastCol={colIndex === cols.length - 1}
+            startDate={row.barStartDate}
+            endDate={row.barEndDate}
           />
         ) : (
           <td

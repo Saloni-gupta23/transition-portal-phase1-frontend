@@ -13,11 +13,14 @@ export interface GanttRow {
   bar: GanttBar | null;
   color: string;
   statusDot: StatusDotKey;
-  /** Renders bar with diagonal stripe pattern (e.g. Hypercare) */
   striped?: boolean;
-  /** milestone_type from DB — drives the triangle / arrow symbol */
+  /** Precise start date string (YYYY-MM-DD) for date-accurate bar + tooltip */
+  barStartDate: string | null;
+  /** Precise end date string (YYYY-MM-DD) for date-accurate bar + tooltip */
+  barEndDate: string | null;
+  /** milestone_type from DB */
   milestoneType: "milestone" | "golive" | "monitoring" | null;
-  /** Called when user sets/clears milestone in the new column */
+  /** Called when user sets/clears milestone */
   onSetMilestone?: (type: "milestone" | "golive" | "monitoring" | null) => void;
 }
 
