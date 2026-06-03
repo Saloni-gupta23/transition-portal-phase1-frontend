@@ -103,8 +103,7 @@ export function ProjectsTable({
             <th className={`${TH}    w-[110px]`}>Resp. HQ</th>
             <th className={`${TH_CTR} w-[48px]`}>FTE</th>
             <th className={`${TH}    w-[110px]`}>Capacity</th>
-            <th className={`${TH_CTR} w-[84px]`}>P. Start</th>
-            <th className={`${TH_CTR} w-[84px]`}>P. End</th>
+            <th className={`${TH_CTR} w-[100px]`}>Planned Start</th>
 
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;

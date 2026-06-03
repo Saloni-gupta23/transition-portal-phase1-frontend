@@ -213,19 +213,9 @@ export function ProjectRow({
         className={TD_CTR}
         isViewer={isViewer}
       />
-      <ClickCell
-        value={formatDate(plannedEnd) ?? "—"}
-        projectId={project.id}
-        className={TD_CTR}
-        isViewer={isViewer}
-      />
 
       {/* DOI columns */}
       {DOI_COLUMNS.map((stage, indexInLoop) => {
-        const stageNumber =
-          DOI_STAGES.find((s) => s.key === stage.key)?.stage ?? 0;
-        const active = project.currentDOI === stageNumber;
-        const done = project.currentDOI > stageNumber;
         const insertBeforeThis = expandedIndex === indexInLoop;
 
         return [
@@ -295,44 +285,39 @@ export function ProjectRow({
               })()
             : []),
 
-          // DOI badge
+          // DOI badge — all workflows ticked = ✓ tick, else empty
           <td
             key={`doi-${project.id}-${stage.key}`}
-            className="border-r border-border px-1.5 py-3.5 text-center"
+            className="border-r border-border px-1.5 py-3.5 text-center align-middle"
           >
-            {isViewer ? (
-              <span
-                className={[
-                  "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-semibold border",
-                  active
-                    ? "border-brand/30 bg-brand-soft text-brand-deep"
-                    : done
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                      : "border-border bg-muted text-muted-foreground",
-                ].join(" ")}
-              >
-                {done ? "Done" : active ? "Current" : "Open"}
-              </span>
-            ) : (
-              <Link
-                to="/projects/$id/update"
-                params={{ id: project.id }}
-                title="Click to update"
-              >
-                <span
-                  className={[
-                    "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-semibold border transition-opacity hover:opacity-80",
-                    active
-                      ? "border-brand/30 bg-brand-soft text-brand-deep"
-                      : done
-                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                        : "border-border bg-muted text-muted-foreground",
-                  ].join(" ")}
-                >
-                  {done ? "Done" : active ? "Current" : "Open"}
+            {(() => {
+              // Get workflows for this specific stage from doiData
+              const stageDef = DOI_STAGES.find((s) => s.key === stage.key);
+              const stageWorkflows = stageDef?.workflows ?? [];
+              const allTicked =
+                stageWorkflows.length > 0 &&
+                stageWorkflows.every((wf) =>
+                  isWorkPackageChecked(project.id, stage.key, wf.id)
+                );
+
+              const badge = allTicked ? (
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white text-[12px] font-bold shadow-sm">
+                  ✓
                 </span>
-              </Link>
-            )}
+              ) : null;
+
+              return isViewer ? (
+                badge
+              ) : (
+                <Link
+                  to="/projects/$id/update"
+                  params={{ id: project.id }}
+                  title="Click to update"
+                >
+                  {badge}
+                </Link>
+              );
+            })()}
           </td>,
         ];
       })}

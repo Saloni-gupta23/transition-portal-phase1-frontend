@@ -1,5 +1,4 @@
 // components/project-detail/ProjectInfoGrid.tsx
-
 import { Link } from "@tanstack/react-router";
 import { Card } from "@/components/ui-kit";
 import type { ApiTransition } from "@/services/transitionService";
@@ -36,7 +35,6 @@ export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
     ["Required FTE", String(project.requiredFTE || "—")],
     ["New capacity / relocation from HQ", project.capacityType],
     ["Planned Start", fmtDate(project.plannedStart)],
-    ["Planned End", fmtDate(project.plannedEnd)],
     ["Status", project.overallStatus],
   ];
 
@@ -48,7 +46,7 @@ export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
           className="grid gap-px bg-border"
           style={{
             gridTemplateColumns:
-              "120px 110px 130px 180px 170px 150px 150px 110px 230px 150px 150px 130px",
+              "120px 110px 130px 180px 170px 150px 150px 110px 230px 150px 130px",
             minWidth: "max-content",
           }}
         >

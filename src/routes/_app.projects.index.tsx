@@ -39,6 +39,7 @@ function ProjectsPage() {
 
   // Only TRANSITION_OWNER can archive
   const canArchive = user?.role === "TRANSITION_OWNER";
+  const canCancel = user?.role === "TRANSITION_OWNER";
 
   // VIEWER is read-only — no edits at all
   const isViewer = user?.role === "VIEWER";
@@ -76,11 +77,16 @@ function ProjectsPage() {
     handleWorkflowDatesUpdated,
   } = useDoiStagesCache();
 
-  // Load DOI stages for all transitions when a stage column is expanded
+  // Load DOI stages for ALL transitions on mount (needed for tick badges on DOI columns)
+  useEffect(() => {
+    transitions.forEach((t) => loadStages(t.id));
+  }, [transitions, loadStages]);
+
+  // Also re-load when a stage is expanded (ensures fresh data)
   useEffect(() => {
     if (!expandedStage) return;
     transitions.forEach((t) => loadStages(t.id));
-  }, [expandedStage, transitions, loadStages]);
+  }, [expandedStage]);
 
   // ── Derived values ───────────────────────────────────────────────────────
   const expandedIndex = DOI_COLUMNS.findIndex((s) => s.key === expandedStage);
@@ -181,6 +187,17 @@ function ProjectsPage() {
     }
   }
 
+  // ── Cancel — moves to Cancelled status, disappears from dashboard ────────
+  async function handleCancel(projectId: string) {
+    if (!canCancel) return;
+    try {
+      await transitionService.changeStatus(Number(projectId), "Cancelled");
+      await reload();
+    } catch (e) {
+      console.error("Failed to cancel transition", e);
+    }
+  }
+
   // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div>
@@ -214,8 +231,10 @@ function ProjectsPage() {
             activeStageTitle={activeStageTitle}
             setExpandedStage={setExpandedStage}
             canArchive={canArchive}
+            canCancel={canCancel}
             isViewer={isViewer}
             onArchive={handleArchiveRequest}
+            onCancel={handleCancel}
             onEdit={openEditor}
             isWorkPackageChecked={isWorkPackageChecked}
             getWorkflowDates={getWorkflowDates}
