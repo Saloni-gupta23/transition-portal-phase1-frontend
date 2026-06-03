@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { Archive, BarChart2 } from "lucide-react";
+import { Archive, BarChart2, XCircle } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
 import { StatusDot } from "@/components/projects/StatusDot";
 import type { Project } from "@/data/mock";
@@ -27,8 +27,6 @@ const TICK_COLORS: Record<string, { bg: string; border: string }> = {
   amber: { bg: "#f3af12", border: "#e29f0c" },
   red: { bg: "#ef4444", border: "#dc2626" },
 };
-
-// Default (no color selected) — white with teal border, teal tick
 const DEFAULT_TICK = { bg: "white", border: "#0a7c86", tickColor: "#0a7c86" };
 
 function formatDate(value?: string | number | null) {
@@ -40,7 +38,7 @@ function formatDate(value?: string | number | null) {
   return raw;
 }
 
-// ── RAG color popup (shared) ──────────────────────────────────────────────────
+// ── Shared RAG color popup ────────────────────────────────────────────────────
 
 function RagColorPopup({
   current,
@@ -130,7 +128,7 @@ function RagColorPopup({
   );
 }
 
-// ── DOI Badge tick — independent color, stored in doi_stages.badge_color ──────
+// ── DOI Badge cell ────────────────────────────────────────────────────────────
 
 function DoiBadgeCell({
   checked,
@@ -166,8 +164,6 @@ function DoiBadgeCell({
   }, []);
 
   if (!checked) return null;
-
-  // White bg by default, colored only if manually set
   const colors = badgeColor ? TICK_COLORS[badgeColor] : null;
   const bg = colors?.bg ?? DEFAULT_TICK.bg;
   const border = colors?.border ?? DEFAULT_TICK.border;
@@ -229,7 +225,7 @@ function DoiBadgeCell({
   );
 }
 
-// ── Workflow tick — color stored in doi_workflows.tick_color ──────────────────
+// ── Workflow tick cell ────────────────────────────────────────────────────────
 
 function WorkflowCell({
   checked,
@@ -264,13 +260,11 @@ function WorkflowCell({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  if (!checked) {
+  if (!checked)
     return (
       <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-border/40 bg-white/60" />
     );
-  }
 
-  // White bg by default, colored only if manually set
   const colors = tickColor ? TICK_COLORS[tickColor] : null;
   const bg = colors?.bg ?? DEFAULT_TICK.bg;
   const border = colors?.border ?? DEFAULT_TICK.border;
@@ -299,7 +293,6 @@ function WorkflowCell({
         onClick={(e) => {
           e.stopPropagation();
           e.preventDefault();
-          if (!checked) return;
           if (!open && buttonRef.current) {
             const rect = buttonRef.current.getBoundingClientRect();
             setPopupPos({
@@ -375,8 +368,10 @@ interface ProjectRowProps {
   activeStage: DOIColumn | null;
   activeStageData: ReturnType<typeof getStagePageData>;
   canArchive: boolean;
+  canCancel: boolean;
   isViewer?: boolean;
   onArchive: (projectId: string) => void;
+  onCancel: (projectId: string) => void;
   onEdit: (
     projectId: string,
     field: EditableField,
@@ -424,7 +419,11 @@ interface ProjectRowProps {
     stageKey: string,
     color: RagValue
   ) => void;
-  onSetTransitionRag: (projectId: string, color: RagValue) => void;
+  onSetTransitionRag: (
+    projectId: string,
+    color: RagValue,
+    newStatus: string | null
+  ) => void;
 }
 
 export function ProjectRow({
@@ -434,8 +433,10 @@ export function ProjectRow({
   activeStage,
   activeStageData,
   canArchive,
+  canCancel,
   isViewer = false,
   onArchive,
+  onCancel,
   onEdit,
   isWorkPackageChecked,
   getWorkflowDates,
@@ -466,8 +467,12 @@ export function ProjectRow({
     return { start: stageStart, end: stageEnd };
   };
 
+  const isCancelled = project.overallStatus === "Cancelled";
+
   return (
-    <tr className="border-b border-border bg-card align-middle transition-colors hover:bg-muted/20">
+    <tr
+      className={`border-b border-border align-middle transition-colors hover:bg-muted/20 ${isCancelled ? "bg-red-50/40" : "bg-card"}`}
+    >
       <td className={`${TD_CTR} font-medium text-muted-foreground`}>
         {index + 1}
       </td>
@@ -526,7 +531,6 @@ export function ProjectRow({
         isViewer={isViewer}
       />
 
-      {/* DOI columns */}
       {DOI_COLUMNS.map((stage, indexInLoop) => {
         const insertBeforeThis = expandedIndex === indexInLoop;
         return [
@@ -606,8 +610,6 @@ export function ProjectRow({
                 ];
               })()
             : []),
-
-          // ── DOI badge tick — independent color ──────────────────────────
           <td
             key={`doi-${project.id}-${stage.key}`}
             className="border-r border-border px-1.5 py-3.5 text-center align-middle"
@@ -638,14 +640,16 @@ export function ProjectRow({
         ];
       })}
 
-      {/* STATUS */}
+      {/* STATUS — color changes overall_status */}
       <td className="border-r border-border px-3 py-3.5 text-center align-middle">
         <StatusDot
           status={project.overallStatus}
           plannedEnd={plannedEnd}
           ragStatus={ragStatus}
           editable={!isViewer}
-          onSetRag={(color) => onSetTransitionRag(project.id, color)}
+          onSetRag={(color, newStatus) =>
+            onSetTransitionRag(project.id, color, newStatus)
+          }
         />
       </td>
 
@@ -659,6 +663,26 @@ export function ProjectRow({
         >
           <BarChart2 className="h-3.5 w-3.5" />
         </Link>
+      </td>
+
+      {/* Cancel */}
+      <td className="border-r border-border px-3 py-3.5 text-center align-middle">
+        {canCancel && !isCancelled ? (
+          <button
+            type="button"
+            onClick={() => onCancel(project.id)}
+            className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500"
+            title="Cancel transition"
+          >
+            <XCircle className="h-3.5 w-3.5" />
+          </button>
+        ) : isCancelled ? (
+          <span className="text-[10px] font-semibold text-red-400">
+            Cancelled
+          </span>
+        ) : (
+          <span className="text-muted-foreground/30">—</span>
+        )}
       </td>
 
       {/* Archive */}

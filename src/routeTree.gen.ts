@@ -16,6 +16,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
 import { Route as AppProjectsOnHoldRouteImport } from './routes/_app.projects.on-hold'
 import { Route as AppProjectsNewRouteImport } from './routes/_app.projects.new'
+import { Route as AppProjectsCancelledRouteImport } from './routes/_app.projects.cancelled'
 import { Route as AppProjectsIdRouteImport } from './routes/_app.projects.$id'
 import { Route as AppProjectsIdUpdateRouteImport } from './routes/_app.projects.$id_.update'
 import { Route as AppProjectsIdDoiStageRouteImport } from './routes/_app.projects.$id.doi.$stage'
@@ -54,6 +55,11 @@ const AppProjectsNewRoute = AppProjectsNewRouteImport.update({
   path: '/projects/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsCancelledRoute = AppProjectsCancelledRouteImport.update({
+  id: '/projects/cancelled',
+  path: '/projects/cancelled',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProjectsIdRoute = AppProjectsIdRouteImport.update({
   id: '/projects/$id',
   path: '/projects/$id',
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/settings': typeof AppSettingsRoute
   '/projects/$id': typeof AppProjectsIdRouteWithChildren
+  '/projects/cancelled': typeof AppProjectsCancelledRoute
   '/projects/new': typeof AppProjectsNewRoute
   '/projects/on-hold': typeof AppProjectsOnHoldRoute
   '/projects/': typeof AppProjectsIndexRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/settings': typeof AppSettingsRoute
   '/projects/$id': typeof AppProjectsIdRouteWithChildren
+  '/projects/cancelled': typeof AppProjectsCancelledRoute
   '/projects/new': typeof AppProjectsNewRoute
   '/projects/on-hold': typeof AppProjectsOnHoldRoute
   '/projects': typeof AppProjectsIndexRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/projects/$id': typeof AppProjectsIdRouteWithChildren
+  '/_app/projects/cancelled': typeof AppProjectsCancelledRoute
   '/_app/projects/new': typeof AppProjectsNewRoute
   '/_app/projects/on-hold': typeof AppProjectsOnHoldRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
@@ -112,6 +121,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/projects/$id'
+    | '/projects/cancelled'
     | '/projects/new'
     | '/projects/on-hold'
     | '/projects/'
@@ -123,6 +133,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/projects/$id'
+    | '/projects/cancelled'
     | '/projects/new'
     | '/projects/on-hold'
     | '/projects'
@@ -135,6 +146,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/settings'
     | '/_app/projects/$id'
+    | '/_app/projects/cancelled'
     | '/_app/projects/new'
     | '/_app/projects/on-hold'
     | '/_app/projects/'
@@ -199,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/cancelled': {
+      id: '/_app/projects/cancelled'
+      path: '/projects/cancelled'
+      fullPath: '/projects/cancelled'
+      preLoaderRoute: typeof AppProjectsCancelledRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$id': {
       id: '/_app/projects/$id'
       path: '/projects/$id'
@@ -238,6 +257,7 @@ const AppProjectsIdRouteWithChildren = AppProjectsIdRoute._addFileChildren(
 interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppProjectsIdRoute: typeof AppProjectsIdRouteWithChildren
+  AppProjectsCancelledRoute: typeof AppProjectsCancelledRoute
   AppProjectsNewRoute: typeof AppProjectsNewRoute
   AppProjectsOnHoldRoute: typeof AppProjectsOnHoldRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
@@ -247,6 +267,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppProjectsIdRoute: AppProjectsIdRouteWithChildren,
+  AppProjectsCancelledRoute: AppProjectsCancelledRoute,
   AppProjectsNewRoute: AppProjectsNewRoute,
   AppProjectsOnHoldRoute: AppProjectsOnHoldRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,

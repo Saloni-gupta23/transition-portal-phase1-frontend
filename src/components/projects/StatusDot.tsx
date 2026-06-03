@@ -3,30 +3,42 @@ import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { Project } from "@/data/mock";
 
+type RagValue = "green" | "amber" | "red" | null;
+
+// Color → overall_status mapping
+const COLOR_TO_STATUS: Record<"green" | "amber" | "red", string> = {
+  green: "In Process",
+  amber: "Hold",
+  red: "Cancelled",
+};
+
 const RAG_OPTIONS = [
-  { value: "green", color: "#96be0d", border: "#7fa50b", label: "On track" },
   {
-    value: "amber",
+    value: "green" as const,
+    color: "#96be0d",
+    border: "#7fa50b",
+    label: "In Process (On track)",
+  },
+  {
+    value: "amber" as const,
     color: "#f3af12",
     border: "#e29f0c",
-    label: "Deliver under risk",
+    label: "Hold (Under risk)",
   },
   {
-    value: "red",
+    value: "red" as const,
     color: "#ef4444",
     border: "#dc2626",
-    label: "Delivery not achievable",
+    label: "Cancelled",
   },
 ] as const;
-
-type RagValue = "green" | "amber" | "red" | null;
 
 interface StatusDotProps {
   status: Project["overallStatus"];
   plannedEnd?: string;
   ragStatus?: RagValue;
   editable?: boolean;
-  onSetRag?: (val: RagValue) => void;
+  onSetRag?: (val: RagValue, newStatus: string | null) => void;
 }
 
 export function StatusDot({
@@ -69,13 +81,13 @@ export function StatusDot({
     setOpen((o) => !o);
   };
 
-  // Derive dot color
-  const dotColor = (() => {
+  // Derive dot color — manual ragStatus takes priority, then status-derived
+  const dotStyle = (() => {
     if (ragStatus) {
       const opt = RAG_OPTIONS.find((o) => o.value === ragStatus);
-      return opt ? { bg: opt.color, border: opt.border } : null;
+      if (opt) return { bg: opt.color, border: opt.border };
     }
-    // fallback to status-derived color (white = default)
+    if (status === "Cancelled") return { bg: "#ef4444", border: "#dc2626" };
     if (status === "Hold") return { bg: "#f3af12", border: "#e29f0c" };
     if (status === "Yet to Start") return { bg: "white", border: "#d6dbe1" };
     if (status === "In Process") {
@@ -96,8 +108,8 @@ export function StatusDot({
     <span
       className="inline-block h-5 w-5 rounded-full shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
       style={{
-        backgroundColor: dotColor?.bg ?? "white",
-        border: `2px solid ${dotColor?.border ?? "#d6dbe1"}`,
+        backgroundColor: dotStyle.bg,
+        border: `2px solid ${dotStyle.border}`,
       }}
       aria-label={status}
       title={status}
@@ -141,47 +153,81 @@ export function StatusDot({
                 backgroundColor: "var(--color-card)",
                 border: "1px solid var(--color-border)",
                 borderRadius: 8,
-                padding: "6px 8px",
+                padding: "6px 10px",
                 boxShadow: "0 4px 16px rgba(0,0,0,0.18)",
                 display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
+                flexDirection: "column",
+                gap: 6,
+                minWidth: 160,
               }}
             >
-              {RAG_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  title={opt.label}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSetRag?.(ragStatus === opt.value ? null : opt.value);
-                    setOpen(false);
-                  }}
-                  style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: "50%",
-                    backgroundColor: opt.color,
-                    border: `2px solid ${opt.border}`,
-                    boxShadow:
-                      ragStatus === opt.value
-                        ? `0 0 0 2px white, 0 0 0 4px ${opt.border}`
-                        : "none",
-                    cursor: "pointer",
-                    outline: "none",
-                    flexShrink: 0,
-                    transition: "transform 0.1s",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.transform = "scale(1.2)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.transform = "scale(1)")
-                  }
-                />
-              ))}
+              <p
+                style={{
+                  fontSize: 9,
+                  fontWeight: 600,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                  color: "var(--color-muted-foreground)",
+                  margin: 0,
+                }}
+              >
+                Set status
+              </p>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                }}
+              >
+                {RAG_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    title={opt.label}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      // Clicking current color clears it (null = reset to auto)
+                      const newRag = ragStatus === opt.value ? null : opt.value;
+                      const newStatus = newRag ? COLOR_TO_STATUS[newRag] : null;
+                      onSetRag?.(newRag, newStatus);
+                      setOpen(false);
+                    }}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: "50%",
+                      backgroundColor: opt.color,
+                      border: `2px solid ${opt.border}`,
+                      boxShadow:
+                        ragStatus === opt.value
+                          ? `0 0 0 2px white, 0 0 0 4px ${opt.border}`
+                          : "none",
+                      cursor: "pointer",
+                      outline: "none",
+                      transition: "transform 0.1s",
+                    }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.transform = "scale(1.2)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.transform = "scale(1)")
+                    }
+                  />
+                ))}
+              </div>
+              <p
+                style={{
+                  fontSize: 9,
+                  color: "var(--color-muted-foreground)",
+                  margin: 0,
+                  textAlign: "center",
+                }}
+              >
+                Changes overall status
+              </p>
             </div>
             <div
               style={{

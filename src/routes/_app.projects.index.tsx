@@ -40,6 +40,8 @@ function ProjectsPage() {
   const sscType = routeSSCType ?? "ALL";
 
   const canArchive = user?.role === "TRANSITION_OWNER";
+  const canCancel =
+    user?.role === "TRANSITION_OWNER" || user?.role === "SSC_HEAD";
   const isViewer = user?.role === "VIEWER";
 
   const [query, setQuery] = useState(routeQ ?? "");
@@ -59,6 +61,7 @@ function ProjectsPage() {
     if (routeQ && routeQ !== query) setQuery(routeQ);
   }, [routeQ]);
 
+  // Show ALL statuses on dashboard including Hold and Cancelled
   const { transitions, projects, loading, reload } = useTransitions({
     sscType,
     status,
@@ -79,7 +82,6 @@ function ProjectsPage() {
     setDoiBadgeColor,
   } = useDoiStagesCache();
 
-  // Seed transition RAG map from loaded transitions
   useEffect(() => {
     const map: Record<string, RagValue> = {};
     transitions.forEach((t) => {
@@ -88,11 +90,9 @@ function ProjectsPage() {
     setTransitionRagMap(map);
   }, [transitions]);
 
-  // Load DOI stages for all transitions
   useEffect(() => {
     transitions.forEach((t) => loadStages(t.id));
   }, [transitions, loadStages]);
-
   useEffect(() => {
     if (!expandedStage) return;
     transitions.forEach((t) => loadStages(t.id));
@@ -121,25 +121,44 @@ function ProjectsPage() {
     };
   }, [expandedStage, doiStagesCache, doiRefresh]);
 
-  // RAG helpers
   const getTransitionRagStatus = useCallback(
     (projectId: string): RagValue => transitionRagMap[projectId] ?? null,
     [transitionRagMap]
   );
 
+  // Color change also updates overall_status
   const handleSetTransitionRag = useCallback(
-    async (projectId: string, color: RagValue) => {
+    async (projectId: string, color: RagValue, newStatus: string | null) => {
       setTransitionRagMap((prev) => ({ ...prev, [projectId]: color }));
       try {
         await transitionService.setGanttRag(Number(projectId), color);
+        if (newStatus) {
+          await transitionService.changeStatus(Number(projectId), newStatus);
+          await reload();
+        }
       } catch (e) {
-        console.error("Failed to set gantt RAG", e);
+        console.error("Failed to set RAG/status", e);
       }
     },
-    []
+    [reload]
   );
 
-  // Cell editor
+  // Cancel — sets status to Cancelled, stays on dashboard
+  const handleCancel = useCallback(
+    async (projectId: string) => {
+      try {
+        await transitionService.changeStatus(Number(projectId), "Cancelled");
+        // Also set red RAG
+        await transitionService.setGanttRag(Number(projectId), "red");
+        setTransitionRagMap((prev) => ({ ...prev, [projectId]: "red" }));
+        await reload();
+      } catch (e) {
+        console.error("Failed to cancel", e);
+      }
+    },
+    [reload]
+  );
+
   function openEditor(
     projectId: string,
     field: EditableField,
@@ -243,8 +262,10 @@ function ProjectsPage() {
             activeStageTitle={activeStageTitle}
             setExpandedStage={setExpandedStage}
             canArchive={canArchive}
+            canCancel={canCancel}
             isViewer={isViewer}
             onArchive={handleArchiveRequest}
+            onCancel={handleCancel}
             onEdit={openEditor}
             isWorkPackageChecked={isWorkPackageChecked}
             getWorkflowDates={getWorkflowDates}

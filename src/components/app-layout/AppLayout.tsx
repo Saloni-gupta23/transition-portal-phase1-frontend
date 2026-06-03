@@ -13,6 +13,7 @@ import {
   Settings,
   Search,
   PauseCircle,
+  XCircle,
 } from "lucide-react";
 import { PhoenixLogo } from "../PhoenixLogo";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
@@ -53,6 +54,20 @@ const NAV: NavItem[] = [
       "VIEWER",
     ],
     dividerBefore: true,
+  },
+  {
+    to: "/projects/cancelled",
+    label: "Cancelled Transitions",
+    icon: XCircle,
+    roles: [
+      "TRANSITION_OWNER",
+      "SSC_HEAD",
+      "TSSC_LEAD",
+      "ITSSC_LEAD",
+      "CSSC_LEAD",
+      "GLOBAL_BOARD",
+      "VIEWER",
+    ],
   },
   { to: "/settings", label: "Settings", icon: Settings, dividerBefore: true },
 ];

@@ -1,8 +1,4 @@
 // hooks/useTransitions.ts
-//
-// Handles fetching transitions from the API, applying filters,
-// and mapping raw ApiTransition → the Project shape the table expects.
-
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   transitionService,
@@ -63,8 +59,8 @@ export function useTransitions({ sscType, status, query }: UseTransitionsArgs) {
       if (status !== "ALL") filters.status = status;
       if (query.trim()) filters.q = query.trim();
       const data = await transitionService.getAll(filters);
-      // Exclude "Hold" — those go to Draft Dashboard
-      setTransitions(data.filter((t) => t.overall_status !== "Hold"));
+      // Show ALL active transitions on dashboard — Hold and Cancelled included
+      setTransitions(data);
     } catch (e) {
       console.error(e);
     } finally {
@@ -77,6 +73,5 @@ export function useTransitions({ sscType, status, query }: UseTransitionsArgs) {
   }, [load]);
 
   const projects = useMemo(() => transitions.map(mapTransition), [transitions]);
-
   return { transitions, projects, loading, reload: load };
 }

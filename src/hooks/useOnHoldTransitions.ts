@@ -31,6 +31,8 @@ export function useOnHoldTransitions() {
     setActivating(id);
     try {
       await transitionService.changeStatus(id, "Yet to Start");
+      // Clear the gantt RAG so the dot resets to white (not yellow anymore)
+      await transitionService.setGanttRag(id, null);
       setTransitions((prev) => prev.filter((t) => t.id !== id));
     } catch (e) {
       console.error("Failed to activate transition", e);

@@ -27,8 +27,10 @@ interface ProjectsTableProps {
   activeStageTitle: string | null;
   setExpandedStage: React.Dispatch<React.SetStateAction<string | null>>;
   canArchive: boolean;
+  canCancel: boolean;
   isViewer?: boolean;
   onArchive: (projectId: string) => void;
+  onCancel: (projectId: string) => void;
   onEdit: (
     projectId: string,
     field: EditableField,
@@ -76,7 +78,11 @@ interface ProjectsTableProps {
     stageKey: string,
     color: RagValue
   ) => void;
-  onSetTransitionRag: (projectId: string, color: RagValue) => void;
+  onSetTransitionRag: (
+    projectId: string,
+    color: RagValue,
+    newStatus: string | null
+  ) => void;
   rowKeySeed: number;
 }
 
@@ -89,8 +95,10 @@ export function ProjectsTable({
   activeStageTitle,
   setExpandedStage,
   canArchive,
+  canCancel,
   isViewer = false,
   onArchive,
+  onCancel,
   onEdit,
   isWorkPackageChecked,
   getWorkflowDates,
@@ -199,6 +207,7 @@ export function ProjectsTable({
             })}
             <th className={`${TH_CTR} w-[64px]`}>Status</th>
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
+            {canCancel && <th className={`${TH_CTR} w-[72px]`}>Cancel</th>}
             <th className="w-[54px] border-l border-white/10 px-2.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
               Arc.
             </th>
@@ -221,7 +230,9 @@ export function ProjectsTable({
                 Selected view: {activeStageTitle}
               </td>
               <td
-                colSpan={DOI_COLUMNS.length - expandedIndex + 3}
+                colSpan={
+                  DOI_COLUMNS.length - expandedIndex + (canCancel ? 4 : 3)
+                }
                 className="px-3 py-1.5 text-[11px] text-muted-foreground"
               />
             </tr>
@@ -237,8 +248,10 @@ export function ProjectsTable({
               activeStage={activeStage}
               activeStageData={activeStageData}
               canArchive={canArchive}
+              canCancel={canCancel}
               isViewer={isViewer}
               onArchive={onArchive}
+              onCancel={onCancel}
               onEdit={onEdit}
               isWorkPackageChecked={isWorkPackageChecked}
               getWorkflowDates={getWorkflowDates}
