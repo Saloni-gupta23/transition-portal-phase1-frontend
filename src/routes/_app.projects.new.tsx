@@ -1,12 +1,16 @@
 // routes/_app.projects.new.tsx
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import { DOIPlanner } from "@/components/create-transition/doi-planner/DOIPlanner";
 import { ReviewSummary } from "@/components/create-transition/ReviewSummary";
 import { StepBar } from "@/components/create-transition/StepBar";
-import { DetailsStep } from "@/components/create-transition/DetailsStep";
+import {
+  DetailsStep,
+  validateDetailsStep,
+  type DetailsStepErrors,
+} from "@/components/create-transition/DetailsStep";
 import { useNewTransition } from "@/components/create-transition/useNewTransition";
 import { STEP_TITLES } from "@/components/create-transition/types";
 import { useAuth } from "@/lib/auth";
@@ -18,9 +22,6 @@ export const Route = createFileRoute("/_app/projects/new")({
   component: NewProject,
 });
 
-// Roles that are allowed to create transitions at all
-// SSC_HEAD has R,U,A only per permissions table — no Create
-// GLOBAL_BOARD has R,U,A only — no Create
 const CAN_CREATE_ROLES: Role[] = [
   "TRANSITION_OWNER",
   "TSSC_LEAD",
@@ -32,7 +33,6 @@ function NewProject() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // Guard: redirect users who have no business here
   useEffect(() => {
     if (!user) return;
     if (!CAN_CREATE_ROLES.includes(user.role)) {
@@ -55,8 +55,10 @@ function NewProject() {
     nav,
   } = useNewTransition();
 
-  // Lock SSC type for lead roles:
-  // TSSC_LEAD can only create TSSC, CSSC_LEAD → CSSC, ITSSC_LEAD → ITSSC
+  // Validation errors — only shown after user tries to continue
+  const [detailsErrors, setDetailsErrors] = useState<DetailsStepErrors>({});
+  const [triedNext, setTriedNext] = useState(false);
+
   const lockedSSCType =
     user?.role === "TSSC_LEAD"
       ? "TSSC"
@@ -66,16 +68,30 @@ function NewProject() {
           ? "ITSSC"
           : null;
 
-  // Auto-set the SSC type for locked roles on mount
   useEffect(() => {
     if (lockedSSCType && form.sscType !== lockedSSCType) {
       set("sscType", lockedSSCType);
     }
   }, [lockedSSCType]);
 
-  if (!user || !CAN_CREATE_ROLES.includes(user.role)) {
-    return null;
-  }
+  // Re-validate live once user has tried to continue
+  useEffect(() => {
+    if (triedNext) {
+      setDetailsErrors(validateDetailsStep(form));
+    }
+  }, [form, triedNext]);
+
+  const handleNext = () => {
+    if (step === 0) {
+      const errors = validateDetailsStep(form);
+      setTriedNext(true);
+      setDetailsErrors(errors);
+      if (Object.keys(errors).length > 0) return; // block navigation
+    }
+    next();
+  };
+
+  if (!user || !CAN_CREATE_ROLES.includes(user.role)) return null;
 
   if (loadingOptions) {
     return (
@@ -85,7 +101,6 @@ function NewProject() {
     );
   }
 
-  // For lead roles, filter SSC type options to only their own
   const filteredOptions = options
     ? {
         ...options,
@@ -105,6 +120,7 @@ function NewProject() {
               set={set}
               options={filteredOptions}
               users={users}
+              errors={detailsErrors}
             />
           )}
           {step === 1 && (
@@ -139,8 +155,9 @@ function NewProject() {
             <ArrowLeft className="h-4 w-4" />
             {step === 0 ? "Back to dashboard" : "Back"}
           </Button>
+
           {step < 2 ? (
-            <Button onClick={next}>
+            <Button onClick={handleNext}>
               Continue <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (

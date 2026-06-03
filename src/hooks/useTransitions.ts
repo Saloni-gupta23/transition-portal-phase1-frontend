@@ -5,6 +5,7 @@ import {
   type ApiTransition,
 } from "@/services/transitionService";
 import type { SSCType } from "@/data/mock";
+import type { SortOption } from "@/components/projects/ProjectsToolbar";
 
 export function mapTransition(t: ApiTransition) {
   return {
@@ -41,13 +42,51 @@ export function mapTransition(t: ApiTransition) {
   };
 }
 
+function safeDate(val: string | null | undefined): number {
+  if (!val) return 0;
+  return new Date(val).getTime() || 0;
+}
+
+function sortTransitions(
+  list: ApiTransition[],
+  sort: SortOption
+): ApiTransition[] {
+  const arr = [...list];
+  switch (sort) {
+    case "newest_first":
+      return arr.sort(
+        (a, b) => safeDate(b.created_at) - safeDate(a.created_at)
+      );
+    case "oldest_first":
+      return arr.sort(
+        (a, b) => safeDate(a.created_at) - safeDate(b.created_at)
+      );
+    case "updated_recent":
+      return arr.sort(
+        (a, b) => safeDate(b.updated_at) - safeDate(a.updated_at)
+      );
+    case "updated_oldest":
+      return arr.sort(
+        (a, b) => safeDate(a.updated_at) - safeDate(b.updated_at)
+      );
+    default:
+      return arr;
+  }
+}
+
 interface UseTransitionsArgs {
   sscType: SSCType | "ALL";
   status: string;
   query: string;
+  sort: SortOption;
 }
 
-export function useTransitions({ sscType, status, query }: UseTransitionsArgs) {
+export function useTransitions({
+  sscType,
+  status,
+  query,
+  sort,
+}: UseTransitionsArgs) {
   const [transitions, setTransitions] = useState<ApiTransition[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -59,7 +98,6 @@ export function useTransitions({ sscType, status, query }: UseTransitionsArgs) {
       if (status !== "ALL") filters.status = status;
       if (query.trim()) filters.q = query.trim();
       const data = await transitionService.getAll(filters);
-      // Show ALL active transitions on dashboard — Hold and Cancelled included
       setTransitions(data);
     } catch (e) {
       console.error(e);
@@ -72,6 +110,12 @@ export function useTransitions({ sscType, status, query }: UseTransitionsArgs) {
     load();
   }, [load]);
 
-  const projects = useMemo(() => transitions.map(mapTransition), [transitions]);
-  return { transitions, projects, loading, reload: load };
+  // Apply sort client-side (fast, no extra API call)
+  const sorted = useMemo(
+    () => sortTransitions(transitions, sort),
+    [transitions, sort]
+  );
+  const projects = useMemo(() => sorted.map(mapTransition), [sorted]);
+
+  return { transitions: sorted, projects, loading, reload: load };
 }

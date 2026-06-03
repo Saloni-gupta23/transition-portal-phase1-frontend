@@ -1,5 +1,6 @@
 // components/create-transition/DetailsStep.tsx
 import { useMemo } from "react";
+import { AlertCircle } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import type { DropdownOptions, ApiUser } from "@/services/transitionService";
 import type { NewTransitionForm } from "./types";
@@ -8,17 +9,23 @@ const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none " +
   "focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
 
-const INPUT_DISABLED =
-  "h-9 w-full rounded-md border border-border bg-muted/40 px-3 text-sm " +
-  "text-muted-foreground cursor-not-allowed opacity-60";
+const INPUT_ERROR =
+  "h-9 w-full rounded-md border border-rag-red bg-card px-3 text-sm outline-none " +
+  "focus:border-rag-red focus:ring-2 focus:ring-rag-red/20 transition-colors";
 
-// Prevent keyboard input on date fields — picker only
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
-function Label({ children }: { children: React.ReactNode }) {
+function Label({
+  children,
+  required,
+}: {
+  children: React.ReactNode;
+  required?: boolean;
+}) {
   return (
     <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
       {children}
+      {required && <span className="ml-1 text-rag-red">*</span>}
     </label>
   );
 }
@@ -31,6 +38,41 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p className="mt-1 flex items-center gap-1 text-[11px] text-rag-red">
+      <AlertCircle className="h-3 w-3 shrink-0" />
+      {message}
+    </p>
+  );
+}
+
+// Fields that must be filled to proceed
+export interface DetailsStepErrors {
+  sscType?: string;
+  capacityType?: string;
+  requiredFTE?: string;
+  overallStatus?: string;
+  responsibleSSC?: string;
+  responsibleHQ?: string;
+}
+
+export function validateDetailsStep(
+  form: NewTransitionForm
+): DetailsStepErrors {
+  const errors: DetailsStepErrors = {};
+  if (!form.sscType) errors.sscType = "Function is required.";
+  if (!form.capacityType) errors.capacityType = "Capacity type is required.";
+  if (!form.requiredFTE) errors.requiredFTE = "Required FTE is required.";
+  if (!form.overallStatus) errors.overallStatus = "Overall status is required.";
+  if (!form.responsibleSSCName && !form.responsibleSSCUserId)
+    errors.responsibleSSC = "Responsible SSC India is required.";
+  if (!form.responsibleHQ?.trim())
+    errors.responsibleHQ = "Responsible HQ is required.";
+  return errors;
+}
+
 interface DetailsStepProps {
   form: NewTransitionForm;
   set: <K extends keyof NewTransitionForm>(
@@ -39,9 +81,16 @@ interface DetailsStepProps {
   ) => void;
   options: DropdownOptions | null;
   users: ApiUser[];
+  errors?: DetailsStepErrors;
 }
 
-export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
+export function DetailsStep({
+  form,
+  set,
+  options,
+  users,
+  errors = {},
+}: DetailsStepProps) {
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
 
   const verticalOptions = useMemo(() => {
@@ -63,14 +112,24 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
 
   const serviceAreaDisabled = !ssc || (ssc === "TSSC" && !form.vertical);
 
+  const hasErrors = Object.keys(errors).length > 0;
+
   return (
     <div className="space-y-8">
+      {/* Validation summary banner */}
+      {hasErrors && (
+        <div className="flex items-start gap-3 rounded-lg border border-rag-red/30 bg-rag-red/5 px-4 py-3 text-sm text-rag-red">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Please fill in all required fields before continuing.</span>
+        </div>
+      )}
+
       {/* ── Service Details ───────────────────────────────────────────── */}
       <div>
         <SectionTitle>Service Details</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label>Function</Label>
+            <Label required>Function</Label>
             <CustomSelect
               value={form.sscType}
               onChange={(v) => {
@@ -81,6 +140,7 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               options={options?.sscTypes ?? []}
               placeholder="Select function"
             />
+            <FieldError message={errors.sscType} />
           </div>
           <div>
             <Label>Vertical</Label>
@@ -137,7 +197,7 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
         <SectionTitle>Capacity &amp; Dates</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label>Capacity Type</Label>
+            <Label required>Capacity Type</Label>
             <CustomSelect
               value={form.capacityType}
               onChange={(v) => set("capacityType", v)}
@@ -145,15 +205,17 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               placeholder="Select type"
               allowOther
             />
+            <FieldError message={errors.capacityType} />
           </div>
           <div>
-            <Label>Required FTE</Label>
+            <Label required>Required FTE</Label>
             <CustomSelect
               value={form.requiredFTE}
               onChange={(v) => set("requiredFTE", v)}
               options={["0.5", "1"]}
               placeholder="Select FTE"
             />
+            <FieldError message={errors.requiredFTE} />
           </div>
           <div>
             <Label>Planned Start Date</Label>
@@ -182,13 +244,14 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
             />
           </div>
           <div>
-            <Label>Overall Status</Label>
+            <Label required>Overall Status</Label>
             <CustomSelect
               value={form.overallStatus}
               onChange={(v) => set("overallStatus", v)}
               options={options?.overallStatuses ?? []}
               placeholder="Select status"
             />
+            <FieldError message={errors.overallStatus} />
           </div>
         </div>
       </div>
@@ -198,7 +261,7 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
         <SectionTitle>Team Assignment</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label>Responsible SSC India</Label>
+            <Label required>Responsible SSC India</Label>
             <CustomSelect
               value={
                 form.responsibleSSCUserId
@@ -221,16 +284,18 @@ export function DetailsStep({ form, set, options, users }: DetailsStepProps) {
               placeholder="Select member"
               allowOther
             />
+            <FieldError message={errors.responsibleSSC} />
           </div>
           <div>
-            <Label>Responsible HQ</Label>
+            <Label required>Responsible HQ</Label>
             <input
               type="text"
-              className={INPUT}
+              className={errors.responsibleHQ ? INPUT_ERROR : INPUT}
               value={form.responsibleHQ}
               onChange={(e) => set("responsibleHQ", e.target.value)}
               placeholder="Enter HQ responsible name"
             />
+            <FieldError message={errors.responsibleHQ} />
           </div>
         </div>
       </div>

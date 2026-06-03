@@ -1,11 +1,16 @@
 // routes/_app.projects.$id_.update.tsx
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
-import { ArrowLeft, Check, Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowLeft, Check, Loader2, AlertCircle } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import { DOIPlanner } from "@/components/create-transition/doi-planner/DOIPlanner";
 import { CustomSelect } from "@/components/CustomSelect";
 import { useUpdateTransition } from "@/components/update-transition/useUpdateTransition";
+import {
+  validateDetailsStep,
+  type DetailsStepErrors,
+} from "@/components/create-transition/DetailsStep";
+import type { NewTransitionForm } from "@/components/create-transition/types";
 
 export const Route = createFileRoute("/_app/projects/$id_/update")({
   component: UpdateTransitionPage,
@@ -15,14 +20,34 @@ const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none " +
   "focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors";
 
-// Prevent keyboard input on date fields — picker only
+const INPUT_ERROR =
+  "h-9 w-full rounded-md border border-rag-red bg-card px-3 text-sm outline-none " +
+  "focus:border-rag-red focus:ring-2 focus:ring-rag-red/20 transition-colors";
+
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
-function Label({ children }: { children: React.ReactNode }) {
+function Label({
+  children,
+  required,
+}: {
+  children: React.ReactNode;
+  required?: boolean;
+}) {
   return (
     <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
       {children}
+      {required && <span className="ml-1 text-rag-red">*</span>}
     </label>
+  );
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p className="mt-1 flex items-center gap-1 text-[11px] text-rag-red">
+      <AlertCircle className="h-3 w-3 shrink-0" />
+      {message}
+    </p>
   );
 }
 
@@ -38,6 +63,9 @@ function UpdateTransitionPage() {
     submitError,
     handleUpdate,
   } = useUpdateTransition(id);
+
+  const [errors, setErrors] = useState<DetailsStepErrors>({});
+  const [tried, setTried] = useState(false);
 
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
 
@@ -60,6 +88,15 @@ function UpdateTransitionPage() {
 
   const serviceAreaDisabled = !ssc || (ssc === "TSSC" && !form.vertical);
 
+  const handleSubmit = () => {
+    // Cast form to NewTransitionForm shape for shared validator
+    const errs = validateDetailsStep(form as unknown as NewTransitionForm);
+    setTried(true);
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+    handleUpdate();
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
@@ -67,6 +104,8 @@ function UpdateTransitionPage() {
       </div>
     );
   }
+
+  const hasErrors = tried && Object.keys(errors).length > 0;
 
   return (
     <div className="space-y-6">
@@ -79,7 +118,7 @@ function UpdateTransitionPage() {
           <ArrowLeft className="h-4 w-4" />
           Back to Dashboard
         </Link>
-        <Button onClick={handleUpdate} disabled={submitting}>
+        <Button onClick={handleSubmit} disabled={submitting}>
           {submitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" /> Updating…
@@ -92,6 +131,14 @@ function UpdateTransitionPage() {
         </Button>
       </div>
 
+      {/* Validation banner */}
+      {hasErrors && (
+        <div className="flex items-start gap-3 rounded-lg border border-rag-red/30 bg-rag-red/5 px-4 py-3 text-sm text-rag-red">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Please fill in all required fields before updating.</span>
+        </div>
+      )}
+
       {submitError && (
         <div className="rounded-lg border border-rag-red/30 bg-rag-red/10 px-4 py-2 text-sm text-rag-red">
           {submitError}
@@ -103,7 +150,7 @@ function UpdateTransitionPage() {
         <CardHeader title="Service Details" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <div>
-            <Label>Function (SSC Type)</Label>
+            <Label required>Function (SSC Type)</Label>
             <CustomSelect
               value={form.sscType}
               onChange={(v) => {
@@ -114,6 +161,7 @@ function UpdateTransitionPage() {
               options={options?.sscTypes ?? []}
               placeholder="Select function"
             />
+            <FieldError message={errors.sscType} />
           </div>
           <div>
             <Label>Vertical</Label>
@@ -170,7 +218,7 @@ function UpdateTransitionPage() {
         <CardHeader title="Capacity & Dates" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <div>
-            <Label>Capacity Type</Label>
+            <Label required>Capacity Type</Label>
             <CustomSelect
               value={form.capacityType}
               onChange={(v) => set("capacityType", v)}
@@ -178,15 +226,17 @@ function UpdateTransitionPage() {
               placeholder="Select type"
               allowOther
             />
+            <FieldError message={errors.capacityType} />
           </div>
           <div>
-            <Label>Required FTE</Label>
+            <Label required>Required FTE</Label>
             <CustomSelect
               value={form.requiredFTE}
               onChange={(v) => set("requiredFTE", v)}
               options={["0.5", "1"]}
               placeholder="Select FTE"
             />
+            <FieldError message={errors.requiredFTE} />
           </div>
           <div>
             <Label>Planned Start Date</Label>
@@ -214,13 +264,14 @@ function UpdateTransitionPage() {
             />
           </div>
           <div>
-            <Label>Overall Status</Label>
+            <Label required>Overall Status</Label>
             <CustomSelect
               value={form.overallStatus}
               onChange={(v) => set("overallStatus", v)}
               options={options?.overallStatuses ?? []}
               placeholder="Select status"
             />
+            <FieldError message={errors.overallStatus} />
           </div>
         </div>
       </Card>
@@ -230,7 +281,7 @@ function UpdateTransitionPage() {
         <CardHeader title="Team Assignment" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <div>
-            <Label>Responsible SSC India</Label>
+            <Label required>Responsible SSC India</Label>
             <CustomSelect
               value={
                 form.responsibleSSCUserId
@@ -253,16 +304,18 @@ function UpdateTransitionPage() {
               placeholder="Select member"
               allowOther
             />
+            <FieldError message={errors.responsibleSSC} />
           </div>
           <div>
-            <Label>Responsible HQ</Label>
+            <Label required>Responsible HQ</Label>
             <input
               type="text"
-              className={INPUT}
+              className={errors.responsibleHQ ? INPUT_ERROR : INPUT}
               value={form.responsibleHQ}
               onChange={(e) => set("responsibleHQ", e.target.value)}
               placeholder="Enter HQ responsible name"
             />
+            <FieldError message={errors.responsibleHQ} />
           </div>
         </div>
       </Card>

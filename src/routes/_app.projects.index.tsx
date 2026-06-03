@@ -3,7 +3,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { Loader2 } from "lucide-react";
 import { DashboardCellEditor } from "@/components/DashboardCellEditor";
-import { ProjectsToolbar } from "@/components/projects/ProjectsToolbar";
+import {
+  ProjectsToolbar,
+  type SortOption,
+} from "@/components/projects/ProjectsToolbar";
 import { ProjectsTable } from "@/components/projects/ProjectsTable";
 import { ArchiveConfirmDialog } from "@/components/projects/ArchiveConfirmDialog";
 import { useTransitions } from "@/hooks/useTransitions";
@@ -46,6 +49,7 @@ function ProjectsPage() {
 
   const [query, setQuery] = useState(routeQ ?? "");
   const [status, setStatus] = useState<string>("ALL");
+  const [sort, setSort] = useState<SortOption>("newest_first");
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const [editState, setEditState] = useState<EditState>(null);
   const [archiveTarget, setArchiveTarget] = useState<{
@@ -61,11 +65,11 @@ function ProjectsPage() {
     if (routeQ && routeQ !== query) setQuery(routeQ);
   }, [routeQ]);
 
-  // Show ALL statuses on dashboard including Hold and Cancelled
   const { transitions, projects, loading, reload } = useTransitions({
     sscType,
     status,
     query,
+    sort,
   });
 
   const {
@@ -126,7 +130,6 @@ function ProjectsPage() {
     [transitionRagMap]
   );
 
-  // Color change also updates overall_status
   const handleSetTransitionRag = useCallback(
     async (projectId: string, color: RagValue, newStatus: string | null) => {
       setTransitionRagMap((prev) => ({ ...prev, [projectId]: color }));
@@ -143,12 +146,10 @@ function ProjectsPage() {
     [reload]
   );
 
-  // Cancel — sets status to Cancelled, stays on dashboard
   const handleCancel = useCallback(
     async (projectId: string) => {
       try {
         await transitionService.changeStatus(Number(projectId), "Cancelled");
-        // Also set red RAG
         await transitionService.setGanttRag(Number(projectId), "red");
         setTransitionRagMap((prev) => ({ ...prev, [projectId]: "red" }));
         await reload();
@@ -242,6 +243,8 @@ function ProjectsPage() {
           }
           status={status}
           onStatusChange={setStatus}
+          sort={sort}
+          onSortChange={setSort}
         />
         {loading ? (
           <div className="flex items-center justify-center py-24">
