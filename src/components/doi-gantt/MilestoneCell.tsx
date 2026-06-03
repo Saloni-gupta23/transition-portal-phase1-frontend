@@ -62,7 +62,7 @@ function MonitoringCell({
   const isActive = milestoneType === "monitoring";
 
   return (
-    <div className="flex items-center justify-center">
+    <div className="flex items-center justify-center w-full">
       {editable ? (
         <button
           type="button"
@@ -91,13 +91,13 @@ function SimpleMilestoneCell({
   const isSet = milestoneType === "milestone";
 
   return (
-    <div className="flex items-center justify-center">
+    <div className="flex items-center justify-center w-full">
       {editable ? (
         <button
           type="button"
           title={isSet ? "Clear milestone" : "Mark as milestone"}
           onClick={() => onSet?.(isSet ? null : "milestone")}
-          className="flex items-center justify-center"
+          className="flex items-center justify-center w-full"
         >
           {isSet ? (
             <TriangleIcon color={MILESTONE_TEAL} title="Milestone Completed" />
@@ -149,13 +149,13 @@ function ExecutionMilestoneCell({
     );
 
   return (
-    <div ref={ref} className="relative flex items-center justify-center">
+    <div ref={ref} className="relative flex items-center justify-center w-full">
       {editable ? (
         <button
           type="button"
           title="Set milestone type"
           onClick={() => setOpen((o) => !o)}
-          className="flex items-center justify-center"
+          className="flex items-center justify-center w-full"
         >
           {currentIcon}
         </button>

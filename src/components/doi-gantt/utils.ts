@@ -3,7 +3,7 @@ import { DOI_STAGES } from "@/data/doiData";
 import type { ApiDOIStage, ApiDOIWorkflow } from "@/services/doiService";
 import { EXECUTION_GANTT_ROWS, SUMMARY_KEYS } from "./constants";
 import type { GanttBar, GanttCol, GanttRow, GroupedStage } from "./types";
-import type { StatusDotKey } from "./constants";
+import type { RagStatus } from "./RagStatusCell";
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
 
@@ -56,24 +56,26 @@ export function barFromWorkflows(workflows: ApiDOIWorkflow[]): GanttBar | null {
   };
 }
 
-/** Returns the earliest start date string across workflows */
 function pickStartDate(workflows: ApiDOIWorkflow[]): string | null {
   const dates = workflows
     .map((wf) => toDate(wf.start_date))
     .filter(Boolean) as Date[];
   if (!dates.length) return null;
-  const min = dates.reduce((a, b) => (a < b ? a : b));
-  return min.toISOString().split("T")[0];
+  return dates
+    .reduce((a, b) => (a < b ? a : b))
+    .toISOString()
+    .split("T")[0];
 }
 
-/** Returns the latest end date string across workflows */
 function pickEndDate(workflows: ApiDOIWorkflow[]): string | null {
   const dates = workflows
     .map((wf) => toDate(wf.end_date))
     .filter(Boolean) as Date[];
   if (!dates.length) return null;
-  const max = dates.reduce((a, b) => (a > b ? a : b));
-  return max.toISOString().split("T")[0];
+  return dates
+    .reduce((a, b) => (a > b ? a : b))
+    .toISOString()
+    .split("T")[0];
 }
 
 // ── Column builder ───────────────────────────────────────────────────────────
@@ -115,27 +117,7 @@ export function buildCols(doiStages: ApiDOIStage[]): {
   return { years, cols };
 }
 
-// ── Status helpers ───────────────────────────────────────────────────────────
-
-function deriveStatus(
-  workflows: ApiDOIWorkflow[],
-  isCurrent: boolean,
-  isComplete: boolean,
-  anyDated: boolean
-): StatusDotKey {
-  if (workflows.length === 0) return "empty";
-  const allDone = workflows.every((wf) => wf.is_completed);
-  const allDated = workflows.every((wf) => wf.start_date && wf.end_date);
-  if (allDone && allDated) return "done";
-  if (isComplete) return "done";
-  if (isCurrent) return "progress";
-  if (anyDated) return "progress";
-  return "empty";
-}
-
-const BAR_COLOR = "#d1d5db";
-
-// ── Milestone type helper ────────────────────────────────────────────────────
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
 function pickMilestoneType(
   workflows: ApiDOIWorkflow[]
@@ -146,6 +128,15 @@ function pickMilestoneType(
   return null;
 }
 
+function pickRagStatus(workflows: ApiDOIWorkflow[]): RagStatus {
+  for (const wf of workflows) {
+    if (wf.rag_status) return wf.rag_status as RagStatus;
+  }
+  return null;
+}
+
+const BAR_COLOR = "#d1d5db";
+
 // ── Row builder ──────────────────────────────────────────────────────────────
 
 export function buildGanttRows(
@@ -155,6 +146,11 @@ export function buildGanttRows(
     stageKey: string,
     workflowSeq: number,
     type: "milestone" | "golive" | "monitoring" | null
+  ) => void,
+  onSetRagStatus?: (
+    stageKey: string,
+    workflowSeq: number,
+    status: RagStatus
   ) => void
 ): GanttRow[] {
   const rows: GanttRow[] = [];
@@ -174,11 +170,9 @@ export function buildGanttRows(
     ): GanttRow => {
       const anyDated = workflows.some((wf) => wf.start_date);
       const bar = barFromWorkflows(workflows) ?? stageBar ?? null;
-      const status = deriveStatus(workflows, isCurrent, isComplete, anyDated);
       const milestoneType = pickMilestoneType(workflows);
+      const ragStatus = pickRagStatus(workflows);
       const firstWfSeq = workflows[0]?.workflow_seq ?? 1;
-
-      // Precise dates for tooltip + date-accurate bar rendering
       const barStartDate =
         pickStartDate(workflows) ?? apiStage.start_date ?? null;
       const barEndDate = pickEndDate(workflows) ?? apiStage.end_date ?? null;
@@ -188,13 +182,16 @@ export function buildGanttRows(
         label,
         bar,
         color: BAR_COLOR,
-        statusDot: status,
         striped,
-        milestoneType,
         barStartDate,
         barEndDate,
+        ragStatus,
+        milestoneType,
         onSetMilestone: onSetMilestone
           ? (type) => onSetMilestone(apiStage.stage_key, firstWfSeq, type)
+          : undefined,
+        onSetRagStatus: onSetRagStatus
+          ? (status) => onSetRagStatus(apiStage.stage_key, firstWfSeq, status)
           : undefined,
       };
     };

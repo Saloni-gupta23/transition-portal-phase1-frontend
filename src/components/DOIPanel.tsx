@@ -4,6 +4,7 @@ import { Card, CardHeader } from "@/components/ui-kit";
 import { DOIGantt } from "@/components/doi-gantt/DOIGantt";
 import { DOIStageModal } from "@/components/doi/DOIStageModal";
 import { doiService, type ApiDOIStage } from "@/services/doiService";
+import type { RagStatus } from "@/components/doi-gantt/RagStatusCell";
 import type { Project } from "@/data/mock";
 import { useAuth, canEdit } from "@/lib/auth";
 
@@ -134,7 +135,6 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
     [project.apiId, selectedStageKey, syncRefresh]
   );
 
-  // ── NEW: handle milestone type set from Gantt column ─────────────────────
   const handleSetMilestone = useCallback(
     async (
       stageKey: string,
@@ -142,8 +142,6 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
       type: "milestone" | "golive" | "monitoring" | null
     ) => {
       if (!editable) return;
-
-      // Optimistic update
       setLocalStages((prev) =>
         prev.map((s) =>
           s.stage_key !== stageKey
@@ -158,7 +156,6 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
               }
         )
       );
-
       try {
         await doiService.setMilestone(
           Number(project.apiId),
@@ -169,7 +166,43 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
         await syncRefresh();
       } catch (e) {
         console.error("Milestone set failed", e);
-        // Rollback on error
+        await syncRefresh();
+      }
+    },
+    [editable, project.apiId, syncRefresh]
+  );
+
+  // ── NEW: handle RAG status set from Gantt ────────────────────────────────
+  const handleSetRagStatus = useCallback(
+    async (stageKey: string, workflowSeq: number, status: RagStatus) => {
+      if (!editable) return;
+
+      // Optimistic update
+      setLocalStages((prev) =>
+        prev.map((s) =>
+          s.stage_key !== stageKey
+            ? s
+            : {
+                ...s,
+                workflows: s.workflows.map((wf) =>
+                  wf.workflow_seq !== workflowSeq
+                    ? wf
+                    : { ...wf, rag_status: status }
+                ),
+              }
+        )
+      );
+
+      try {
+        await doiService.setRagStatus(
+          Number(project.apiId),
+          stageKey,
+          workflowSeq,
+          status
+        );
+        await syncRefresh();
+      } catch (e) {
+        console.error("RAG status set failed", e);
         await syncRefresh();
       }
     },
@@ -186,6 +219,7 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
             doiStages={localStages}
             onStageClick={openStage}
             onSetMilestone={handleSetMilestone}
+            onSetRagStatus={handleSetRagStatus}
             editable={editable}
           />
         </div>

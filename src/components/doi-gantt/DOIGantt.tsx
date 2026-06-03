@@ -1,5 +1,6 @@
 // components/doi-gantt/DOIGantt.tsx
 import type { ApiDOIStage } from "@/services/doiService";
+import type { RagStatus } from "./RagStatusCell";
 import { GanttHeader } from "./GanttHeader";
 import { GanttBodyRow } from "./GanttBodyRow";
 import { GanttLegend } from "./GanttLegend";
@@ -14,6 +15,11 @@ interface DOIGanttProps {
     workflowSeq: number,
     type: "milestone" | "golive" | "monitoring" | null
   ) => void;
+  onSetRagStatus?: (
+    stageKey: string,
+    workflowSeq: number,
+    status: RagStatus
+  ) => void;
   editable?: boolean;
 }
 
@@ -22,6 +28,7 @@ export function DOIGantt({
   doiStages,
   onStageClick,
   onSetMilestone,
+  onSetRagStatus,
   editable = false,
 }: DOIGanttProps) {
   if (!doiStages || doiStages.length === 0) {
@@ -35,11 +42,11 @@ export function DOIGantt({
   const currentDOI = project.currentDOI ?? 1;
   const { years, cols } = buildCols(doiStages);
 
-  // Pass onSetMilestone only if editable
   const ganttRows = buildGanttRows(
     doiStages,
     currentDOI,
-    editable ? onSetMilestone : undefined
+    editable ? onSetMilestone : undefined,
+    editable ? onSetRagStatus : undefined
   );
   const grouped = groupRows(ganttRows);
 

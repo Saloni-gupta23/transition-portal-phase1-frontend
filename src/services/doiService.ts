@@ -1,4 +1,5 @@
 import { api } from "./api";
+import type { RagStatus } from "@/components/doi-gantt/RagStatusCell";
 
 export interface ApiDOIWorkflow {
   id: number;
@@ -9,6 +10,7 @@ export interface ApiDOIWorkflow {
   start_date: string | null;
   end_date: string | null;
   milestone_type: "milestone" | "golive" | "monitoring" | null;
+  rag_status: RagStatus;
   updated_by: number | null;
   updated_at: string;
 }
@@ -100,7 +102,6 @@ export const doiService = {
     );
   },
 
-  // ── NEW: set or clear milestone_type on a workflow ──────────────────────
   setMilestone: async (
     transitionId: number | string,
     stageKey: string,
@@ -110,6 +111,19 @@ export const doiService = {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/milestone`,
       { milestone_type: milestoneType }
+    );
+  },
+
+  // ── NEW: set or clear rag_status on a workflow ───────────────────────────
+  setRagStatus: async (
+    transitionId: number | string,
+    stageKey: string,
+    workflowSeq: number,
+    ragStatus: RagStatus
+  ): Promise<void> => {
+    await api.patch(
+      `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/rag`,
+      { rag_status: ragStatus }
     );
   },
 

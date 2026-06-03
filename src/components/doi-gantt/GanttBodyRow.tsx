@@ -2,6 +2,7 @@
 import { StatusIcon } from "./StatusIcon";
 import { GanttBarCell } from "./GanttBar";
 import { MilestoneCell } from "./MilestoneCell";
+import { RagStatusCell } from "./RagStatusCell";
 import type { GanttCol, GanttRow, GroupedStage } from "./types";
 
 const GRID_LINE = "1px solid rgba(0,0,0,0.45)";
@@ -127,12 +128,16 @@ export function GanttBodyRow({
         )
       )}
 
-      {/* Status dot */}
+      {/* Status dot — now manual RAG selection */}
       <td
         className="bg-card px-1 text-center align-middle"
         style={{ borderLeft: GRID_LINE, height: ROW_H, width: 52 }}
       >
-        <StatusIcon status={row.statusDot} />
+        <RagStatusCell
+          ragStatus={row.ragStatus ?? null}
+          onSet={row.onSetRagStatus}
+          editable={!!row.onSetRagStatus}
+        />
       </td>
 
       {/* Milestone column */}

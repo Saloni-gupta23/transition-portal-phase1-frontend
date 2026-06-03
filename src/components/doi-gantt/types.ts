@@ -1,6 +1,6 @@
 // components/doi-gantt/types.ts
 import type { DOI_STAGES } from "@/data/doiData";
-import type { StatusDotKey } from "./constants";
+import type { RagStatus } from "./RagStatusCell";
 
 export interface GanttBar {
   startKey: number;
@@ -12,12 +12,14 @@ export interface GanttRow {
   label: string;
   bar: GanttBar | null;
   color: string;
-  statusDot: StatusDotKey;
-  striped?: boolean;
-  /** Precise start date string (YYYY-MM-DD) for date-accurate bar + tooltip */
+  /** barStartDate and barEndDate are precise dates for tooltip + date-accurate bar */
   barStartDate: string | null;
-  /** Precise end date string (YYYY-MM-DD) for date-accurate bar + tooltip */
   barEndDate: string | null;
+  striped?: boolean;
+  /** Manual RAG status stored in DB */
+  ragStatus: RagStatus;
+  /** Called when user sets/clears RAG status */
+  onSetRagStatus?: (status: RagStatus) => void;
   /** milestone_type from DB */
   milestoneType: "milestone" | "golive" | "monitoring" | null;
   /** Called when user sets/clears milestone */
