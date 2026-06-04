@@ -161,6 +161,7 @@ export function ProjectsToolbar({
             <option value="In Process">In Process</option>
             <option value="Hold">Hold</option>
             <option value="Cancelled">Cancelled</option>
+            <option value="Completed">Completed</option>
           </select>
 
           {/* Sort button */}
