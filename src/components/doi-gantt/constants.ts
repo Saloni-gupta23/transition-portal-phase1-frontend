@@ -1,5 +1,4 @@
 // components/doi-gantt/constants.ts
-
 export const BRANDTEAL = "#34a8b2";
 export const COLORDONE = "#16a34a";
 export const COLORPROGRESS = "#eab308";
@@ -7,7 +6,6 @@ export const COLORATRISK = "#f97316";
 export const COLORBLOCKED = "#ef4444";
 export const COLOREMPTY = "#e5e7eb";
 
-// All 6 status states
 export const STATUS_COLORS = {
   blocked: {
     bg: "#ef4444",
@@ -38,6 +36,15 @@ export const MONTH_LABELS = [
   "Dez",
 ] as const;
 
+// DOI-4 Execution workflows:
+//   seq 1 → Recruitment completed
+//   seq 2 → Training material, IT systems and workspace prepared
+//   seq 3 → Process & documentation packages finalised
+//   seq 4 → Onboarding / knowledge transfer sessions completed
+//   seq 5 → Cut-over completed and signed off by HQ stakeholder
+//   seq 6 → Hypercare period concluded without P1 incidents
+//   seq 7 → Stabilisation confirmed by both SSC and HQ leads
+
 export const EXECUTION_GANTT_ROWS: Array<{
   label: string;
   seqs: number[];
@@ -47,6 +54,7 @@ export const EXECUTION_GANTT_ROWS: Array<{
   { label: "Preparation of training material, IT & space", seqs: [2] },
   { label: "Preparation of process documentation", seqs: [3] },
   { label: "Onboarding / Training / KT / Cut-over", seqs: [4, 5] },
+  { label: "Hypercare / Stabilization / KPI", seqs: [6, 7] },
 ];
 
 export const SUMMARY_KEYS = new Set([

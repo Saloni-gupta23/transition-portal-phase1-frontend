@@ -34,7 +34,7 @@ export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
     ["Responsible HQ", project.responsibleHQ],
     ["Required FTE", String(project.requiredFTE || "—")],
     ["New capacity / relocation from HQ", project.capacityType],
-    ["Planned Start", fmtDate(project.plannedStart)],
+    ["Planned Start Date", fmtDate(project.plannedStart)],
     ["Status", project.overallStatus],
   ];
 
