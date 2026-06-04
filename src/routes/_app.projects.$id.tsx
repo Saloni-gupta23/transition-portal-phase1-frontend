@@ -1,5 +1,4 @@
 // routes/_app.projects.$id.tsx
-
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
@@ -28,6 +27,8 @@ export const Route = createFileRoute("/_app/projects/$id")({
 function ProjectDetail() {
   const { id } = Route.useParams();
   const { user } = useAuth();
+
+  // Key Dates box is only visible to TRANSITION_OWNER
   const isTransitionOwner = user?.role === "TRANSITION_OWNER";
 
   const [transition, setTransition] = useState<ApiTransition | null>(null);
@@ -93,7 +94,7 @@ function ProjectDetail() {
 
   return (
     <div className="space-y-6">
-      {/* Header — Export only, no Update button */}
+      {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link
@@ -113,11 +114,13 @@ function ProjectDetail() {
         <ExportButton singleTransition={transition} variant="project" />
       </div>
 
-      {/* Info grid — every cell is clickable → update form */}
+      {/* Info grid */}
       <ProjectInfoGrid transition={transition} project={project} />
 
+      {/* Gantt / DOI panel */}
       <DOIPanel project={project} doiStages={doiStages} onRefresh={load} />
 
+      {/* Log cards */}
       <div className="grid gap-4 lg:grid-cols-3">
         <LogCard
           title="Results since last update"
@@ -145,11 +148,14 @@ function ProjectDetail() {
         />
       </div>
 
+      {/* Team — visible to all roles */}
+      {/* Key Dates — TRANSITION_OWNER only */}
       <TeamAndDates
         responsibleSSC={project.responsibleSSC}
         responsibleHQ={project.responsibleHQ}
         plannedStart={project.plannedStart}
         plannedEnd={project.plannedEnd}
+        showKeyDates={isTransitionOwner}
       />
     </div>
   );

@@ -1,5 +1,4 @@
 // components/project-detail/TeamAndDates.tsx
-
 import { Card, CardHeader } from "@/components/ui-kit";
 import { makeInitials, fmtDate } from "./utils";
 
@@ -8,6 +7,7 @@ interface TeamAndDatesProps {
   responsibleHQ: string;
   plannedStart: string;
   plannedEnd: string;
+  showKeyDates?: boolean; // if false, only Team card is shown
 }
 
 export function TeamAndDates({
@@ -15,9 +15,11 @@ export function TeamAndDates({
   responsibleHQ,
   plannedStart,
   plannedEnd,
+  showKeyDates = true,
 }: TeamAndDatesProps) {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={`grid gap-4 ${showKeyDates ? "lg:grid-cols-2" : ""}`}>
+      {/* Team — always visible */}
       <Card>
         <CardHeader title="Team" />
         <div className="grid gap-3 p-5 sm:grid-cols-2">
@@ -34,13 +36,16 @@ export function TeamAndDates({
         </div>
       </Card>
 
-      <Card>
-        <CardHeader title="Key Dates" />
-        <div className="grid gap-3 p-5 sm:grid-cols-2">
-          <DateBox label="Planned Start" date={fmtDate(plannedStart)} />
-          <DateBox label="Planned End" date={fmtDate(plannedEnd)} />
-        </div>
-      </Card>
+      {/* Key Dates — TRANSITION_OWNER only */}
+      {showKeyDates && (
+        <Card>
+          <CardHeader title="Key Dates" />
+          <div className="grid gap-3 p-5 sm:grid-cols-2">
+            <DateBox label="Planned Start" date={fmtDate(plannedStart)} />
+            <DateBox label="Planned End" date={fmtDate(plannedEnd)} />
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
