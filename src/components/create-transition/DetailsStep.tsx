@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { AlertCircle } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { JobPositionInput } from "@/components/projects/JobPositionInput";
 import type { DropdownOptions, ApiUser } from "@/services/transitionService";
 import type { NewTransitionForm } from "./types";
 
@@ -181,12 +182,9 @@ export function DetailsStep({
           </div>
           <div>
             <Label>Job Position</Label>
-            <input
-              type="text"
-              className={INPUT}
+            <JobPositionInput
               value={form.jobPosition}
-              onChange={(e) => set("jobPosition", e.target.value)}
-              placeholder="Enter job position"
+              onChange={(v) => set("jobPosition", v)}
             />
           </div>
         </div>

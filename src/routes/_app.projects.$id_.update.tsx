@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Loader2, AlertCircle } from "lucide-react";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import { DOIPlanner } from "@/components/create-transition/doi-planner/DOIPlanner";
 import { CustomSelect } from "@/components/CustomSelect";
+import { JobPositionInput } from "@/components/projects/JobPositionInput";
 import { useUpdateTransition } from "@/components/update-transition/useUpdateTransition";
 import {
   validateDetailsStep,
@@ -202,12 +203,9 @@ function UpdateTransitionPage() {
           </div>
           <div>
             <Label>Job Position</Label>
-            <input
-              type="text"
-              className={INPUT}
+            <JobPositionInput
               value={form.jobPosition}
-              onChange={(e) => set("jobPosition", e.target.value)}
-              placeholder="Enter job position"
+              onChange={(v) => set("jobPosition", v)}
             />
           </div>
         </div>
