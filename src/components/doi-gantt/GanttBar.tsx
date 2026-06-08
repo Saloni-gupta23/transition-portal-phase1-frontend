@@ -85,25 +85,33 @@ export function GanttBarCell({
 
   const showTriangle =
     isLast && (milestoneType === "milestone" || milestoneType === "golive");
-  const showMonitoringArrow = isLast && milestoneType === "monitoring";
+  const isMonitoring = milestoneType === "monitoring";
+  const showMonitoringArrow = isLast && isMonitoring;
 
   // Date-precise offsets
   const leftPx = isFirst ? startOffset(startDate, CELL_WIDTH) : 0;
-  const rightPx = showMonitoringArrow
-    ? 0
+  const rightPx = isMonitoring
+    ? isLast
+      ? 0
+      : 0 // monitoring bar runs full width, arrowhead sits at very end
     : isLast
       ? showTriangle
-        ? Math.max(endOffset(endDate, CELL_WIDTH), 2) // leave room for triangle
+        ? Math.max(endOffset(endDate, CELL_WIDTH), 2)
         : endOffset(endDate, CELL_WIDTH)
       : 0;
 
-  // Border radius
+  // Border radius — monitoring bar has square ends (arrow tip provides the terminator)
   const borderRadius = (() => {
+    if (isMonitoring)
+      return isFirst && isLast ? "3px 0 0 3px" : isFirst ? "3px 0 0 3px" : "0";
     if (isFirst && isLast) return showTriangle ? `3px 0 0 3px` : `3px`;
     if (isFirst) return `3px 0 0 3px`;
     if (isLast) return showTriangle ? `0` : `0 3px 3px 0`;
     return 0;
   })();
+
+  // Monitoring bar color — same as regular bar
+  const barColor = BAR_COLOR;
 
   return (
     <td
@@ -113,6 +121,7 @@ export function GanttBarCell({
         width: CELL_WIDTH,
         maxWidth: CELL_WIDTH,
         boxShadow: !isLastCol ? `inset -1px 0 0 rgba(0,0,0,0.45)` : "none",
+        overflow: showMonitoringArrow ? "visible" : undefined,
       }}
       onMouseEnter={() => inRange && setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -123,12 +132,12 @@ export function GanttBarCell({
           style={{
             position: "absolute",
             zIndex: 1,
-            top: 6,
-            bottom: 6,
+            top: isMonitoring ? 13 : 6,
+            bottom: isMonitoring ? 13 : 6,
             left: leftPx,
             right: rightPx,
             borderRadius,
-            backgroundColor: BAR_COLOR,
+            backgroundColor: barColor,
           }}
         />
       )}
@@ -198,20 +207,21 @@ function BarMonitoringArrow() {
         position: "absolute",
         zIndex: 3,
         top: "50%",
-        right: -10,
+        right: -12,
         transform: "translateY(-50%)",
         display: "flex",
         alignItems: "center",
+        overflow: "visible",
       }}
     >
-      <div style={{ width: 14, height: 3, backgroundColor: "#6b7280" }} />
       <div
         style={{
           width: 0,
           height: 0,
-          borderTop: "5px solid transparent",
-          borderBottom: "5px solid transparent",
-          borderLeft: "7px solid #6b7280",
+          borderTop: "9px solid transparent",
+          borderBottom: "9px solid transparent",
+          borderLeft: `13px solid ${BAR_COLOR}`,
+          flexShrink: 0,
         }}
       />
     </div>
