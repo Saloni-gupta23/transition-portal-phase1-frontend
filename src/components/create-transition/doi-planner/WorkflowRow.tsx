@@ -38,12 +38,15 @@ export function WorkflowRow({
   onEndChange,
   onToggle,
 }: WorkflowRowProps) {
-  const rowLocked = !stageUnlocked || (index > 0 && !prevWorkflowEndDate);
+  // Row is only locked if the entire stage is locked (DOI-1 prerequisite)
+  // Individual workflows are NO LONGER locked by previous workflow end date
+  // They can all run in parallel
+  const rowLocked = !stageUnlocked;
+
   const datesComplete = !!wfDates.startDate && !!wfDates.endDate;
-  const effectiveMinStart =
-    prevWorkflowEndDate && prevWorkflowEndDate > wfMinStart
-      ? prevWorkflowEndDate
-      : wfMinStart;
+
+  // Min start = stage min date only (not previous workflow's end date)
+  const effectiveMinStart = wfMinStart;
 
   return (
     <tr
@@ -77,7 +80,7 @@ export function WorkflowRow({
         </span>
       </td>
 
-      {/* Start date — no max so dates can exceed plannedEnd (delayed projects) */}
+      {/* Start date — no min constraint, fully parallel */}
       <td className="border-r border-border px-3 py-2">
         <input
           type="date"
@@ -88,14 +91,9 @@ export function WorkflowRow({
           onChange={(e) => onStartChange(e.target.value)}
           className={DATE_CLS}
         />
-        {/* {effectiveMinStart && isFirst && !rowLocked && (
-          <div className="mt-0.5 text-[9px] text-muted-foreground/60">
-            min: {effectiveMinStart}
-          </div>
-        )} */}
       </td>
 
-      {/* End date — no max so dates can exceed plannedEnd (delayed projects) */}
+      {/* End date */}
       <td className="border-r border-border px-3 py-2">
         <input
           type="date"

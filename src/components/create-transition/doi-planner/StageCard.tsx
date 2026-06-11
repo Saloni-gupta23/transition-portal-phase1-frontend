@@ -1,5 +1,4 @@
 // components/create-transition/doi-planner/StageCard.tsx
-
 import { CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -45,18 +44,15 @@ export function StageCard({
 
   const workflows = getStagePageData(stage.key)?.workPackages ?? [];
   const workflowIds = workflows.map((w) => w.id);
-
   const derivedStart = deriveStageStart(dates.workflowDates, workflowIds);
   const derivedEnd = deriveStageEnd(dates.workflowDates, workflowIds);
   const filled = !!derivedStart && !!derivedEnd;
-
   const checkedCount = workflows.filter((wp) => dates.checked?.[wp.id]).length;
 
-  // DOI-1 is always unlocked. Every other stage requires the previous stage
-  // to have a derived end date before any workflow inputs are enabled.
+  // DOI-1 is always unlocked.
+  // All other stages only require the previous stage to have an end date.
+  // Individual workflows within a stage are always independently editable (parallel work).
   const stageUnlocked = stageIndex === 0 || !!prevStageEnd;
-
-  // Effective minimum start date for this stage (used for first workflow)
   const minDateForStage = prevStageEnd ?? projectStart ?? "";
 
   return (
@@ -85,7 +81,6 @@ export function StageCard({
               <div className="text-sm font-semibold text-foreground">
                 DOI {stage.stage} - {stage.title}
               </div>
-
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {!stageUnlocked ? (
                   <span className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
@@ -149,10 +144,13 @@ export function StageCard({
 
       {/* Workflows table */}
       <div className="px-4 py-4">
-        <div className="mb-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Workflows
-          </div>
+        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Workflows
+          {stageUnlocked && (
+            <span className="ml-2 font-normal text-muted-foreground/60 normal-case">
+              — workflows can run in parallel
+            </span>
+          )}
         </div>
         <div className="overflow-hidden rounded-xl border border-border">
           <table className="w-full border-collapse">
@@ -181,14 +179,6 @@ export function StageCard({
                   startDate: "",
                   endDate: "",
                 };
-
-                // Previous workflow's end date (null for the first workflow)
-                const prevWorkflowId =
-                  index > 0 ? workflows[index - 1].id : null;
-                const prevWorkflowEndDate = prevWorkflowId
-                  ? (dates.workflowDates?.[prevWorkflowId]?.endDate ?? null)
-                  : null;
-
                 return (
                   <WorkflowRow
                     key={workflow.id}
@@ -200,11 +190,10 @@ export function StageCard({
                     wfDates={wfDates}
                     wfMinStart={minDateForStage}
                     projectEnd={projectEnd}
-                    prevWorkflowEndDate={prevWorkflowEndDate}
+                    prevWorkflowEndDate={null} // ← null = no sequential lock
                     stageUnlocked={stageUnlocked}
                     onStartChange={(val) => {
                       onUpdateWorkflowDate(workflow.id, "startDate", val);
-                      // Clear end if new start is after current end
                       if (wfDates.endDate && val > wfDates.endDate) {
                         onUpdateWorkflowDate(workflow.id, "endDate", "");
                       }
