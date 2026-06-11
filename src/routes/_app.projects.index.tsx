@@ -47,6 +47,16 @@ function ProjectsPage() {
     user?.role === "TRANSITION_OWNER" || user?.role === "SSC_HEAD";
   const isViewer = user?.role === "VIEWER";
 
+  // Scoped SSC leads — backend already filters by scope, just lock the UI label
+  const lockedSSC =
+    user?.role === "TSSC_LEAD"
+      ? "TSSC"
+      : user?.role === "CSSC_LEAD"
+        ? "CSSC"
+        : user?.role === "ITSSC_LEAD"
+          ? "ITSSC"
+          : null;
+
   const [query, setQuery] = useState(routeQ ?? "");
   const [status, setStatus] = useState<string>("ALL");
   const [sort, setSort] = useState<SortOption>("newest_first");
@@ -65,8 +75,12 @@ function ProjectsPage() {
     if (routeQ && routeQ !== query) setQuery(routeQ);
   }, [routeQ]);
 
+  // For scoped users (TSSC/CSSC/ITSSC leads), backend already filters by scope.
+  // Pass "ALL" so we don't double-filter and block all results.
+  const effectiveSscType = lockedSSC ? "ALL" : sscType;
+
   const { transitions, projects, loading, reload } = useTransitions({
-    sscType,
+    sscType: effectiveSscType,
     status,
     query,
     sort,
@@ -245,6 +259,7 @@ function ProjectsPage() {
           onStatusChange={setStatus}
           sort={sort}
           onSortChange={setSort}
+          lockedSSC={lockedSSC}
         />
         {loading ? (
           <div className="flex items-center justify-center py-24">

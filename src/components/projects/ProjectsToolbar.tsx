@@ -66,6 +66,7 @@ interface ProjectsToolbarProps {
   onStatusChange: (value: string) => void;
   sort: SortOption;
   onSortChange: (value: SortOption) => void;
+  lockedSSC?: string | null; // if set, user can only see their own SSC
 }
 
 export function ProjectsToolbar({
@@ -77,6 +78,7 @@ export function ProjectsToolbar({
   onStatusChange,
   sort,
   onSortChange,
+  lockedSSC,
 }: ProjectsToolbarProps) {
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useRef<HTMLDivElement>(null);
@@ -110,7 +112,7 @@ export function ProjectsToolbar({
 
         {/* Filters + Sort + Export */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* SSC Type */}
+          {/* SSC Type — dropdown for global roles, locked label for scoped roles */}
           <div className="flex h-10 items-center rounded-2xl border border-border bg-background overflow-hidden">
             <div className="flex items-center justify-center px-3 border-r border-border h-full bg-background">
               <svg
@@ -126,23 +128,29 @@ export function ProjectsToolbar({
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
               </svg>
             </div>
-            <select
-              value={sscType}
-              onChange={(e) =>
-                onSSCTypeChange(e.target.value as SSCType | "ALL")
-              }
-              className="h-full bg-background px-3 text-sm outline-none border-none appearance-none pr-8 cursor-pointer text-foreground"
-              style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`,
-                backgroundRepeat: "no-repeat",
-                backgroundPosition: "right 10px center",
-              }}
-            >
-              <option value="ALL">All SSC Types</option>
-              <option value="TSSC">TSSC</option>
-              <option value="CSSC">CSSC</option>
-              <option value="ITSSC">ITSSC</option>
-            </select>
+            {lockedSSC ? (
+              <span className="h-full flex items-center px-3 text-sm font-medium text-foreground select-none">
+                {lockedSSC}
+              </span>
+            ) : (
+              <select
+                value={sscType}
+                onChange={(e) =>
+                  onSSCTypeChange(e.target.value as SSCType | "ALL")
+                }
+                className="h-full bg-background px-3 text-sm outline-none border-none appearance-none pr-8 cursor-pointer text-foreground"
+                style={{
+                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`,
+                  backgroundRepeat: "no-repeat",
+                  backgroundPosition: "right 10px center",
+                }}
+              >
+                <option value="ALL">All SSC Types</option>
+                <option value="TSSC">TSSC</option>
+                <option value="CSSC">CSSC</option>
+                <option value="ITSSC">ITSSC</option>
+              </select>
+            )}
           </div>
 
           {/* Status filter */}
