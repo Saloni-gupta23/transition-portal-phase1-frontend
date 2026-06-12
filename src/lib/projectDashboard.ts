@@ -1,3 +1,5 @@
+//lib/projectDashboard.ts
+
 import type { Project, SSCType } from "@/data/mock";
 import type { DOIStageFormData } from "@/data/doiStageData";
 

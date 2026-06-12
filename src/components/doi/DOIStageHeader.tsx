@@ -1,3 +1,5 @@
+//components/doi/DOIStageHeader.tsx
+
 import { Calendar, Target } from "lucide-react";
 import { Card } from "@/components/ui-kit";
 import { STAGE_SOFT_COLORS } from "@/data/doiData";

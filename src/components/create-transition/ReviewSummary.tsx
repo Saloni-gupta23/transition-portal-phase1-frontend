@@ -1,3 +1,5 @@
+//components/create-transition/ReviewSummary.tsx
+
 import { DOI_STAGES, STAGE_SOFT_COLORS, STAGE_GRADIENT } from "@/data/doiData";
 import { getStagePageData } from "@/data/doiStageData";
 import type { NewTransitionForm } from "@/routes/_app.projects.new";

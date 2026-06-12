@@ -1,3 +1,5 @@
+//lib/doiStagePage.ts
+
 import type { Project } from "@/data/mock";
 import type { DOIStageFormData } from "@/data/doiStageData";
 

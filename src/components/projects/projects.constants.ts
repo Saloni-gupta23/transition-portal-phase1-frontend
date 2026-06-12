@@ -1,3 +1,5 @@
+//components/projects.constants.ts
+
 import type { Project } from "@/data/mock";
 
 export const DOI_COLUMNS = [

@@ -1,3 +1,5 @@
+//components/doi/DOIStageChecklist.tsx
+
 import { useState, useCallback } from "react";
 import { Card, CardHeader } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";

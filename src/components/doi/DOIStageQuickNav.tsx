@@ -1,3 +1,5 @@
+//components/doi/DOIStageQuickNav.tsx
+
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, ChevronRight, Target } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui-kit";

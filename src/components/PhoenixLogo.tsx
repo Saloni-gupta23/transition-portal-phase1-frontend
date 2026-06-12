@@ -1,3 +1,5 @@
+//components/PhoenixLogo.tsx
+
 import PhoenixLogoImage from "@/assets/PhoenixLogo.png";
 import { Link } from "@tanstack/react-router";
 

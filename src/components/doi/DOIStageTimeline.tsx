@@ -1,3 +1,5 @@
+//components/doi/DOIStageTimeline.tsx
+
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, ChevronRight, Target } from "lucide-react";
 import { Card } from "@/components/ui-kit";

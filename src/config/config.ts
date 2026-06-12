@@ -1,7 +1,7 @@
 const CONFIG = {
-  DEPLOYMENT: false,
+  DEPLOYMENT: true,
   LOCAL_API_URL: "http://localhost:81",
-  PRODUCTION_API_URL: "https://api.pxc.in",
+  PRODUCTION_API_URL: import.meta.env.VITE_API_URL || "http://13.233.74.65:81",
   get API_URL() {
     return this.DEPLOYMENT ? this.PRODUCTION_API_URL : this.LOCAL_API_URL;
   },

@@ -1,3 +1,5 @@
+//routes/_app.settings.tsx
+
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";

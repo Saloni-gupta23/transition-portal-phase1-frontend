@@ -1,3 +1,5 @@
+//routes/index.tsx
+
 import PhoenixLogoImage from "@/assets/PhoenixLogo.png";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";

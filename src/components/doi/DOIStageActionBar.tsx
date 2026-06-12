@@ -1,3 +1,5 @@
+//components/doi/DOIStageActionBar.tsx
+
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, CheckCircle2, Flag, Save } from "lucide-react";
 import { Button } from "@/components/ui-kit";

@@ -1,3 +1,5 @@
+//data/mock.ts
+
 export type Role =
   | "GLOBAL_BOARD"
   | "SSC_HEAD"

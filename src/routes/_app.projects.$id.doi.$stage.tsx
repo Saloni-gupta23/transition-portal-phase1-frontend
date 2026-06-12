@@ -1,8 +1,10 @@
+//routes/_app.projects.$id.doi.$stage.tsx
+
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
-import { PageHeader } from "@/components/AppLayout";
-import { DOIGantt } from "@/components/DOIGantt";
+import { PageHeader } from "@/components/app-layout/AppLayout";
+import { DOIGantt } from "@/components/doi-gantt/DOIGantt";
 import { DOIStageModal } from "@/components/doi/DOIStageModal";
 import { doiService, type ApiDOIStage } from "@/services/doiService";
 import {
