@@ -24,7 +24,7 @@ export function TeamAndDates({
         <CardHeader title="Team" />
         <div className="grid gap-3 p-5 sm:grid-cols-2">
           <Person
-            label="Transition Owner"
+            label="Transition Manager"
             name={responsibleSSC}
             initials={makeInitials(responsibleSSC)}
           />

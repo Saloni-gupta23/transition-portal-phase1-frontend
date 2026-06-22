@@ -81,7 +81,7 @@ export const USERS: User[] = [
 export const ROLE_LABEL: Record<string, string> = {
   GLOBAL_BOARD: "Global SSC Board",
   SSC_HEAD: "SSC India Head",
-  TRANSITION_OWNER: "Transition Owner",
+  TRANSITION_OWNER: "Transition Manager",
   TRANSITION_SUPPORT: "Transition Support",
   TSSC_LEAD: "TSSC Lead",
   CSSC_LEAD: "CSSC Lead",
