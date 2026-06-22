@@ -260,6 +260,8 @@ function ProjectsPage() {
           sort={sort}
           onSortChange={setSort}
           lockedSSC={lockedSSC}
+          projects={projects}
+          doiStagesCache={doiStagesCache}
         />
         {loading ? (
           <div className="flex items-center justify-center py-24">
