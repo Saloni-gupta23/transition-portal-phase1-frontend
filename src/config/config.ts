@@ -1,5 +1,5 @@
 const CONFIG = {
-  DEPLOYMENT: true,
+  DEPLOYMENT: false,
   LOCAL_API_URL: "http://localhost:81",
   PRODUCTION_API_URL: import.meta.env.VITE_API_URL || "http://13.233.74.65:81",
   get API_URL() {
