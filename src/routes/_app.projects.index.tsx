@@ -298,7 +298,6 @@ function ProjectsPage() {
             onSetDoiBadgeColor={setDoiBadgeColor}
             onSetTransitionRag={handleSetTransitionRag}
             rowKeySeed={doiRefresh}
-            doiStagesCache={doiStagesCache}
           />
         )}
       </div>

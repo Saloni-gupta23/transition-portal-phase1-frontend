@@ -1,5 +1,3 @@
-// components/projects/ProjectRow.tsx
-
 import { Link } from "@tanstack/react-router";
 import { Archive, BarChart2, XCircle } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
@@ -217,17 +215,6 @@ export function ProjectRow({
                 );
 
                 return [
-                  // Empty cell for the count button column
-                  <td
-                    key={`ec-${project.id}-${activeStage.key}`}
-                    className="border-l-2 border-r border-border/30 px-1 py-3.5 align-middle"
-                    style={{
-                      backgroundColor: DOI_DATE_BG,
-                      borderLeftColor: "#0a7c86",
-                      minWidth: 48,
-                    }}
-                  />,
-
                   // Stage start date
                   <td
                     key={`es-${project.id}-${activeStage.key}`}
