@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
 import type { Project } from "@/data/mock";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
 
+//Minor test 3
+
 export type SortOption =
   | "newest_first"
   | "oldest_first"
