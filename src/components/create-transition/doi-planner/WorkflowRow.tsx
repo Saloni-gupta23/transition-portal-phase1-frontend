@@ -14,9 +14,19 @@ interface WorkflowRowProps {
   isLast: boolean;
   checked: boolean;
   wfDates: { startDate: string; endDate: string };
+  /** Minimum allowed start date for this workflow (stage-level constraint) */
   wfMinStart: string;
+  /** Maximum allowed start date for this workflow (optional upper bound) */
+  wfMaxStart?: string;
+  /** Minimum allowed end date for this workflow (optional) */
+  wfMinEnd?: string;
+  /** Hide end date entirely (DOI 5 — monitoring stage, no end date) */
+  noEndDate?: boolean;
+  /** If true, this workflow's start date is locked to wf1StartDate (DOI 4 WF 1-3 share dates) */
+  sharedStartDate?: string;
+  /** If true, this workflow's end date is locked to sharedEndDate (DOI 4 WF 1-3 share dates) */
+  sharedEndDate?: string;
   projectEnd?: string;
-  prevWorkflowEndDate: string | null;
   stageUnlocked: boolean;
   onStartChange: (val: string) => void;
   onEndChange: (val: string) => void;
@@ -31,22 +41,31 @@ export function WorkflowRow({
   checked,
   wfDates,
   wfMinStart,
+  wfMaxStart,
+  wfMinEnd,
+  noEndDate = false,
+  sharedStartDate,
+  sharedEndDate,
   projectEnd,
-  prevWorkflowEndDate,
   stageUnlocked,
   onStartChange,
   onEndChange,
   onToggle,
 }: WorkflowRowProps) {
-  // Row is only locked if the entire stage is locked (DOI-1 prerequisite)
-  // Individual workflows are NO LONGER locked by previous workflow end date
-  // They can all run in parallel
   const rowLocked = !stageUnlocked;
+  const datesComplete = noEndDate
+    ? !!wfDates.startDate
+    : !!wfDates.startDate && !!wfDates.endDate;
 
-  const datesComplete = !!wfDates.startDate && !!wfDates.endDate;
+  // DOI 4 WF 1-3: dates are shared/synced — show them read-only if a shared value is imposed
+  const startIsShared =
+    sharedStartDate !== undefined && sharedStartDate !== null;
+  const endIsShared = sharedEndDate !== undefined && sharedEndDate !== null;
 
-  // Min start = stage min date only (not previous workflow's end date)
-  const effectiveMinStart = wfMinStart;
+  const displayStart = startIsShared ? sharedStartDate : wfDates.startDate;
+  const displayEnd = endIsShared ? sharedEndDate : wfDates.endDate;
+
+  const effectiveMinEnd = wfMinEnd || displayStart || wfMinStart || undefined;
 
   return (
     <tr
@@ -80,30 +99,65 @@ export function WorkflowRow({
         </span>
       </td>
 
-      {/* Start date — no min constraint, fully parallel */}
+      {/* Start date */}
       <td className="border-r border-border px-3 py-2">
-        <input
-          type="date"
-          value={wfDates.startDate}
-          min={effectiveMinStart || undefined}
-          disabled={rowLocked}
-          onKeyDown={blockKeyboard}
-          onChange={(e) => onStartChange(e.target.value)}
-          className={DATE_CLS}
-        />
+        {startIsShared ? (
+          // Shared date — read-only display (synced from WF 1)
+          <div
+            className={cn(
+              "h-7 w-full rounded border border-border bg-muted/40 px-2 flex items-center text-[11px] select-none",
+              rowLocked && "opacity-40"
+            )}
+          >
+            {displayStart || (
+              <span className="text-muted-foreground/50 italic">synced</span>
+            )}
+          </div>
+        ) : (
+          <input
+            type="date"
+            value={displayStart}
+            min={wfMinStart || undefined}
+            max={wfMaxStart || undefined}
+            disabled={rowLocked}
+            onKeyDown={blockKeyboard}
+            onChange={(e) => onStartChange(e.target.value)}
+            className={DATE_CLS}
+          />
+        )}
       </td>
 
       {/* End date */}
       <td className="border-r border-border px-3 py-2">
-        <input
-          type="date"
-          value={wfDates.endDate}
-          min={wfDates.startDate || effectiveMinStart || undefined}
-          disabled={rowLocked || !wfDates.startDate}
-          onKeyDown={blockKeyboard}
-          onChange={(e) => onEndChange(e.target.value)}
-          className={DATE_CLS}
-        />
+        {noEndDate ? (
+          // DOI 5 — no end date, monitoring continues indefinitely
+          <div className="h-7 w-full rounded border border-border bg-muted/40 px-2 flex items-center text-[11px] text-muted-foreground/60 italic select-none">
+            Ongoing
+          </div>
+        ) : endIsShared ? (
+          // Shared end date — read-only display (synced from WF 1)
+          <div
+            className={cn(
+              "h-7 w-full rounded border border-border bg-muted/40 px-2 flex items-center text-[11px] select-none",
+              rowLocked && "opacity-40"
+            )}
+          >
+            {displayEnd || (
+              <span className="text-muted-foreground/50 italic">synced</span>
+            )}
+          </div>
+        ) : (
+          <input
+            type="date"
+            value={displayEnd}
+            min={effectiveMinEnd}
+            max={projectEnd || undefined}
+            disabled={rowLocked || (!startIsShared && !displayStart)}
+            onKeyDown={blockKeyboard}
+            onChange={(e) => onEndChange(e.target.value)}
+            className={DATE_CLS}
+          />
+        )}
       </td>
 
       {/* Done checkbox */}
