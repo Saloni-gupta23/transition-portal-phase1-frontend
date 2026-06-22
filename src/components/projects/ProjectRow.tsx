@@ -1,4 +1,5 @@
 // components/projects/ProjectRow.tsx
+
 import { Link } from "@tanstack/react-router";
 import { Archive, BarChart2, XCircle } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
@@ -18,6 +19,7 @@ const TD =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle";
 const TD_CTR =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle text-center";
+
 const DOI_DATE_BG = "#e8f6f7";
 const DOI_WF_BG = "#f0fafa";
 
@@ -205,22 +207,32 @@ export function ProjectRow({
       {/* DOI columns */}
       {DOI_COLUMNS.map((stage, indexInLoop) => {
         const insertBeforeThis = expandedIndex === indexInLoop;
+
         return [
-          // ── Expanded DOI detail columns ──────────────────────────────────
+          // ── Expanded DOI detail columns ────────────────────────────────
           ...(insertBeforeThis && activeStage && activeStageData
             ? (() => {
                 const { start: stageStart, end: stageEnd } = getStageStartEnd(
                   activeStage.key
                 );
+
                 return [
-                  // Stage start date
+                  // Empty cell for the count button column
                   <td
-                    key={`es-${project.id}-${activeStage.key}`}
-                    className="min-w-[100px] border-l-2 border-r border-border/30 px-3 py-3.5 text-center align-middle"
+                    key={`ec-${project.id}-${activeStage.key}`}
+                    className="border-l-2 border-r border-border/30 px-1 py-3.5 align-middle"
                     style={{
                       backgroundColor: DOI_DATE_BG,
                       borderLeftColor: "#0a7c86",
+                      minWidth: 48,
                     }}
+                  />,
+
+                  // Stage start date
+                  <td
+                    key={`es-${project.id}-${activeStage.key}`}
+                    className="min-w-[100px] border-r border-border/30 px-3 py-3.5 text-center align-middle"
+                    style={{ backgroundColor: DOI_DATE_BG }}
                   >
                     {formatDate(stageStart) ? (
                       <span className="text-[13px] font-semibold text-[#0a7c86]">
@@ -232,6 +244,7 @@ export function ProjectRow({
                       </span>
                     )}
                   </td>,
+
                   // Stage end date
                   <td
                     key={`ee-${project.id}-${activeStage.key}`}
@@ -248,6 +261,7 @@ export function ProjectRow({
                       </span>
                     )}
                   </td>,
+
                   // Per-workflow tick cells
                   ...activeStageData.workPackages.map((wp) => (
                     <td
@@ -283,7 +297,7 @@ export function ProjectRow({
               })()
             : []),
 
-          // ── DOI badge tick ───────────────────────────────────────────────
+          // ── DOI badge tick ─────────────────────────────────────────────
           <td
             key={`doi-${project.id}-${stage.key}`}
             className="border-r border-border px-1.5 py-3.5 text-center align-middle"
