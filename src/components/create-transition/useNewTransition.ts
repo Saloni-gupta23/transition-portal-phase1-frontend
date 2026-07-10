@@ -64,6 +64,10 @@ export function useNewTransition() {
         planned_start_date: form.plannedStart || undefined,
         planned_end_date: form.plannedEnd || undefined,
         overall_status: form.overallStatus || "Yet to Start",
+        fte_joining_date: form.fteJoiningDate || undefined,
+        candidate_name: form.candidateName || undefined,
+        hiring_inline_with_hq_requirement:
+          form.hiringInlineWithHQRequirement || undefined,
         responsible_tssc_user_id: form.responsibleSSCUserId
           ? Number(form.responsibleSSCUserId)
           : undefined,

@@ -13,6 +13,12 @@ export interface NewTransitionForm {
   plannedStart: string;
   plannedEnd: string;
   overallStatus: string;
+  fteReleaseDate: string;
+  startDateAsPerRelease: string;
+  agreementDateToHireByHQ: string;
+  fteJoiningDate: string;
+  candidateName: string;
+  hiringInlineWithHQRequirement: string;
   responsibleSSCUserId: string;
   responsibleSSCName: string;
   responsibleHQ: string;
@@ -30,6 +36,12 @@ export const EMPTY_FORM: NewTransitionForm = {
   plannedStart: "",
   plannedEnd: "",
   overallStatus: "",
+  fteReleaseDate: "",
+  startDateAsPerRelease: "",
+  agreementDateToHireByHQ: "",
+  fteJoiningDate: "",
+  candidateName: "",
+  hiringInlineWithHQRequirement: "",
   responsibleSSCUserId: "",
   responsibleSSCName: "",
   responsibleHQ: "",

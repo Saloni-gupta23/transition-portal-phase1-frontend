@@ -2,6 +2,7 @@
 import type { ApiDOIStage } from "@/services/doiService";
 import type { StageDraft, WorkflowDraft } from "./types";
 import { DATE_INPUT_CLS } from "./types";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const TEAL = "#0a7c86";
 const TEAL_DARK = "#005f68";
@@ -170,23 +171,16 @@ export function MatrixTable({
                   {/* Checkbox */}
                   <div className="mb-2 flex items-center justify-center gap-1">
                     {editable ? (
-                      <>
-                        <span className="text-[15px] font-semibold">
-                          {wfd?.is_completed ? "x" : ""}
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={wfd?.is_completed ?? false}
-                          onChange={() =>
-                            onWfField(
-                              wf.workflow_seq,
-                              "is_completed",
-                              !(wfd?.is_completed ?? false)
-                            )
-                          }
-                          className="h-4 w-4 rounded border-border"
-                        />
-                      </>
+                      <Checkbox
+                        checked={wfd?.is_completed ?? false}
+                        onCheckedChange={() =>
+                          onWfField(
+                            wf.workflow_seq,
+                            "is_completed",
+                            !(wfd?.is_completed ?? false)
+                          )
+                        }
+                      />
                     ) : (
                       <span className="text-[15px] font-semibold">
                         {wfd?.is_completed ? "✓" : "—"}

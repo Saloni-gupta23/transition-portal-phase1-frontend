@@ -25,28 +25,51 @@ export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
   const id = String(transition.id);
 
   const fields: [string, string][] = [
-    ["Transition Code", transition.transition_code ?? "—"],
-    ["Unit", project.unit],
-    ["Vertical", project.vertical],
-    ["Service Area", project.serviceArea],
-    ["Job position", project.jobPosition],
-    ["Responsible SSC", project.responsibleSSC],
-    ["Responsible HQ", project.responsibleHQ],
-    ["Required FTE", String(project.requiredFTE || "—")],
-    ["New capacity / relocation from HQ", project.capacityType],
-    ["Planned Start Date", fmtDate(project.plannedStart)],
-    ["Status", project.overallStatus],
+    ["Transition Code",                  transition.transition_code ?? "—"],
+    ["Unit",                             project.unit],
+    ["Vertical",                         project.vertical],
+    ["Service Area",                     project.serviceArea],
+    ["Job Position",                     project.jobPosition],
+    ["Responsible SSC",                  project.responsibleSSC],
+    ["Responsible HQ",                   project.responsibleHQ],
+    ["Required FTE",                     String(project.requiredFTE || "—")],
+    ["New Capacity / Relocation from HQ",project.capacityType],
+    ["Planned Start Date",               fmtDate(project.plannedStart)],
+    ["FTE Release Date",                 fmtDate(transition.fte_release_date)],
+    ["Start Date as per Release",        fmtDate(transition.start_date_as_per_release)],
+    ["Agreement Date to Hire by HQ",     transition.agreement_date_to_hire_by_hq ?? "—"],
+    ["FTE Joining Date",                 fmtDate(transition.fte_joining_date)],
+    ["Candidate Name",                   transition.candidate_name ?? "—"],
+    ["Hiring Inline with HQ Req.",       transition.hiring_inline_with_hq_requirement ?? "—"],
+    ["Status",                           project.overallStatus],
   ];
 
   return (
     <Card className="overflow-hidden">
-      {/* overflow-x-auto on this wrapper so the grid scrolls horizontally inside the card */}
       <div className="overflow-x-auto w-full">
         <div
           className="grid gap-px bg-border"
           style={{
-            gridTemplateColumns:
-              "120px 110px 130px 180px 170px 150px 150px 110px 230px 150px 130px",
+            // 17 columns — one per field, all on a single scrollable row
+            gridTemplateColumns: [
+              "120px", // Transition Code
+              "110px", // Unit
+              "130px", // Vertical
+              "180px", // Service Area
+              "170px", // Job Position
+              "150px", // Responsible SSC
+              "150px", // Responsible HQ
+              "110px", // Required FTE
+              "230px", // New Capacity / Relocation from HQ
+              "150px", // Planned Start Date
+              "140px", // FTE Release Date
+              "170px", // Start Date as per Release
+              "190px", // Agreement Date to Hire by HQ
+              "140px", // FTE Joining Date
+              "150px", // Candidate Name
+              "170px", // Hiring Inline with HQ Req.
+              "130px", // Status
+            ].join(" "),
             minWidth: "max-content",
           }}
         >

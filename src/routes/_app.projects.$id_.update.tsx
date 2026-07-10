@@ -27,6 +27,8 @@ const INPUT_ERROR =
 
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
+const YES_NO_OPTIONS = ["Yes", "TBD"];
+
 function Label({
   children,
   required,
@@ -90,7 +92,6 @@ function UpdateTransitionPage() {
   const serviceAreaDisabled = !ssc || (ssc === "TSSC" && !form.vertical);
 
   const handleSubmit = () => {
-    // Cast form to NewTransitionForm shape for shared validator
     const errs = validateDetailsStep(form as unknown as NewTransitionForm);
     setTried(true);
     setErrors(errs);
@@ -270,6 +271,64 @@ function UpdateTransitionPage() {
               placeholder="Select status"
             />
             <FieldError message={errors.overallStatus} />
+          </div>
+          <div>
+            <Label>FTE Release Date</Label>
+            <input
+              type="date"
+              className={INPUT}
+              value={form.fteReleaseDate}
+              onKeyDown={blockKeyboard}
+              onChange={(e) => set("fteReleaseDate", e.target.value)}
+            />
+          </div>
+          <div>
+            <Label>Start Date as per Release</Label>
+            <input
+              type="date"
+              className={INPUT}
+              value={form.startDateAsPerRelease}
+              onKeyDown={blockKeyboard}
+              onChange={(e) => set("startDateAsPerRelease", e.target.value)}
+            />
+          </div>
+          <div>
+            <Label>Agreement Date to Hire by HQ (Stakeholder)</Label>
+            <CustomSelect
+              value={form.agreementDateToHireByHQ}
+              onChange={(v) => set("agreementDateToHireByHQ", v)}
+              options={YES_NO_OPTIONS}
+              placeholder="Select"
+            />
+          </div>
+          <div>
+            <Label>FTE Joining Date</Label>
+            <input
+              type="date"
+              className={INPUT}
+              value={form.fteJoiningDate}
+              onKeyDown={blockKeyboard}
+              onChange={(e) => set("fteJoiningDate", e.target.value)}
+            />
+          </div>
+          <div>
+            <Label>Candidate Name</Label>
+            <input
+              type="text"
+              className={INPUT}
+              value={form.candidateName}
+              onChange={(e) => set("candidateName", e.target.value)}
+              placeholder="Enter candidate name"
+            />
+          </div>
+          <div>
+            <Label>Hiring Inline with HQ Requirement</Label>
+            <CustomSelect
+              value={form.hiringInlineWithHQRequirement}
+              onChange={(v) => set("hiringInlineWithHQRequirement", v)}
+              options={YES_NO_OPTIONS}
+              placeholder="Select"
+            />
           </div>
         </div>
       </Card>

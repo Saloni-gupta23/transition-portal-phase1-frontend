@@ -16,6 +16,8 @@ const INPUT_ERROR =
 
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
+const YES_NO_OPTIONS = ["Yes", "TBD"];
+
 function Label({
   children,
   required,
@@ -49,7 +51,6 @@ function FieldError({ message }: { message?: string }) {
   );
 }
 
-// Fields that must be filled to proceed
 export interface DetailsStepErrors {
   sscType?: string;
   capacityType?: string;
@@ -117,7 +118,6 @@ export function DetailsStep({
 
   return (
     <div className="space-y-8">
-      {/* Validation summary banner */}
       {hasErrors && (
         <div className="flex items-start gap-3 rounded-lg border border-rag-red/30 bg-rag-red/5 px-4 py-3 text-sm text-rag-red">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -250,6 +250,64 @@ export function DetailsStep({
               placeholder="Select status"
             />
             <FieldError message={errors.overallStatus} />
+          </div>
+          <div>
+            <Label>FTE Release Date</Label>
+            <input
+              type="date"
+              className={INPUT}
+              value={form.fteReleaseDate}
+              onKeyDown={blockKeyboard}
+              onChange={(e) => set("fteReleaseDate", e.target.value)}
+            />
+          </div>
+          <div>
+            <Label>Start Date as per Release</Label>
+            <input
+              type="date"
+              className={INPUT}
+              value={form.startDateAsPerRelease}
+              onKeyDown={blockKeyboard}
+              onChange={(e) => set("startDateAsPerRelease", e.target.value)}
+            />
+          </div>
+          <div>
+            <Label>Agreement Date to Hire by HQ (Stakeholder)</Label>
+            <CustomSelect
+              value={form.agreementDateToHireByHQ}
+              onChange={(v) => set("agreementDateToHireByHQ", v)}
+              options={YES_NO_OPTIONS}
+              placeholder="Select"
+            />
+          </div>
+          <div>
+            <Label>FTE Joining Date</Label>
+            <input
+              type="date"
+              className={INPUT}
+              value={form.fteJoiningDate}
+              onKeyDown={blockKeyboard}
+              onChange={(e) => set("fteJoiningDate", e.target.value)}
+            />
+          </div>
+          <div>
+            <Label>Candidate Name</Label>
+            <input
+              type="text"
+              className={INPUT}
+              value={form.candidateName}
+              onChange={(e) => set("candidateName", e.target.value)}
+              placeholder="Enter candidate name"
+            />
+          </div>
+          <div>
+            <Label>Hiring Inline with HQ Requirement</Label>
+            <CustomSelect
+              value={form.hiringInlineWithHQRequirement}
+              onChange={(v) => set("hiringInlineWithHQRequirement", v)}
+              options={YES_NO_OPTIONS}
+              placeholder="Select"
+            />
           </div>
         </div>
       </div>

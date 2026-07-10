@@ -23,6 +23,14 @@ export function mapTransition(t: ApiTransition) {
     rag: (t.rag_status ?? "Green") as any,
     plannedStart: t.planned_start_date ?? "",
     plannedEnd: t.planned_end_date ?? "",
+    // ── New optional capacity / hiring fields ────────────────────────
+    fteReleaseDate:                  t.fte_release_date ?? "",
+    startDateAsPerRelease:           t.start_date_as_per_release ?? "",
+    agreementDateToHireByHQ:         t.agreement_date_to_hire_by_hq ?? "",
+    fteJoiningDate:                  t.fte_joining_date ?? "",
+    candidateName:                   t.candidate_name ?? "",
+    hiringInlineWithHQRequirement:   t.hiring_inline_with_hq_requirement ?? "",
+    // ────────────────────────────────────────────────────────────────
     cutoverDate: "",
     hypercareStart: "",
     hypercareEnd: "",
@@ -111,10 +119,6 @@ export function useTransitions({
     load();
   }, [load]);
 
-  // "Completed" = all 5 DOI stages have all workflows ticked
-  // Since we can't know that from the transition list alone, we use
-  // overall_status === "Cut Over" as a proxy, OR filter by current_doi = 5
-  // Best available signal: current_doi === 5 AND overall_status !== Hold/Cancelled
   const filtered = useMemo(() => {
     if (status !== "Completed") return transitions;
     return transitions.filter(
@@ -126,11 +130,7 @@ export function useTransitions({
     );
   }, [transitions, status]);
 
-  // Apply sort client-side (fast, no extra API call)
-  const sorted = useMemo(
-    () => sortTransitions(filtered, sort),
-    [filtered, sort]
-  );
+  const sorted   = useMemo(() => sortTransitions(filtered, sort), [filtered, sort]);
   const projects = useMemo(() => sorted.map(mapTransition), [sorted]);
 
   return { transitions: sorted, projects, loading, reload: load };

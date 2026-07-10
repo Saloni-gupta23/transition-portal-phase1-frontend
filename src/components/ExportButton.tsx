@@ -47,6 +47,14 @@ async function buildWorkbook(transitions: ApiTransition[]) {
     "Responsible SSC": t.owner_name ?? "",
     "Responsible HQ": t.responsible_hq_name ?? "",
     "Planned Start": fmtDate(t.planned_start_date),
+    "FTE Release Date": fmtDate(t.fte_release_date),
+    "Start Date as per Release": fmtDate(t.start_date_as_per_release),
+    "Agreement Date to Hire by HQ (Stakeholder)":
+      t.agreement_date_to_hire_by_hq ?? "",
+    "FTE Joining Date": fmtDate(t.fte_joining_date),
+    "Candidate Name": t.candidate_name ?? "",
+    "Hiring Inline with HQ Requirement":
+      t.hiring_inline_with_hq_requirement ?? "",
     "Planned End": fmtDate(t.planned_end_date),
     "Overall Status": t.overall_status ?? "",
     "RAG Status": t.rag_status ?? "",

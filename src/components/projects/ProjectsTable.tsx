@@ -134,7 +134,21 @@ export function ProjectsTable({
             <th className={`${TH}    w-[110px]`}>Resp. HQ</th>
             <th className={`${TH_CTR} w-[48px]`}>FTE</th>
             <th className={`${TH}    w-[110px]`}>Capacity</th>
-            <th className={`${TH_CTR} w-[100px]`}>Planned Start Date</th>
+            <th className={`${TH_CTR} w-[100px]`}>Planned Start</th>
+            <th className={`${TH_CTR} w-[100px]`}>FTE Release</th>
+            <th className={`${TH_CTR} w-[115px]`}>Start (per Release)</th>
+            <th className={`${TH_CTR} w-[90px]`}>
+              <span title="Agreement Date to Hire by HQ (Stakeholder)">
+                Agreement Date to Hire
+              </span>
+            </th>
+            <th className={`${TH_CTR} w-[100px]`}>FTE Joining</th>
+            <th className={`${TH}    w-[120px]`}>Candidate Name</th>
+            <th className={`${TH_CTR} w-[90px]`}>
+              <span title="Hiring Inline with HQ Requirement">
+                Hiring Inline w/ HQ
+              </span>
+            </th>
 
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
@@ -224,7 +238,7 @@ export function ProjectsTable({
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
-                colSpan={11 + expandedIndex}
+                colSpan={17 + expandedIndex}
                 className="px-3 py-1.5 text-[11px] text-muted-foreground"
               />
               <td

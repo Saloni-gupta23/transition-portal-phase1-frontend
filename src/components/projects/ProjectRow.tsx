@@ -19,16 +19,18 @@ const TD_CTR =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle text-center";
 
 const DOI_DATE_BG = "#e8f6f7";
-const DOI_WF_BG = "#f0fafa";
+const DOI_WF_BG   = "#f0fafa";
 
 function formatDate(value?: string | number | null) {
   if (value === undefined || value === null || value === "") return null;
-  const str = String(value);
-  const raw = str.includes("T") ? str.split("T")[0] : str;
+  const str   = String(value);
+  const raw   = str.includes("T") ? str.split("T")[0] : str;
   const parts = raw.split("-");
   if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0].slice(2)}`;
   return raw;
 }
+
+
 
 interface ProjectRowProps {
   project: Project;
@@ -118,15 +120,17 @@ export function ProjectRow({
   onSetDoiBadgeColor,
   onSetTransitionRag,
 }: ProjectRowProps) {
-  const plannedEnd = (project as any).plannedEnd as string | undefined;
-  const ragStatus = getTransitionRagStatus(project.id);
+  const p = project as any; // gives access to new fields mapped via mapTransition
+
+  const plannedEnd = p.plannedEnd as string | undefined;
+  const ragStatus  = getTransitionRagStatus(project.id);
   const isCancelled = project.overallStatus === "Cancelled";
 
   const getStageStartEnd = (stageKey: string) => {
     if (!activeStageData) return { start: null, end: null };
     const wps = activeStageData.workPackages;
     if (!wps.length) return { start: null, end: null };
-    const firstWf = getWorkflowDates(project.id, stageKey, wps[0].id);
+    const firstWf  = getWorkflowDates(project.id, stageKey, wps[0].id);
     const stageStart = firstWf.startDate || null;
     const endDates = wps
       .map((wp) => getWorkflowDates(project.id, stageKey, wp.id).endDate)
@@ -139,75 +143,48 @@ export function ProjectRow({
 
   return (
     <tr
-      className={`border-b border-border align-middle transition-colors hover:bg-muted/20 ${isCancelled ? "bg-red-50/40" : "bg-card"}`}
+      className={`border-b border-border align-middle transition-colors hover:bg-muted/20 ${
+        isCancelled ? "bg-red-50/40" : "bg-card"
+      }`}
     >
       {/* Index */}
       <td className={`${TD_CTR} font-medium text-muted-foreground`}>
         {index + 1}
       </td>
 
-      {/* Core fields */}
+      {/* ── Core fields ── */}
+      <ClickCell value={project.unit}          projectId={project.id} className={TD}     isViewer={isViewer} />
+      <ClickCell value={project.vertical}      projectId={project.id} className={TD}     isViewer={isViewer} />
+      <ClickCell value={project.serviceArea}   projectId={project.id} className={TD}     isViewer={isViewer} />
+      <ClickCell value={project.jobPosition}   projectId={project.id} className={TD}     isViewer={isViewer} />
+      <ClickCell value={project.responsibleSSC}projectId={project.id} className={TD}     isViewer={isViewer} />
+      <ClickCell value={project.responsibleHQ} projectId={project.id} className={TD}     isViewer={isViewer} />
+      <ClickCell value={project.requiredFTE}   projectId={project.id} className={TD_CTR} isViewer={isViewer} />
+      <ClickCell value={project.capacityType}  projectId={project.id} className={TD}     isViewer={isViewer} />
+
+      {/* Planned Start */}
       <ClickCell
-        value={project.unit}
-        projectId={project.id}
-        className={TD}
-        isViewer={isViewer}
-      />
-      <ClickCell
-        value={project.vertical}
-        projectId={project.id}
-        className={TD}
-        isViewer={isViewer}
-      />
-      <ClickCell
-        value={project.serviceArea}
-        projectId={project.id}
-        className={TD}
-        isViewer={isViewer}
-      />
-      <ClickCell
-        value={project.jobPosition}
-        projectId={project.id}
-        className={TD}
-        isViewer={isViewer}
-      />
-      <ClickCell
-        value={project.responsibleSSC}
-        projectId={project.id}
-        className={TD}
-        isViewer={isViewer}
-      />
-      <ClickCell
-        value={project.responsibleHQ}
-        projectId={project.id}
-        className={TD}
-        isViewer={isViewer}
-      />
-      <ClickCell
-        value={project.requiredFTE}
-        projectId={project.id}
-        className={TD_CTR}
-        isViewer={isViewer}
-      />
-      <ClickCell
-        value={project.capacityType}
-        projectId={project.id}
-        className={TD}
-        isViewer={isViewer}
-      />
-      <ClickCell
-        value={formatDate(project.plannedStart) ?? "—"}
+        value={formatDate(p.plannedStart) ?? "—"}
         projectId={project.id}
         className={TD_CTR}
         isViewer={isViewer}
       />
 
-      {/* DOI columns */}
+      {/* ── New optional capacity / hiring fields ──────────────────── */}
+      <ClickCell value={formatDate(p.fteReleaseDate)        ?? "—"} projectId={project.id} className={TD_CTR} isViewer={isViewer} />
+      <ClickCell value={formatDate(p.startDateAsPerRelease)  ?? "—"} projectId={project.id} className={TD_CTR} isViewer={isViewer} />
+      <ClickCell value={p.agreementDateToHireByHQ           || "—"}  projectId={project.id} className={TD_CTR} isViewer={isViewer} />
+      <ClickCell value={formatDate(p.fteJoiningDate)         ?? "—"} projectId={project.id} className={TD_CTR} isViewer={isViewer} />
+      <ClickCell value={p.candidateName                      || "—"}  projectId={project.id} className={TD_CTR} isViewer={isViewer} />
+      <ClickCell value={p.hiringInlineWithHQRequirement      || "—"}  projectId={project.id} className={TD_CTR} isViewer={isViewer} />
+      {/* ─────────────────────────────────────────────────────────── */}
+
+      {/* ── DOI columns ── */}
       {DOI_COLUMNS.map((stage, indexInLoop) => {
         const insertBeforeThis = expandedIndex === indexInLoop;
 
         return [
-          // ── Expanded DOI detail columns ────────────────────────────────
+          // ── Expanded DOI detail columns ──────────────────────────
           ...(insertBeforeThis && activeStage && activeStageData
             ? (() => {
                 const { start: stageStart, end: stageEnd } = getStageStartEnd(
@@ -284,14 +261,14 @@ export function ProjectRow({
               })()
             : []),
 
-          // ── DOI badge tick ─────────────────────────────────────────────
+          // ── DOI badge tick ────────────────────────────────────────
           <td
             key={`doi-${project.id}-${stage.key}`}
             className="border-r border-border px-1.5 py-3.5 text-center align-middle"
             onClick={(e) => e.stopPropagation()}
           >
             {(() => {
-              const stageDef = DOI_STAGES.find((s) => s.key === stage.key);
+              const stageDef       = DOI_STAGES.find((s) => s.key === stage.key);
               const stageWorkflows = stageDef?.workflows ?? [];
               const allTicked =
                 stageWorkflows.length > 0 &&

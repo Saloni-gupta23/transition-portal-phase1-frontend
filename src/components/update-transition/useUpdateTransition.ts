@@ -87,6 +87,14 @@ export function useUpdateTransition(transitionId: string) {
           plannedStart: fmtDate(transition.planned_start_date),
           plannedEnd: fmtDate(transition.planned_end_date),
           overallStatus: transition.overall_status ?? "",
+          fteReleaseDate: fmtDate(transition.fte_release_date),
+          startDateAsPerRelease: fmtDate(transition.start_date_as_per_release),
+          agreementDateToHireByHQ:
+            transition.agreement_date_to_hire_by_hq ?? "",
+          fteJoiningDate: fmtDate(transition.fte_joining_date),
+          candidateName: transition.candidate_name ?? "",
+          hiringInlineWithHQRequirement:
+            transition.hiring_inline_with_hq_requirement ?? "",
           responsibleSSCUserId:
             transition.responsible_tssc_user_id != null
               ? String(transition.responsible_tssc_user_id)
@@ -127,6 +135,14 @@ export function useUpdateTransition(transitionId: string) {
         planned_start_date: form.plannedStart || undefined,
         planned_end_date: form.plannedEnd || undefined,
         overall_status: form.overallStatus || undefined,
+        fte_release_date: form.fteReleaseDate || undefined,
+        start_date_as_per_release: form.startDateAsPerRelease || undefined,
+        agreement_date_to_hire_by_hq:
+          form.agreementDateToHireByHQ || undefined,
+        fte_joining_date: form.fteJoiningDate || undefined,
+        candidate_name: form.candidateName || undefined,
+        hiring_inline_with_hq_requirement:
+          form.hiringInlineWithHQRequirement || undefined,
         responsible_tssc_user_id: form.responsibleSSCUserId
           ? Number(form.responsibleSSCUserId)
           : undefined,

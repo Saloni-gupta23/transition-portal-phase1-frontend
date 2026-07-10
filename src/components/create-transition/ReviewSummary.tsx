@@ -88,6 +88,21 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
         <Row label="Planned Start" value={form.plannedStart} />
         <Row label="Planned End" value={form.plannedEnd} />
         <Row label="Overall Status" value={form.overallStatus} />
+        <Row label="FTE Release Date" value={form.fteReleaseDate} />
+        <Row
+          label="Start Date as per Release"
+          value={form.startDateAsPerRelease}
+        />
+        <Row
+          label="Agreement Date to Hire by HQ"
+          value={form.agreementDateToHireByHQ}
+        />
+        <Row label="FTE Joining Date" value={form.fteJoiningDate} />
+        <Row label="Candidate Name" value={form.candidateName} />
+        <Row
+          label="Hiring Inline with HQ Req."
+          value={form.hiringInlineWithHQRequirement}
+        />
       </SectionCard>
 
       <SectionCard title="Team">
