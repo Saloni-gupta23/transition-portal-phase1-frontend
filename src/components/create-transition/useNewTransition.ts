@@ -42,7 +42,7 @@ export function useNewTransition() {
   // Typed field setter
   const set = <K extends keyof NewTransitionForm>(
     key: K,
-    val: NewTransitionForm[K]
+    val: NewTransitionForm[K],
   ) => setForm((f) => ({ ...f, [key]: val }));
 
   const next = () => setStep((s) => Math.min(s + 1, 2));
@@ -64,6 +64,13 @@ export function useNewTransition() {
         planned_start_date: form.plannedStart || undefined,
         planned_end_date: form.plannedEnd || undefined,
         overall_status: form.overallStatus || "Yet to Start",
+        // fte_release_date / start_date_as_per_release /
+        // agreement_date_to_hire_by_hq were collected by DetailsStep but never
+        // put in the payload, so the user filled them in and the data was
+        // silently dropped.
+        fte_release_date: form.fteReleaseDate || undefined,
+        start_date_as_per_release: form.startDateAsPerRelease || undefined,
+        agreement_date_to_hire_by_hq: form.agreementDateToHireByHQ || undefined,
         fte_joining_date: form.fteJoiningDate || undefined,
         candidate_name: form.candidateName || undefined,
         hiring_inline_with_hq_requirement:
@@ -78,7 +85,7 @@ export function useNewTransition() {
       nav({ to: "/projects" });
     } catch (err: unknown) {
       setSubmitError(
-        err instanceof Error ? err.message : "Failed to create transition."
+        err instanceof Error ? err.message : "Failed to create transition.",
       );
       setSubmitting(false);
     }

@@ -15,6 +15,7 @@ export const Route = createFileRoute("/_app/settings")({
 function SettingsPage() {
   const { user, logout, resetPassword } = useAuth();
   const navigate = useNavigate();
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,23 +27,33 @@ function SettingsPage() {
     e.preventDefault();
     setError("");
     setSuccess(false);
+    if (!currentPassword) {
+      setError("Please enter your current password.");
+      return;
+    }
     if (newPassword !== confirm) {
       setError("Passwords do not match.");
       return;
     }
+    // Mirrors the server-side rule in authController.validatePassword.
     if (newPassword.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
     }
+    if (!/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setError("Password must contain at least one letter and one number.");
+      return;
+    }
     setLoading(true);
     try {
-      await resetPassword(newPassword);
+      await resetPassword(currentPassword, newPassword);
       setSuccess(true);
+      setCurrentPassword("");
       setNewPassword("");
       setConfirm("");
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : "Failed to reset password."
+        err instanceof Error ? err.message : "Failed to reset password.",
       );
     } finally {
       setLoading(false);
@@ -70,8 +81,16 @@ function SettingsPage() {
       {user?.mustResetPassword && (
         <div className="flex items-start gap-3 rounded-xl border border-rag-amber/30 bg-rag-amber/10 px-4 py-3 text-sm text-yellow-700 dark:text-yellow-400">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rag-amber" />
-          You are using a temporary password. Please set a new password below
-          before continuing.
+          <div>
+            <p className="font-semibold">
+              Set a new password to unlock the portal.
+            </p>
+            <p className="mt-0.5">
+              You are still on the temporary password, so the dashboard,
+              transitions and DOI pages will stay empty until you change it.
+              Enter your temporary password as the current password below.
+            </p>
+          </div>
         </div>
       )}
 
@@ -122,6 +141,22 @@ function SettingsPage() {
             subtitle="Set a new password for your account"
           />
           <form onSubmit={handleReset} className="space-y-4 px-5 pb-5">
+            {/* The API now requires proof of possession — a stolen token used
+                to be enough to take over the account. */}
+            <div>
+              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Current Password <span className="text-rag-red">*</span>
+              </label>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+                placeholder="Your current password"
+                className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+              />
+            </div>
             <div>
               <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 New Password <span className="text-rag-red">*</span>

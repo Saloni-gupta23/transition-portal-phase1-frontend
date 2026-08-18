@@ -30,7 +30,7 @@ export function StepIndicator({ current }: StepIndicatorProps) {
                   done && "bg-rag-green text-white",
                   active &&
                     "bg-brand text-brand-foreground shadow-elevated scale-110",
-                  upcoming && "bg-muted text-muted-foreground"
+                  upcoming && "bg-muted text-muted-foreground",
                 )}
               >
                 {done ? <Check className="h-4 w-4" /> : i + 1}
@@ -38,7 +38,7 @@ export function StepIndicator({ current }: StepIndicatorProps) {
               <span
                 className={cn(
                   "hidden text-[10px] font-medium text-center leading-tight md:block",
-                  active ? "text-foreground" : "text-muted-foreground"
+                  active ? "text-foreground" : "text-muted-foreground",
                 )}
               >
                 {step.label}
@@ -50,7 +50,7 @@ export function StepIndicator({ current }: StepIndicatorProps) {
               <div
                 className={cn(
                   "h-px flex-1 mx-1 mb-4 rounded-full transition-colors duration-300",
-                  done ? "bg-rag-green" : "bg-border"
+                  done ? "bg-rag-green" : "bg-border",
                 )}
               />
             )}

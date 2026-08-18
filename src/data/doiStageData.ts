@@ -236,7 +236,7 @@ export const DOI_STAGE_PAGES: DOIStagePageData[] = [
 ];
 
 export function getStagePageData(
-  stageKey: string
+  stageKey: string,
 ): DOIStagePageData | undefined {
   return DOI_STAGE_PAGES.find((s) => s.stageKey === stageKey);
 }
@@ -257,7 +257,7 @@ export interface DOIStageFormData {
 
 export function loadStageData(
   projectId: string,
-  stageKey: string
+  stageKey: string,
 ): DOIStageFormData | null {
   if (typeof window === "undefined") return null;
   try {
@@ -272,19 +272,19 @@ export function loadStageData(
 export function saveStageData(
   projectId: string,
   stageKey: string,
-  data: DOIStageFormData
+  data: DOIStageFormData,
 ): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(
     doiStorageKey(projectId, stageKey),
-    JSON.stringify(data)
+    JSON.stringify(data),
   );
 }
 
 /** Returns completion % (0-100) for a given stage based on stored data */
 export function getStageCompletion(
   projectId: string,
-  stageKey: string
+  stageKey: string,
 ): number {
   const stagePage = getStagePageData(stageKey);
   if (!stagePage) return 0;

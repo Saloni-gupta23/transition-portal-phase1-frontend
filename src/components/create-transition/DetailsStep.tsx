@@ -16,7 +16,9 @@ const INPUT_ERROR =
 
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
-const YES_NO_OPTIONS = ["Yes", "TBD"];
+// Matches YES_NO_TBD in the backend's utils/constants.js. "No" was
+// missing here while the column comment documented it.
+const YES_NO_OPTIONS = ["Yes", "No", "TBD"];
 
 function Label({
   children,
@@ -61,7 +63,7 @@ export interface DetailsStepErrors {
 }
 
 export function validateDetailsStep(
-  form: NewTransitionForm
+  form: NewTransitionForm,
 ): DetailsStepErrors {
   const errors: DetailsStepErrors = {};
   if (!form.sscType) errors.sscType = "Function is required.";
@@ -79,7 +81,7 @@ interface DetailsStepProps {
   form: NewTransitionForm;
   set: <K extends keyof NewTransitionForm>(
     key: K,
-    val: NewTransitionForm[K]
+    val: NewTransitionForm[K],
   ) => void;
   options: DropdownOptions | null;
   users: ApiUser[];
@@ -103,9 +105,7 @@ export function DetailsStep({
   const serviceAreaOptions = useMemo(() => {
     if (!ssc) return [];
     if (ssc === "TSSC" && form.vertical) {
-      const byVertical = (options as any)?.serviceAreasByTSSCVertical?.[
-        form.vertical
-      ];
+      const byVertical = options?.serviceAreasByTSSCVertical?.[form.vertical];
       if (byVertical?.length) return byVertical;
       return [];
     }
@@ -246,7 +246,12 @@ export function DetailsStep({
             <CustomSelect
               value={form.overallStatus}
               onChange={(v) => set("overallStatus", v)}
-              options={options?.overallStatuses ?? []}
+              // Creation is limited to the pre-cutover statuses; the full
+              // list (Cut Over / Inactive / Cancelled) is only reachable from
+              // the update form and the dashboard status dot.
+              options={
+                options?.creatableStatuses ?? options?.overallStatuses ?? []
+              }
               placeholder="Select status"
             />
             <FieldError message={errors.overallStatus} />
@@ -322,7 +327,7 @@ export function DetailsStep({
               value={
                 form.responsibleSSCUserId
                   ? (users.find(
-                      (u) => u.id === Number(form.responsibleSSCUserId)
+                      (u) => u.id === Number(form.responsibleSSCUserId),
                     )?.full_name ?? form.responsibleSSCName)
                   : form.responsibleSSCName
               }

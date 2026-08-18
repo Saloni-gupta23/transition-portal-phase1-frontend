@@ -10,6 +10,7 @@ export function useOnHoldTransitions() {
   const [loading, setLoading] = useState(true);
   const [activating, setActivating] = useState<number | null>(null);
   const [archiving, setArchiving] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -27,27 +28,42 @@ export function useOnHoldTransitions() {
     load();
   }, [load]);
 
-  const activate = useCallback(async (id: number) => {
-    setActivating(id);
-    try {
-      await transitionService.changeStatus(id, "Yet to Start");
-      // Clear the gantt RAG so the dot resets to white (not yellow anymore)
-      await transitionService.setGanttRag(id, null);
-      setTransitions((prev) => prev.filter((t) => t.id !== id));
-    } catch (e) {
-      console.error("Failed to activate transition", e);
-    } finally {
-      setActivating(null);
-    }
-  }, []);
+  const activate = useCallback(
+    async (id: number) => {
+      setActivating(id);
+      setError(null);
+      try {
+        await transitionService.changeStatus(id, "Yet to Start");
+        // Clear the gantt RAG so the dot resets to white (not yellow anymore)
+        await transitionService.setGanttRag(id, null);
+        setTransitions((prev) => prev.filter((t) => t.id !== id));
+      } catch (e) {
+        // These are two separate writes. If the status change succeeded but the
+        // RAG reset did not, the row is now half-updated — reload rather than
+        // leaving the list showing stale state with no indication of failure.
+        console.error("Failed to activate transition", e);
+        setError(
+          e instanceof Error ? e.message : "Failed to activate transition.",
+        );
+        await load();
+      } finally {
+        setActivating(null);
+      }
+    },
+    [load],
+  );
 
   const archive = useCallback(async (id: number) => {
     setArchiving(id);
+    setError(null);
     try {
       await transitionService.archive(id);
       setTransitions((prev) => prev.filter((t) => t.id !== id));
     } catch (e) {
       console.error("Failed to archive transition", e);
+      setError(
+        e instanceof Error ? e.message : "Failed to archive transition.",
+      );
     } finally {
       setArchiving(null);
     }
@@ -56,6 +72,7 @@ export function useOnHoldTransitions() {
   return {
     transitions,
     loading,
+    error,
     activating,
     archiving,
     reload: load,

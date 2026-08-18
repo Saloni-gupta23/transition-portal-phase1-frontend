@@ -1,8 +1,11 @@
 // components/projects/TickCell.tsx
 import { useState, useRef, useEffect } from "react";
-import { RagColorPopup, TICK_COLORS, type RagValue } from "./RagColorPopup";
-
-const DEFAULT_TICK = { bg: "white", border: "#0a7c86", tickColor: "#0a7c86" };
+import {
+  RagColorPopup,
+  TICK_COLORS,
+  EMPTY_TICK,
+  type RagValue,
+} from "./RagColorPopup";
 
 function useRagPopup() {
   const [open, setOpen] = useState(false);
@@ -43,9 +46,9 @@ function useRagPopup() {
 function coloredCircle(color: RagValue) {
   const colors = color ? TICK_COLORS[color] : null;
   return {
-    bg: colors?.bg ?? DEFAULT_TICK.bg,
-    border: colors?.border ?? DEFAULT_TICK.border,
-    tick: colors ? "white" : DEFAULT_TICK.tickColor,
+    bg: colors?.bg ?? EMPTY_TICK.bg,
+    border: colors?.border ?? EMPTY_TICK.border,
+    tick: colors ? "white" : EMPTY_TICK.tickColor,
   };
 }
 
@@ -121,6 +124,12 @@ interface WorkflowCellProps {
   checked: boolean;
   tickColor: RagValue;
   editable: boolean;
+  /**
+   * The workflow has both a start and an end date. Dated-but-unticked
+   * workflows are colourable too — waiting for the DOI page checkbox meant a
+   * workflow that was plainly under way could not be marked at risk.
+   */
+  hasDates?: boolean;
   onSetColor?: (color: RagValue) => void;
 }
 
@@ -128,14 +137,19 @@ export function WorkflowCell({
   checked,
   tickColor,
   editable,
+  hasDates = false,
   onSetColor,
 }: WorkflowCellProps) {
   const { open, setOpen, popupPos, buttonRef, popupRef, openPopup } =
     useRagPopup();
 
-  if (!checked) {
+  // Nothing planned yet — no dates and not ticked, so there is no status to give.
+  if (!checked && !hasDates) {
     return (
-      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-border/40 bg-white/60" />
+      <span
+        className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-border/40 bg-white/60"
+        title="No dates set yet"
+      />
     );
   }
 
@@ -148,8 +162,11 @@ export function WorkflowCell({
         border: `2px solid ${border}`,
         color: tick,
       }}
+      title={checked ? "Complete" : "Dates set — not yet complete"}
     >
-      ✓
+      {/* The check mark tracks completion, not colour, so a dated-but-unfinished
+          workflow can carry a status without claiming to be done. */}
+      {checked ? "✓" : ""}
     </span>
   );
 

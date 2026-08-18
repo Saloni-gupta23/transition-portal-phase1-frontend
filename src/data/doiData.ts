@@ -38,7 +38,7 @@ export const DOI_STAGES: DOIStage[] = [
       {
         id: 1,
         label:
-          "Service demand defined, described and integrated into 5Y plan of SSC.",
+          "Service demand defined and described and integrated into 5Y plan of SSC.",
       },
     ],
     nextStage: "budget",

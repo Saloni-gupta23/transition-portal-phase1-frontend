@@ -85,7 +85,7 @@ function ProjectDetail() {
 
   const saveLogs = async (
     field: "results_text" | "next_steps_text" | "critical_points_text",
-    logs: LogEntry[]
+    logs: LogEntry[],
   ) => {
     const serialized = serializeLogs(logs);
     await transitionService.update(transition.id, { [field]: serialized });

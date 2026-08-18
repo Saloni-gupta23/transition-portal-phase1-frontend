@@ -28,7 +28,7 @@ function formatTooltipDate(dateStr: string | null | undefined): string {
  */
 function startOffset(
   dateStr: string | null | undefined,
-  cellWidth: number
+  cellWidth: number,
 ): number {
   if (!dateStr) return 0;
   const clean = dateStr.split("T")[0];
@@ -44,7 +44,7 @@ function startOffset(
  */
 function endOffset(
   dateStr: string | null | undefined,
-  cellWidth: number
+  cellWidth: number,
 ): number {
   if (!dateStr) return 0;
   const clean = dateStr.split("T")[0];
@@ -191,7 +191,14 @@ function BarTriangle({
         lineHeight: 0,
       }}
     >
-      <svg width="13" height="13" viewBox="0 0 12 12" title={title}>
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 12 12"
+        role="img"
+        aria-label={title}
+      >
+        <title>{title}</title>
         <polygon points="6,1 11,11 1,11" fill={color} />
       </svg>
     </div>

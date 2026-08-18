@@ -1,8 +1,11 @@
 // components/doi-stage-matrix/MatrixTable.tsx
+import { AlertCircle } from "lucide-react";
 import type { ApiDOIStage } from "@/services/doiService";
 import type { StageDraft, WorkflowDraft } from "./types";
 import { DATE_INPUT_CLS } from "./types";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DATE_RANGE_MESSAGE, isEndBeforeStart } from "@/lib/dateRange";
+import { warnInvalidDateRange } from "@/lib/dateWarning";
 
 const TEAL = "#0a7c86";
 const TEAL_DARK = "#005f68";
@@ -10,6 +13,10 @@ const BLUE = "#dbe9f8";
 const BORDER = "#1f2937";
 
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
+
+const DATE_INPUT_ERROR_CLS =
+  "h-8 w-full rounded border border-rag-red bg-rag-red/5 px-2 text-[11px] outline-none " +
+  "focus:border-rag-red disabled:opacity-40 disabled:cursor-not-allowed";
 
 interface MatrixTableProps {
   stageNo: number;
@@ -23,7 +30,7 @@ interface MatrixTableProps {
   onWfField: (
     seq: number,
     field: keyof WorkflowDraft,
-    val: string | boolean
+    val: string | boolean,
   ) => void;
 }
 
@@ -38,6 +45,8 @@ export function MatrixTable({
   onStageEndChange,
   onWfField,
 }: MatrixTableProps) {
+  const stageRangeInvalid = isEndBeforeStart(draft.start_date, draft.end_date);
+
   return (
     // overflow-x-auto here so the table scrolls horizontally inside the modal
     <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white shadow-sm">
@@ -149,6 +158,12 @@ export function MatrixTable({
                   Max: {nextStageStart}
                 </div>
               )}
+              {stageRangeInvalid && (
+                <div className="mt-1 flex max-w-[160px] items-start gap-1 text-[10px] leading-tight text-white">
+                  <AlertCircle className="mt-px h-3 w-3 shrink-0" />
+                  <span>Stage ends before it starts.</span>
+                </div>
+              )}
             </td>
 
             {/* Per-workflow: checkbox + start/end on one line */}
@@ -158,6 +173,12 @@ export function MatrixTable({
                 end_date: "",
                 is_completed: false,
               };
+              // Changing the start past an existing end used to wipe the end
+              // date without telling anyone. Keep the value and flag it.
+              const invalidRange = isEndBeforeStart(
+                wfd.start_date,
+                wfd.end_date,
+              );
               return (
                 <td
                   key={wf.workflow_seq}
@@ -177,7 +198,7 @@ export function MatrixTable({
                           onWfField(
                             wf.workflow_seq,
                             "is_completed",
-                            !(wfd?.is_completed ?? false)
+                            !(wfd?.is_completed ?? false),
                           )
                         }
                       />
@@ -201,10 +222,16 @@ export function MatrixTable({
                       onChange={(e) => {
                         const v = e.target.value;
                         onWfField(wf.workflow_seq, "start_date", v);
-                        if (wfd.end_date && v > wfd.end_date)
-                          onWfField(wf.workflow_seq, "end_date", "");
+                        warnInvalidDateRange(
+                          v,
+                          wfd.end_date,
+                          wf.workflow_label,
+                        );
                       }}
-                      className={DATE_INPUT_CLS}
+                      className={
+                        invalidRange ? DATE_INPUT_ERROR_CLS : DATE_INPUT_CLS
+                      }
+                      aria-invalid={invalidRange}
                     />
                     <span className="w-6 shrink-0 text-[10px] font-medium text-muted-foreground">
                       End
@@ -215,12 +242,28 @@ export function MatrixTable({
                       min={wfd.start_date || undefined}
                       disabled={!editable || !wfd.start_date}
                       onKeyDown={blockKeyboard}
-                      onChange={(e) =>
-                        onWfField(wf.workflow_seq, "end_date", e.target.value)
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        onWfField(wf.workflow_seq, "end_date", v);
+                        warnInvalidDateRange(
+                          wfd.start_date,
+                          v,
+                          wf.workflow_label,
+                        );
+                      }}
+                      className={
+                        invalidRange ? DATE_INPUT_ERROR_CLS : DATE_INPUT_CLS
                       }
-                      className={DATE_INPUT_CLS}
+                      aria-invalid={invalidRange}
                     />
                   </div>
+
+                  {invalidRange && (
+                    <p className="mt-1 flex items-start gap-1 text-[10px] leading-tight text-rag-red">
+                      <AlertCircle className="mt-px h-3 w-3 shrink-0" />
+                      {DATE_RANGE_MESSAGE}
+                    </p>
+                  )}
                 </td>
               );
             })}

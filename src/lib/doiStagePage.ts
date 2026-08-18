@@ -27,7 +27,7 @@ export function buildDOIStageFormData(args: {
 
 export function getCompletionPct(
   checked: Record<number, boolean>,
-  totalItems: number
+  totalItems: number,
 ) {
   const checkedCount = Object.values(checked).filter(Boolean).length;
   return {

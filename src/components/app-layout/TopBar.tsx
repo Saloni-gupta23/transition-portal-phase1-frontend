@@ -20,7 +20,11 @@ export function TopBar({ user, pageLabel, onLogout }: TopBarProps) {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
-    navigate({ to: "/projects", search: { q: searchQuery.trim() } as any });
+    // Merge rather than replace, so searching does not clear sscType.
+    navigate({
+      to: "/projects",
+      search: (prev) => ({ ...prev, q: searchQuery.trim() }),
+    });
   };
 
   const roleLabel = user ? (ROLE_LABEL[user.role] ?? user.role) : "";

@@ -93,7 +93,7 @@ export function DOIStageHeader({
             <div
               className={cn(
                 "mb-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                softColor
+                softColor,
               )}
             >
               <StageIcon className="h-3 w-3" />
@@ -113,7 +113,7 @@ export function DOIStageHeader({
                 <div
                   className={cn(
                     "h-full rounded-full bg-gradient-to-r transition-all duration-700",
-                    accentGradient
+                    accentGradient,
                   )}
                   style={{ width: `${completionPct}%` }}
                 />

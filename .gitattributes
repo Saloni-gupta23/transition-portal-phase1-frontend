@@ -1,0 +1,12 @@
+# The repo has CRLF line endings on disk with no normalisation, which made
+# Prettier report ~21,700 "Delete ␍" errors and rendered `npm run lint` unusable.
+# Normalise to LF in the repository; Git checks out the platform default.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary

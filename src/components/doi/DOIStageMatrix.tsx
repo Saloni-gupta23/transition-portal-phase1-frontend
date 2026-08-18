@@ -1,15 +1,19 @@
 // components/doi/DOIStageMatrix.tsx
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { toast } from "sonner";
 import { DOI_STAGES } from "@/data/doiData";
 import type { ApiDOIStage } from "@/services/doiService";
 import { MatrixTable } from "../doi-stage-matrix/MatrixTable";
 import { ActionBar } from "../doi-stage-matrix/ActionBar";
 import { buildInitialDraft, isDraftComplete } from "../doi-stage-matrix/utils";
 import type { WorkflowDraft } from "../doi-stage-matrix/types";
+import { isEndBeforeStart } from "@/lib/dateRange";
+
+/** Stable identity for the empty case. */
+const EMPTY_WORKFLOWS: ApiDOIStage["workflows"] = [];
 
 interface DOIStageMatrixProps {
-  project: any;
   stageKey: string;
   apiStage: ApiDOIStage | undefined;
   editable: boolean;
@@ -20,12 +24,11 @@ interface DOIStageMatrixProps {
   onUpdateWorkflowDates: (
     seq: number,
     start: string,
-    end: string
+    end: string,
   ) => Promise<void>;
 }
 
 export function DOIStageMatrix({
-  project,
   stageKey,
   apiStage,
   editable,
@@ -36,7 +39,13 @@ export function DOIStageMatrix({
   onUpdateWorkflowDates,
 }: DOIStageMatrixProps) {
   const stage = DOI_STAGES.find((s) => s.key === stageKey);
-  const workflows = apiStage?.workflows ?? [];
+  // Memoised: `apiStage?.workflows ?? []` produced a new array identity on
+  // every render whenever apiStage was undefined, which invalidated the
+  // useCallback that depends on it each time.
+  const workflows = useMemo(
+    () => apiStage?.workflows ?? EMPTY_WORKFLOWS,
+    [apiStage?.workflows],
+  );
 
   // ── Draft state ───────────────────────────────────────────────────────────
   const [draft, setDraft] = useState(() => buildInitialDraft(apiStage));
@@ -59,10 +68,30 @@ export function DOIStageMatrix({
 
   const setStageEnd = (v: string) => setDraft((d) => ({ ...d, end_date: v }));
 
+  // ── Date validation ───────────────────────────────────────────────────────
+  // Every one of these PATCHes is rejected by the API with "end_date cannot be
+  // before start_date", and the failure used to reach only the console.
+  const dateError = useMemo(() => {
+    if (isEndBeforeStart(draft.start_date, draft.end_date)) {
+      return "The stage end date is before its start date.";
+    }
+    const bad = workflows.filter((wf) => {
+      const wfd = draft.workflows[wf.workflow_seq];
+      return wfd && isEndBeforeStart(wfd.start_date, wfd.end_date);
+    });
+    if (bad.length === 1) {
+      return `"${bad[0].workflow_label}" has an end date before its start date.`;
+    }
+    if (bad.length > 1) {
+      return `${bad.length} workflows have an end date before their start date.`;
+    }
+    return "";
+  }, [draft, workflows]);
+
   const setWfField = (
     seq: number,
     field: keyof WorkflowDraft,
-    val: string | boolean
+    val: string | boolean,
   ) =>
     setDraft((d) => ({
       ...d,
@@ -81,7 +110,7 @@ export function DOIStageMatrix({
       await onUpdateWorkflowDates(
         wf.workflow_seq,
         wfd.start_date,
-        wfd.end_date
+        wfd.end_date,
       );
       if (wfd.is_completed !== wf.is_completed) {
         onToggle(wf.workflow_seq, wf.is_completed);
@@ -94,25 +123,42 @@ export function DOIStageMatrix({
     setTimeout(() => setSavedAnim(false), 2000);
   };
 
+  /** A save that failed reaches the user, not just the console. */
+  const reportFailure = (title: string, e: unknown) => {
+    console.error(title, e);
+    toast.error(title, {
+      description:
+        e instanceof Error ? e.message : "Please try again in a moment.",
+    });
+  };
+
   const handleSave = async () => {
+    if (dateError) {
+      toast.warning(dateError, { id: "doi-stage-dates" });
+      return;
+    }
     setSaving(true);
     try {
       await persistDraft();
       flashSaved();
     } catch (e) {
-      console.error("Save failed", e);
+      reportFailure("Could not save this stage", e);
     } finally {
       setSaving(false);
     }
   };
 
   const handleMarkComplete = async () => {
+    if (dateError) {
+      toast.warning(dateError, { id: "doi-stage-dates" });
+      return;
+    }
     setCompleting(true);
     try {
       await persistDraft();
       flashSaved();
     } catch (e) {
-      console.error("Mark complete failed", e);
+      reportFailure("Could not mark this stage complete", e);
     } finally {
       setCompleting(false);
     }
@@ -140,6 +186,7 @@ export function DOIStageMatrix({
           completing={completing}
           savedAnim={savedAnim}
           canMarkComplete={isDraftComplete(draft)}
+          error={dateError}
           onSave={handleSave}
           onMarkComplete={handleMarkComplete}
         />

@@ -31,7 +31,7 @@ function fmtDate(d: string | null | undefined): string {
   }
 }
 
-async function buildWorkbook(transitions: ApiTransition[]) {
+export async function buildWorkbook(transitions: ApiTransition[]) {
   const wb = XLSX.utils.book_new();
 
   const masterRows = transitions.map((t, i) => ({
@@ -72,9 +72,23 @@ async function buildWorkbook(transitions: ApiTransition[]) {
   const doiRows: Record<string, string | number>[] = [];
   const wfRows: Record<string, string | number>[] = [];
 
-  for (const t of transitions) {
-    try {
-      const stages = await doiService.getAllStages(t.id);
+  // Fetched in parallel instead of one awaited round trip per transition, and
+  // failures are collected rather than silently dropped — the old
+  // `catch { /* skip */ }` produced a partial workbook with no warning.
+  const failed: string[] = [];
+  const stagesByTransition = await Promise.all(
+    transitions.map(async (t) => {
+      try {
+        return { t, stages: await doiService.getAllStages(t.id) };
+      } catch {
+        failed.push(t.transition_code || String(t.id));
+        return { t, stages: null };
+      }
+    }),
+  );
+
+  for (const { t, stages } of stagesByTransition) {
+    if (stages) {
       for (const stage of stages) {
         const total = stage.workflows.length;
         const done = stage.workflows.filter((w) => w.is_completed).length;
@@ -104,33 +118,31 @@ async function buildWorkbook(transitions: ApiTransition[]) {
           });
         }
       }
-    } catch {
-      /* skip */
     }
   }
 
   const ws2 = XLSX.utils.json_to_sheet(
-    doiRows.length ? doiRows : [{ Note: "No DOI data" }]
+    doiRows.length ? doiRows : [{ Note: "No DOI data" }],
   );
   autoWidth(ws2, doiRows);
   XLSX.utils.book_append_sheet(wb, ws2, "DOI Progress");
 
   const ws3 = XLSX.utils.json_to_sheet(
-    wfRows.length ? wfRows : [{ Note: "No workflow data" }]
+    wfRows.length ? wfRows : [{ Note: "No workflow data" }],
   );
   autoWidth(ws3, wfRows);
   XLSX.utils.book_append_sheet(wb, ws3, "Workflow Detail");
 
-  return wb;
+  return { wb, failed };
 }
 
-function autoWidth(ws: XLSX.WorkSheet, rows: Record<string, any>[]) {
+function autoWidth(ws: XLSX.WorkSheet, rows: Record<string, unknown>[]) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);
   ws["!cols"] = headers.map((h) => ({
     wch: Math.min(
       Math.max(h.length, ...rows.map((r) => String(r[h] ?? "").length)) + 2,
-      60
+      60,
     ),
   }));
 }
@@ -191,14 +203,20 @@ export function ExportButton({
       const transitions = singleTransition
         ? [singleTransition]
         : await transitionService.getAll(buildFilters());
-      const wb = await buildWorkbook(transitions);
+      const { wb, failed } = await buildWorkbook(transitions);
       const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
       const fileName = singleTransition
         ? `${singleTransition.transition_code}_${new Date().toISOString().split("T")[0]}.xlsx`
         : `PxC_Transitions${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
       XLSX.writeFile(wb, fileName);
+      if (failed.length) {
+        alert(
+          `Exported, but DOI data could not be loaded for: ${failed.join(", ")}`,
+        );
+      }
     } catch (e) {
       console.error("Export failed", e);
+      alert("Export failed. Please try again.");
     } finally {
       setLoadingActive(false);
     }
@@ -212,12 +230,18 @@ export function ExportButton({
         alert("No archived transitions found.");
         return;
       }
-      const wb = await buildWorkbook(transitions);
+      const { wb, failed } = await buildWorkbook(transitions);
       const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
       const fileName = `PxC_Archived_Transitions${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
       XLSX.writeFile(wb, fileName);
+      if (failed.length) {
+        alert(
+          `Exported, but DOI data could not be loaded for: ${failed.join(", ")}`,
+        );
+      }
     } catch (e) {
       console.error("Archived export failed", e);
+      alert("Export failed. Please try again.");
     } finally {
       setLoadingArchived(false);
     }

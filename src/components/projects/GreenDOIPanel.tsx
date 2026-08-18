@@ -37,7 +37,7 @@ interface TransitionDOISummary {
 
 function buildSummaries(
   projects: Project[],
-  doiStagesCache: Record<number, ApiDOIStage[]>
+  doiStagesCache: Record<number, ApiDOIStage[]>,
 ): TransitionDOISummary[] {
   return projects.map((project) => {
     const apiId = Number(project.id);
@@ -57,7 +57,7 @@ function buildSummaries(
 
       const wfs = stage?.workflows ?? [];
       const green = wfs.filter(
-        (w) => (w.tick_color as RagValue) === "green"
+        (w) => (w.tick_color as RagValue) === "green",
       ).length;
       workflowCounts[stageKey] = { green, total: wfs.length };
       greenWorkflowCount += green;
@@ -120,7 +120,7 @@ interface GreenDOIPanelProps {
   onClose: () => void;
   projects: Project[];
   doiStagesCache: Record<number, ApiDOIStage[]>;
-  anchorRef: React.RefObject<HTMLButtonElement>;
+  anchorRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 export function GreenDOIPanel({
@@ -170,7 +170,11 @@ export function GreenDOIPanel({
     const maxH = Math.min(PANEL_H, vpH - top - 8);
 
     setPanelPos({ top, left, maxH });
-  }, [open]); // ← only fires when open changes, NOT when mode changes
+    // Position is captured once per open. `anchorRef` is a ref, so its identity
+    // is stable and it is deliberately not a dependency — re-running on mode
+    // toggle would re-measure an anchor that has since been unmounted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -180,7 +184,7 @@ export function GreenDOIPanel({
     };
     const t = setTimeout(
       () => document.addEventListener("mousedown", handler),
-      50
+      50,
     );
     return () => {
       clearTimeout(t);
@@ -205,14 +209,14 @@ export function GreenDOIPanel({
   const sorted = [...summaries].sort((a, b) =>
     mode === "doi"
       ? b.greenDOICount - a.greenDOICount
-      : b.greenWorkflowCount - a.greenWorkflowCount
+      : b.greenWorkflowCount - a.greenWorkflowCount,
   );
 
   const totalGreenDOI = summaries.reduce((s, t) => s + t.greenDOICount, 0);
   const totalDOI = summaries.length * 5;
   const totalGreenWorkflow = summaries.reduce(
     (s, t) => s + t.greenWorkflowCount,
-    0
+    0,
   );
   const totalWorkflow = summaries.reduce((s, t) => s + t.totalWorkflowCount, 0);
 
@@ -258,7 +262,7 @@ export function GreenDOIPanel({
               "flex flex-1 items-center gap-3 rounded-xl border px-3 py-2 transition-all duration-150",
               mode === "doi"
                 ? "border-rag-green/50 bg-rag-green/15"
-                : "border-white/10 bg-white/5 hover:bg-white/10"
+                : "border-white/10 bg-white/5 hover:bg-white/10",
             )}
           >
             <div className="flex flex-col items-start">
@@ -293,7 +297,7 @@ export function GreenDOIPanel({
               "flex flex-1 items-center gap-3 rounded-xl border px-3 py-2 transition-all duration-150",
               mode === "workflow"
                 ? "border-rag-green/50 bg-rag-green/15"
-                : "border-white/10 bg-white/5 hover:bg-white/10"
+                : "border-white/10 bg-white/5 hover:bg-white/10",
             )}
           >
             <div className="flex flex-col items-start">
@@ -355,7 +359,7 @@ export function GreenDOIPanel({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold text-muted-foreground tabular-nums shrink-0">
-                      {(project as any).transition_code ?? `#${project.id}`}
+                      {project.transitionCode || `#${project.id}`}
                     </span>
                     <span className="truncate text-[12px] font-semibold text-foreground">
                       {project.serviceArea || project.jobPosition || "—"}
@@ -380,7 +384,7 @@ export function GreenDOIPanel({
                           ? "border-rag-green/30 bg-rag-green/10 text-emerald-700"
                           : greenWorkflowCount > 0
                             ? "border-brand/20 bg-brand-soft text-brand-deep"
-                            : "border-border bg-muted text-muted-foreground"
+                            : "border-border bg-muted text-muted-foreground",
                     )}
                   >
                     {mode === "doi" ? (
@@ -441,7 +445,7 @@ export function GreenDOIPanel({
                 </div>
               )}
             </div>
-          )
+          ),
         )}
 
         {sorted.length === 0 && (
@@ -452,7 +456,7 @@ export function GreenDOIPanel({
         )}
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }
 

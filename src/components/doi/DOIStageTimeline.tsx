@@ -45,7 +45,7 @@ export function DOIStageTimeline({
                         ? `bg-gradient-to-br ${grad} scale-110 text-white shadow-elevated ring-2 ring-brand/30 ring-offset-2`
                         : isComplete
                           ? "bg-rag-green text-white"
-                          : "bg-muted text-muted-foreground group-hover:bg-muted/80"
+                          : "bg-muted text-muted-foreground group-hover:bg-muted/80",
                     )}
                   >
                     {isComplete ? (
@@ -62,7 +62,7 @@ export function DOIStageTimeline({
                   <span
                     className={cn(
                       "hidden max-w-[72px] text-center text-[10px] font-medium leading-tight md:block",
-                      isCurrent ? "text-foreground" : "text-muted-foreground"
+                      isCurrent ? "text-foreground" : "text-muted-foreground",
                     )}
                   >
                     {s.title}
@@ -75,7 +75,7 @@ export function DOIStageTimeline({
                         ? "font-semibold text-brand-deep"
                         : isComplete
                           ? "text-rag-green"
-                          : "text-muted-foreground"
+                          : "text-muted-foreground",
                     )}
                   >
                     {isCurrent
@@ -90,7 +90,7 @@ export function DOIStageTimeline({
                   <div
                     className={cn(
                       "mx-1 mb-5 h-0.5 flex-1 rounded-full",
-                      isComplete ? "bg-rag-green" : "bg-border"
+                      isComplete ? "bg-rag-green" : "bg-border",
                     )}
                   />
                 )}

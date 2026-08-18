@@ -34,14 +34,21 @@ export function CustomSelect({
   const otherRef = useRef<HTMLInputElement>(null);
 
   // Detect if current value is a custom "other" value
-  const isOtherValue = value && !options.includes(value);
+  const isOtherValue = !!value && !options.includes(value);
 
+  // Runs whenever value/options change, not just on mount. On the update page
+  // both arrive asynchronously, so the mount-only version always saw an empty
+  // value and a saved custom entry rendered as a plain value with the Other
+  // input closed — re-saving then wiped it.
   useEffect(() => {
     if (isOtherValue) {
       setShowOtherInput(true);
       setOtherText(value);
+    } else if (!value) {
+      setShowOtherInput(false);
+      setOtherText("");
     }
-  }, []);
+  }, [isOtherValue, value]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -106,13 +113,13 @@ export function CustomSelect({
           open ? "border-ring ring-2 ring-ring/30" : "border-border",
           disabled
             ? "cursor-not-allowed opacity-50"
-            : "cursor-pointer hover:border-ring/50"
+            : "cursor-pointer hover:border-ring/50",
         )}
       >
         <span
           className={cn(
             "truncate",
-            !hasValue && !showOtherInput && "text-muted-foreground"
+            !hasValue && !showOtherInput && "text-muted-foreground",
           )}
         >
           {displayValue}
@@ -120,7 +127,7 @@ export function CustomSelect({
         <ChevronDown
           className={cn(
             "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
-            open && "rotate-180"
+            open && "rotate-180",
           )}
         />
       </button>
@@ -186,7 +193,7 @@ export function CustomSelect({
               onClick={() => handleSelect("")}
               className={cn(
                 "flex w-full items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:bg-muted/60 transition-colors",
-                !hasValue && !showOtherInput && "bg-brand-soft text-brand-deep"
+                !hasValue && !showOtherInput && "bg-brand-soft text-brand-deep",
               )}
             >
               <span className="flex-1 text-left">{placeholder}</span>
@@ -211,7 +218,7 @@ export function CustomSelect({
                       "flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors",
                       selected
                         ? "bg-brand-soft text-brand-deep"
-                        : "text-foreground hover:bg-muted/60"
+                        : "text-foreground hover:bg-muted/60",
                     )}
                   >
                     <span className="flex-1 text-left">{option}</span>
@@ -232,7 +239,7 @@ export function CustomSelect({
                     "flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors",
                     showOtherInput
                       ? "bg-brand-soft text-brand-deep"
-                      : "text-muted-foreground hover:bg-muted/60"
+                      : "text-muted-foreground hover:bg-muted/60",
                   )}
                 >
                   <span className="flex-1 text-left italic">

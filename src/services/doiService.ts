@@ -51,47 +51,70 @@ interface ApiResponse<T> {
   data: T;
 }
 
+/**
+ * `is_completed` and `is_submitted` are TINYINT(1) columns, and mysql2 returns
+ * TINYINT as a NUMBER — so the API actually sends 0/1, not true/false, and the
+ * interfaces above were lying (TypeScript cannot catch that across a network
+ * boundary).
+ *
+ * Anything that read a workflow and posted the value straight back was sending
+ * `complete: 0`, which the API rejected with "complete (boolean) is required."
+ * Normalising here means the rest of the app really does get booleans.
+ */
+function normalizeStage(stage: ApiDOIStage): ApiDOIStage {
+  return {
+    ...stage,
+    is_submitted: Boolean(stage.is_submitted),
+    workflows: (stage.workflows ?? []).map((wf) => ({
+      ...wf,
+      is_completed: Boolean(wf.is_completed),
+    })),
+  };
+}
+
 export const doiService = {
   getAllStages: async (
-    transitionId: number | string
+    transitionId: number | string,
   ): Promise<ApiDOIStage[]> => {
     const res = await api.get<ApiResponse<ApiDOIStage[]>>(
-      `/transitions/${transitionId}/doi`
+      `/transitions/${transitionId}/doi`,
     );
-    return res.data;
+    return (res.data ?? []).map(normalizeStage);
   },
 
   getStage: async (
     transitionId: number | string,
-    stageKey: string
+    stageKey: string,
   ): Promise<ApiDOIStage> => {
     const res = await api.get<ApiResponse<ApiDOIStage>>(
-      `/transitions/${transitionId}/doi/stages/${stageKey}`
+      `/transitions/${transitionId}/doi/stages/${stageKey}`,
     );
-    return res.data;
+    return normalizeStage(res.data);
   },
 
   updateStage: async (
     transitionId: number | string,
     stageKey: string,
-    payload: UpdateDOIStagePayload
+    payload: UpdateDOIStagePayload,
   ): Promise<ApiDOIStage> => {
     const res = await api.put<ApiResponse<ApiDOIStage>>(
       `/transitions/${transitionId}/doi/stages/${stageKey}`,
-      payload
+      payload,
     );
-    return res.data;
+    return normalizeStage(res.data);
   },
 
   toggleWorkflow: async (
     transitionId: number | string,
     stageKey: string,
     workflowSeq: number,
-    complete: boolean
+    complete: boolean,
   ): Promise<void> => {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}`,
-      { complete }
+      // Coerced so a 0/1 that slipped through from an un-normalised source is
+      // still sent as a real boolean.
+      { complete: Boolean(complete) },
     );
   },
 
@@ -100,11 +123,11 @@ export const doiService = {
     stageKey: string,
     workflowSeq: number,
     startDate: string | null,
-    endDate: string | null
+    endDate: string | null,
   ): Promise<void> => {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/dates`,
-      { start_date: startDate, end_date: endDate }
+      { start_date: startDate, end_date: endDate },
     );
   },
 
@@ -112,11 +135,11 @@ export const doiService = {
     transitionId: number | string,
     stageKey: string,
     workflowSeq: number,
-    milestoneType: "milestone" | "golive" | "monitoring" | null
+    milestoneType: "milestone" | "golive" | "monitoring" | null,
   ): Promise<void> => {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/milestone`,
-      { milestone_type: milestoneType }
+      { milestone_type: milestoneType },
     );
   },
 
@@ -124,11 +147,11 @@ export const doiService = {
     transitionId: number | string,
     stageKey: string,
     workflowSeq: number,
-    ragStatus: RagStatus
+    ragStatus: RagStatus,
   ): Promise<void> => {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/rag`,
-      { rag_status: ragStatus }
+      { rag_status: ragStatus },
     );
   },
 
@@ -136,33 +159,37 @@ export const doiService = {
     transitionId: number | string,
     stageKey: string,
     workflowSeq: number,
-    tickColor: RagValue
+    tickColor: RagValue,
   ): Promise<void> => {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/workflows/${workflowSeq}/tick-color`,
-      { tick_color: tickColor }
+      { tick_color: tickColor },
     );
   },
 
   // ── NEW: set badge_color on a doi_stage ──────────────────────────────────
+  //
+  // `syncWorkflowRag` mirrors the DOI status onto rag_status of every workflow
+  // in the stage, i.e. onto the Gantt STATUS column for that DOI's rows.
   setBadgeColor: async (
     transitionId: number | string,
     stageKey: string,
-    badgeColor: RagValue
+    badgeColor: RagValue,
+    syncWorkflowRag = false,
   ): Promise<void> => {
     await api.patch(
       `/transitions/${transitionId}/doi/stages/${stageKey}/badge-color`,
-      { badge_color: badgeColor }
+      { badge_color: badgeColor, sync_workflow_rag: syncWorkflowRag },
     );
   },
 
   submitStage: async (
     transitionId: number | string,
-    stageKey: string
+    stageKey: string,
   ): Promise<void> => {
     await api.post(
       `/transitions/${transitionId}/doi/stages/${stageKey}/submit`,
-      {}
+      {},
     );
   },
 };

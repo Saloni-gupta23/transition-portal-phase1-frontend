@@ -17,9 +17,11 @@ export function TriangleIcon({
       width="13"
       height="13"
       viewBox="0 0 12 12"
-      title={title}
+      role="img"
+      aria-label={title}
       style={{ display: "inline-block", flexShrink: 0 }}
     >
+      <title>{title}</title>
       <polygon points="6,1 11,11 1,11" fill={color} />
     </svg>
   );
@@ -37,8 +39,10 @@ export function MonitoringArrow({ active }: { active: boolean }) {
       width="20"
       height="14"
       viewBox="0 0 20 14"
-      title={active ? "Monitoring active" : "Set monitoring"}
+      role="img"
+      aria-label={active ? "Monitoring active" : "Set monitoring"}
     >
+      <title>{active ? "Monitoring active" : "Set monitoring"}</title>
       <line
         x1="1"
         y1="7"

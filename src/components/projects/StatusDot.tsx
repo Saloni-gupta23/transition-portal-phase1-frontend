@@ -12,6 +12,12 @@ const COLOR_TO_STATUS: Record<"green" | "amber" | "red", string> = {
   red: "Cancelled",
 };
 
+/** Status applied when the manual RAG override is cleared back to blank. */
+const CLEARED_STATUS = "Yet to Start";
+
+/** The un-set dot: white fill, grey outline. */
+const BLANK_STYLE = { bg: "white", border: "#d6dbe1" };
+
 const RAG_OPTIONS = [
   {
     value: "green" as const,
@@ -32,6 +38,18 @@ const RAG_OPTIONS = [
     label: "Cancelled",
   },
 ] as const;
+
+/**
+ * Explicit "not set" choice, shown first so blank reads as a real state rather
+ * than the absence of one. Clearing previously required clicking whichever
+ * colour was already active, which is undiscoverable.
+ */
+const BLANK_OPTION = {
+  value: null,
+  color: BLANK_STYLE.bg,
+  border: BLANK_STYLE.border,
+  label: "Not set (resets to Yet to Start)",
+} as const;
 
 interface StatusDotProps {
   status: Project["overallStatus"];
@@ -81,7 +99,30 @@ export function StatusDot({
     setOpen((o) => !o);
   };
 
-  // Derive dot color — manual ragStatus takes priority, then status-derived
+  const isOverdue = (() => {
+    if (status !== "In Process" || !plannedEnd) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const [y, m, d] = plannedEnd.split("T")[0].split("-").map(Number);
+    if (!y || !m || !d) return false;
+    // Built from parts: `new Date("YYYY-MM-DD")` is UTC midnight, which reads
+    // back as the previous day for viewers west of UTC.
+    const end = new Date(y, m - 1, d);
+    end.setHours(0, 0, 0, 0);
+    return today > end;
+  })();
+
+  // Derive the dot colour.
+  //
+  // A manual RAG always wins. With none set the dot stays BLANK — it used to
+  // derive green from "In Process" (and "Cut Over"), so every newly created
+  // transition came up green before anyone had assessed it. Green is now
+  // something a user picks, never something the app assumes.
+  //
+  // Two automatic exceptions remain, because blank would actively misrepresent
+  // them: Cancelled / Hold are set through the Overall Status dropdown on the
+  // update form, which does not touch gantt_rag_status, and an In Process
+  // transition past its planned end is a real alert rather than an opinion.
   const dotStyle = (() => {
     if (ragStatus) {
       const opt = RAG_OPTIONS.find((o) => o.value === ragStatus);
@@ -89,20 +130,17 @@ export function StatusDot({
     }
     if (status === "Cancelled") return { bg: "#ef4444", border: "#dc2626" };
     if (status === "Hold") return { bg: "#f3af12", border: "#e29f0c" };
-    if (status === "Yet to Start") return { bg: "white", border: "#d6dbe1" };
-    if (status === "In Process") {
-      if (plannedEnd) {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const end = new Date(plannedEnd.split("T")[0]);
-        end.setHours(0, 0, 0, 0);
-        if (today > end) return { bg: "#ef4444", border: "#dc2626" };
-      }
-      return { bg: "#96be0d", border: "#7fa50b" };
-    }
-    if (status === "Cut Over") return { bg: "#96be0d", border: "#7fa50b" };
-    return { bg: "white", border: "#d6dbe1" };
+    if (isOverdue) return { bg: "#ef4444", border: "#dc2626" };
+    return BLANK_STYLE;
   })();
+
+  const dotLabel = ragStatus
+    ? (RAG_OPTIONS.find((o) => o.value === ragStatus)?.label ?? status)
+    : dotStyle === BLANK_STYLE
+      ? `${status} — status not set`
+      : isOverdue
+        ? `${status} — past planned end date`
+        : status;
 
   const dot = (
     <span
@@ -111,8 +149,8 @@ export function StatusDot({
         backgroundColor: dotStyle.bg,
         border: `2px solid ${dotStyle.border}`,
       }}
-      aria-label={status}
-      title={status}
+      aria-label={dotLabel}
+      title={dotLabel}
     />
   );
 
@@ -181,42 +219,64 @@ export function StatusDot({
                   gap: 8,
                 }}
               >
-                {RAG_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    title={opt.label}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      // Clicking current color clears it (null = reset to auto)
-                      const newRag = ragStatus === opt.value ? null : opt.value;
-                      const newStatus = newRag ? COLOR_TO_STATUS[newRag] : null;
-                      onSetRag?.(newRag, newStatus);
-                      setOpen(false);
-                    }}
-                    style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: "50%",
-                      backgroundColor: opt.color,
-                      border: `2px solid ${opt.border}`,
-                      boxShadow:
-                        ragStatus === opt.value
+                {[BLANK_OPTION, ...RAG_OPTIONS].map((opt) => {
+                  const selected = (ragStatus ?? null) === opt.value;
+                  return (
+                    <button
+                      key={opt.value ?? "blank"}
+                      type="button"
+                      title={opt.label}
+                      aria-label={opt.label}
+                      aria-pressed={selected}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+
+                        // Red means Cancelled — confirm before doing it.
+                        if (
+                          opt.value === "red" &&
+                          ragStatus !== "red" &&
+                          typeof window !== "undefined" &&
+                          !window.confirm(
+                            "Setting this transition to red marks it Cancelled. Continue?",
+                          )
+                        ) {
+                          setOpen(false);
+                          return;
+                        }
+
+                        // Blank clears the manual colour AND resets
+                        // overall_status, so a transition that was set to red
+                        // (Cancelled) can be brought back from this control.
+                        const newStatus =
+                          opt.value === null
+                            ? CLEARED_STATUS
+                            : COLOR_TO_STATUS[opt.value];
+                        onSetRag?.(opt.value, newStatus);
+                        setOpen(false);
+                      }}
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: "50%",
+                        backgroundColor: opt.color,
+                        border: `2px solid ${opt.border}`,
+                        boxShadow: selected
                           ? `0 0 0 2px white, 0 0 0 4px ${opt.border}`
                           : "none",
-                      cursor: "pointer",
-                      outline: "none",
-                      transition: "transform 0.1s",
-                    }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.transform = "scale(1.2)")
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.transform = "scale(1)")
-                    }
-                  />
-                ))}
+                        cursor: "pointer",
+                        outline: "none",
+                        transition: "transform 0.1s",
+                      }}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.transform = "scale(1.2)")
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.transform = "scale(1)")
+                      }
+                    />
+                  );
+                })}
               </div>
               <p
                 style={{
@@ -243,7 +303,7 @@ export function StatusDot({
               }}
             />
           </div>,
-          document.body
+          document.body,
         )}
     </>
   );

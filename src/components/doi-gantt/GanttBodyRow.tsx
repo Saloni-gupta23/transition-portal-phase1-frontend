@@ -30,7 +30,7 @@ export function GanttBodyRow({
 
   const firstInRange = row.bar
     ? cols.findIndex(
-        (c) => c.key >= row.bar!.startKey && c.key <= row.bar!.endKey
+        (c) => c.key >= row.bar!.startKey && c.key <= row.bar!.endKey,
       )
     : -1;
 
@@ -125,7 +125,7 @@ export function GanttBodyRow({
                   : "none",
             }}
           />
-        )
+        ),
       )}
 
       {/* Status dot — now manual RAG selection */}

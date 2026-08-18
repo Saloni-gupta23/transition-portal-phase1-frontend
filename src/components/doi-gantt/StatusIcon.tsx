@@ -23,9 +23,11 @@ export function StatusIcon({ status, size = 12 }: StatusIconProps) {
         width={s}
         height={s}
         viewBox="0 0 12 12"
-        title={cfg.label}
+        role="img"
+        aria-label={cfg.label}
         style={{ display: "inline-block", flexShrink: 0 }}
       >
+        <title>{cfg.label}</title>
         <polygon points="6,1 11,11 1,11" fill={cfg.bg} />
       </svg>
     );

@@ -1,6 +1,6 @@
 // components/update-transition/useUpdateTransition.ts
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   transitionService,
@@ -11,6 +11,7 @@ import { doiService } from "@/services/doiService";
 import type { UpdateTransitionForm } from "./types";
 import { EMPTY_UPDATE_FORM } from "./types";
 import type { DOIPlan } from "@/components/create-transition/doi-planner/types";
+import type { RagValue } from "@/components/projects/RagColorPopup";
 
 function fmtDate(d: string | null | undefined): string {
   if (!d) return "";
@@ -26,6 +27,13 @@ export function useUpdateTransition(transitionId: string) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+
+  // DOI status as loaded from the server, so on save we only push the stages
+  // the user actually re-coloured (a blind re-push would flatten any per-row
+  // Gantt statuses set manually on the Gantt chart).
+  const initialBadgeColors = useRef<Record<string, RagValue>>({});
+  // Completion state as loaded, so save only pushes workflows the user changed.
+  const initialChecked = useRef<Record<string, Record<number, boolean>>>({});
 
   useEffect(() => {
     if (!transitionId) return;
@@ -45,6 +53,8 @@ export function useUpdateTransition(transitionId: string) {
 
         // Build DOI plan from existing stage data
         const doiPlan: DOIPlan = {};
+        initialBadgeColors.current = {};
+        initialChecked.current = {};
         for (const stage of doiStages) {
           const checked: Record<number, boolean> = {};
           const workflowDates: Record<
@@ -53,24 +63,29 @@ export function useUpdateTransition(transitionId: string) {
           > = {};
 
           for (const wf of stage.workflows) {
-            checked[wf.workflow_seq] = wf.is_completed;
+            checked[wf.workflow_seq] = Boolean(wf.is_completed);
             workflowDates[wf.workflow_seq] = {
               startDate: fmtDate(wf.start_date),
               endDate: fmtDate(wf.end_date),
             };
           }
 
+          const badgeColor = (stage.badge_color as RagValue) ?? null;
+          initialBadgeColors.current[stage.stage_key] = badgeColor;
+          initialChecked.current[stage.stage_key] = { ...checked };
+
           doiPlan[stage.stage_key] = {
             startDate: fmtDate(stage.start_date),
             endDate: fmtDate(stage.end_date),
             checked,
             workflowDates,
+            badgeColor,
           };
         }
 
         // Find responsible SSC user
         const sscUser = userList.find(
-          (u) => u.id === transition.responsible_tssc_user_id
+          (u) => u.id === transition.responsible_tssc_user_id,
         );
 
         setForm({
@@ -115,7 +130,7 @@ export function useUpdateTransition(transitionId: string) {
 
   const set = <K extends keyof UpdateTransitionForm>(
     key: K,
-    val: UpdateTransitionForm[K]
+    val: UpdateTransitionForm[K],
   ) => setForm((f) => ({ ...f, [key]: val }));
 
   const handleUpdate = async () => {
@@ -137,8 +152,7 @@ export function useUpdateTransition(transitionId: string) {
         overall_status: form.overallStatus || undefined,
         fte_release_date: form.fteReleaseDate || undefined,
         start_date_as_per_release: form.startDateAsPerRelease || undefined,
-        agreement_date_to_hire_by_hq:
-          form.agreementDateToHireByHQ || undefined,
+        agreement_date_to_hire_by_hq: form.agreementDateToHireByHQ || undefined,
         fte_joining_date: form.fteJoiningDate || undefined,
         candidate_name: form.candidateName || undefined,
         hiring_inline_with_hq_requirement:
@@ -159,7 +173,7 @@ export function useUpdateTransition(transitionId: string) {
         }
         if (stageDates.workflowDates) {
           for (const [seqStr, dates] of Object.entries(
-            stageDates.workflowDates
+            stageDates.workflowDates,
           )) {
             const seq = Number(seqStr);
             await doiService.updateWorkflowDates(
@@ -167,21 +181,42 @@ export function useUpdateTransition(transitionId: string) {
               stageKey,
               seq,
               dates.startDate || null,
-              dates.endDate || null
+              dates.endDate || null,
             );
           }
         }
         if (stageDates.checked) {
+          // Boolean() because the values originate from TINYINT(1) columns that
+          // arrive as 0/1. Only changed rows are pushed — this used to PATCH
+          // every workflow of every stage on every save.
+          const initial = initialChecked.current[stageKey] ?? {};
           for (const [seqStr, isComplete] of Object.entries(
-            stageDates.checked
+            stageDates.checked,
           )) {
+            const seq = Number(seqStr);
+            const next = Boolean(isComplete);
+            if (initial[seq] === next) continue;
             await doiService.toggleWorkflow(
               Number(transitionId),
               stageKey,
-              Number(seqStr),
-              isComplete
+              seq,
+              next,
             );
+            initial[seq] = next;
           }
+          initialChecked.current[stageKey] = initial;
+        }
+
+        // DOI status → dashboard badge + Gantt STATUS column (green/amber/red)
+        const badgeColor = stageDates.badgeColor ?? null;
+        if (badgeColor !== (initialBadgeColors.current[stageKey] ?? null)) {
+          await doiService.setBadgeColor(
+            Number(transitionId),
+            stageKey,
+            badgeColor,
+            true,
+          );
+          initialBadgeColors.current[stageKey] = badgeColor;
         }
       }
 
@@ -189,7 +224,7 @@ export function useUpdateTransition(transitionId: string) {
       nav({ to: "/projects" });
     } catch (err: unknown) {
       setSubmitError(
-        err instanceof Error ? err.message : "Failed to update transition."
+        err instanceof Error ? err.message : "Failed to update transition.",
       );
       setSubmitting(false);
     }

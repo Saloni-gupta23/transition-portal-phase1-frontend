@@ -2,8 +2,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Check, Loader2, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
-import { DOIPlanner } from "@/components/create-transition/doi-planner/DOIPlanner";
+import {
+  DOIPlanner,
+  type DOIDateError,
+} from "@/components/create-transition/doi-planner/DOIPlanner";
 import { CustomSelect } from "@/components/CustomSelect";
 import { JobPositionInput } from "@/components/projects/JobPositionInput";
 import { useUpdateTransition } from "@/components/update-transition/useUpdateTransition";
@@ -27,7 +31,9 @@ const INPUT_ERROR =
 
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
-const YES_NO_OPTIONS = ["Yes", "TBD"];
+// Matches YES_NO_TBD in the backend's utils/constants.js. "No" was
+// missing here while the column comment documented it.
+const YES_NO_OPTIONS = ["Yes", "No", "TBD"];
 
 function Label({
   children,
@@ -69,6 +75,9 @@ function UpdateTransitionPage() {
 
   const [errors, setErrors] = useState<DetailsStepErrors>({});
   const [tried, setTried] = useState(false);
+  // DOI date ranges the API would reject. The planner lists them inline; this
+  // copy is what blocks the Update button.
+  const [doiDateErrors, setDoiDateErrors] = useState<DOIDateError[]>([]);
 
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
 
@@ -80,9 +89,7 @@ function UpdateTransitionPage() {
   const serviceAreaOptions = useMemo(() => {
     if (!ssc) return [];
     if (ssc === "TSSC" && form.vertical) {
-      const byVertical = (options as any)?.serviceAreasByTSSCVertical?.[
-        form.vertical
-      ];
+      const byVertical = options?.serviceAreasByTSSCVertical?.[form.vertical];
       if (byVertical?.length) return byVertical;
       return [];
     }
@@ -91,12 +98,28 @@ function UpdateTransitionPage() {
 
   const serviceAreaDisabled = !ssc || (ssc === "TSSC" && !form.vertical);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const errs = validateDetailsStep(form as unknown as NewTransitionForm);
     setTried(true);
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
-    handleUpdate();
+    // Every DOI stage/workflow PATCH is rejected with "end_date cannot be
+    // before start_date", so stop here rather than half-saving the form.
+    if (doiDateErrors.length > 0) {
+      toast.warning(
+        doiDateErrors.length === 1
+          ? "A DOI date range is invalid"
+          : `${doiDateErrors.length} DOI date ranges are invalid`,
+        {
+          id: "doi-plan-dates",
+          description: "An end date cannot be before its start date.",
+        },
+      );
+      return;
+    }
+    // Was fire-and-forget: nothing awaited the save, so a rejection surfaced
+    // only as an unhandled promise.
+    await handleUpdate();
   };
 
   if (loading) {
@@ -138,6 +161,31 @@ function UpdateTransitionPage() {
         <div className="flex items-start gap-3 rounded-lg border border-rag-red/30 bg-rag-red/5 px-4 py-3 text-sm text-rag-red">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>Please fill in all required fields before updating.</span>
+        </div>
+      )}
+
+      {/* DOI date problems — the Update button sits at the top of a long page,
+          so repeat the planner's warning where the button is. */}
+      {doiDateErrors.length > 0 && (
+        <div className="flex items-start gap-3 rounded-lg border border-rag-red/30 bg-rag-red/5 px-4 py-3 text-sm text-rag-red">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p className="font-semibold">
+              Fix the DOI dates below before updating — an end date cannot be
+              before its start date.
+            </p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px]">
+              {doiDateErrors.map((err, i) => (
+                <li
+                  key={`${err.stageKey}-${err.workflowLabel ?? "stage"}-${i}`}
+                >
+                  <span className="font-medium">{err.stageLabel}</span>
+                  {err.workflowLabel ? ` · ${err.workflowLabel}` : ""} —{" "}
+                  {err.message}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
 
@@ -343,7 +391,7 @@ function UpdateTransitionPage() {
               value={
                 form.responsibleSSCUserId
                   ? (users.find(
-                      (u) => u.id === Number(form.responsibleSSCUserId)
+                      (u) => u.id === Number(form.responsibleSSCUserId),
                     )?.full_name ?? form.responsibleSSCName)
                   : form.responsibleSSCName
               }
@@ -381,7 +429,7 @@ function UpdateTransitionPage() {
       <Card>
         <CardHeader
           title="DOI Plan"
-          subtitle="Existing workflow dates and completion are pre-loaded."
+          subtitle="Existing workflow dates, completion and status are pre-loaded. The DOI status also drives the Gantt STATUS column."
         />
         <div className="p-5">
           <DOIPlanner
@@ -389,6 +437,8 @@ function UpdateTransitionPage() {
             onChange={(plan) => set("doiPlan", plan)}
             projectStart={form.plannedStart}
             projectEnd={form.plannedEnd}
+            showStatus
+            onDateErrorsChange={setDoiDateErrors}
           />
         </div>
       </Card>

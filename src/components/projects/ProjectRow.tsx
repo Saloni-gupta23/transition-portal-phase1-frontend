@@ -19,18 +19,16 @@ const TD_CTR =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle text-center";
 
 const DOI_DATE_BG = "#e8f6f7";
-const DOI_WF_BG   = "#f0fafa";
+const DOI_WF_BG = "#f0fafa";
 
 function formatDate(value?: string | number | null) {
   if (value === undefined || value === null || value === "") return null;
-  const str   = String(value);
-  const raw   = str.includes("T") ? str.split("T")[0] : str;
+  const str = String(value);
+  const raw = str.includes("T") ? str.split("T")[0] : str;
   const parts = raw.split("-");
   if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0].slice(2)}`;
   return raw;
 }
-
-
 
 interface ProjectRowProps {
   project: Project;
@@ -48,52 +46,52 @@ interface ProjectRowProps {
     field: EditableField,
     label: string,
     value: string | number | undefined,
-    inputType?: "text" | "date"
+    inputType?: "text" | "date",
   ) => void;
   isWorkPackageChecked: (
     projectId: string,
     stageKey: string,
-    wpId: number
+    wpId: number,
   ) => boolean;
   getWorkflowDates: (
     projectId: string,
     stageKey: string,
-    wpId: number
+    wpId: number,
   ) => { startDate: string; endDate: string };
   getWorkflowTickColor: (
     projectId: string,
     stageKey: string,
-    wpId: number
+    wpId: number,
   ) => RagValue;
   getDoiBadgeColor: (projectId: string, stageKey: string) => RagValue;
   getTransitionRagStatus: (projectId: string) => RagValue;
   onToggleWorkPackage: (
     projectId: string,
     stageKey: string,
-    wpId: number
+    wpId: number,
   ) => void;
   onWorkflowDatesUpdated: (
     projectId: string,
     stageKey: string,
     wpId: number,
     start: string,
-    end: string
+    end: string,
   ) => void;
   onSetWorkflowTickColor: (
     projectId: string,
     stageKey: string,
     wpId: number,
-    color: RagValue
+    color: RagValue,
   ) => void;
   onSetDoiBadgeColor: (
     projectId: string,
     stageKey: string,
-    color: RagValue
+    color: RagValue,
   ) => void;
   onSetTransitionRag: (
     projectId: string,
     color: RagValue,
-    newStatus: string | null
+    newStatus: string | null,
   ) => void;
 }
 
@@ -108,7 +106,9 @@ export function ProjectRow({
   isViewer = false,
   onArchive,
   onCancel,
-  onEdit,
+  // NOTE: `onEdit` is accepted for API compatibility but never invoked — the
+  // cells navigate to the update page via ClickCell rather than opening the
+  // inline DashboardCellEditor. See the dashboard route.
   isWorkPackageChecked,
   getWorkflowDates,
   getWorkflowTickColor,
@@ -120,17 +120,15 @@ export function ProjectRow({
   onSetDoiBadgeColor,
   onSetTransitionRag,
 }: ProjectRowProps) {
-  const p = project as any; // gives access to new fields mapped via mapTransition
-
-  const plannedEnd = p.plannedEnd as string | undefined;
-  const ragStatus  = getTransitionRagStatus(project.id);
+  const plannedEnd = project.plannedEnd;
+  const ragStatus = getTransitionRagStatus(project.id);
   const isCancelled = project.overallStatus === "Cancelled";
 
   const getStageStartEnd = (stageKey: string) => {
     if (!activeStageData) return { start: null, end: null };
     const wps = activeStageData.workPackages;
     if (!wps.length) return { start: null, end: null };
-    const firstWf  = getWorkflowDates(project.id, stageKey, wps[0].id);
+    const firstWf = getWorkflowDates(project.id, stageKey, wps[0].id);
     const stageStart = firstWf.startDate || null;
     const endDates = wps
       .map((wp) => getWorkflowDates(project.id, stageKey, wp.id).endDate)
@@ -153,30 +151,100 @@ export function ProjectRow({
       </td>
 
       {/* ── Core fields ── */}
-      <ClickCell value={project.unit}          projectId={project.id} className={TD}     isViewer={isViewer} />
-      <ClickCell value={project.vertical}      projectId={project.id} className={TD}     isViewer={isViewer} />
-      <ClickCell value={project.serviceArea}   projectId={project.id} className={TD}     isViewer={isViewer} />
-      <ClickCell value={project.jobPosition}   projectId={project.id} className={TD}     isViewer={isViewer} />
-      <ClickCell value={project.responsibleSSC}projectId={project.id} className={TD}     isViewer={isViewer} />
-      <ClickCell value={project.responsibleHQ} projectId={project.id} className={TD}     isViewer={isViewer} />
-      <ClickCell value={project.requiredFTE}   projectId={project.id} className={TD_CTR} isViewer={isViewer} />
-      <ClickCell value={project.capacityType}  projectId={project.id} className={TD}     isViewer={isViewer} />
+      <ClickCell
+        value={project.unit}
+        projectId={project.id}
+        className={TD}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.vertical}
+        projectId={project.id}
+        className={TD}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.serviceArea}
+        projectId={project.id}
+        className={TD}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.jobPosition}
+        projectId={project.id}
+        className={TD}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.responsibleSSC}
+        projectId={project.id}
+        className={TD}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.responsibleHQ}
+        projectId={project.id}
+        className={TD}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.requiredFTE}
+        projectId={project.id}
+        className={TD_CTR}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.capacityType}
+        projectId={project.id}
+        className={TD}
+        isViewer={isViewer}
+      />
 
       {/* Planned Start */}
       <ClickCell
-        value={formatDate(p.plannedStart) ?? "—"}
+        value={formatDate(project.plannedStart) ?? "—"}
         projectId={project.id}
         className={TD_CTR}
         isViewer={isViewer}
       />
 
       {/* ── New optional capacity / hiring fields ──────────────────── */}
-      <ClickCell value={formatDate(p.fteReleaseDate)        ?? "—"} projectId={project.id} className={TD_CTR} isViewer={isViewer} />
-      <ClickCell value={formatDate(p.startDateAsPerRelease)  ?? "—"} projectId={project.id} className={TD_CTR} isViewer={isViewer} />
-      <ClickCell value={p.agreementDateToHireByHQ           || "—"}  projectId={project.id} className={TD_CTR} isViewer={isViewer} />
-      <ClickCell value={formatDate(p.fteJoiningDate)         ?? "—"} projectId={project.id} className={TD_CTR} isViewer={isViewer} />
-      <ClickCell value={p.candidateName                      || "—"}  projectId={project.id} className={TD_CTR} isViewer={isViewer} />
-      <ClickCell value={p.hiringInlineWithHQRequirement      || "—"}  projectId={project.id} className={TD_CTR} isViewer={isViewer} />
+      <ClickCell
+        value={formatDate(project.fteReleaseDate) ?? "—"}
+        projectId={project.id}
+        className={TD_CTR}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={formatDate(project.startDateAsPerRelease) ?? "—"}
+        projectId={project.id}
+        className={TD_CTR}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.agreementDateToHireByHQ || "—"}
+        projectId={project.id}
+        className={TD_CTR}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={formatDate(project.fteJoiningDate) ?? "—"}
+        projectId={project.id}
+        className={TD_CTR}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.candidateName || "—"}
+        projectId={project.id}
+        className={TD_CTR}
+        isViewer={isViewer}
+      />
+      <ClickCell
+        value={project.hiringInlineWithHQRequirement || "—"}
+        projectId={project.id}
+        className={TD_CTR}
+        isViewer={isViewer}
+      />
       {/* ─────────────────────────────────────────────────────────── */}
 
       {/* ── DOI columns ── */}
@@ -188,7 +256,7 @@ export function ProjectRow({
           ...(insertBeforeThis && activeStage && activeStageData
             ? (() => {
                 const { start: stageStart, end: stageEnd } = getStageStartEnd(
-                  activeStage.key
+                  activeStage.key,
                 );
 
                 return [
@@ -238,12 +306,20 @@ export function ProjectRow({
                         checked={isWorkPackageChecked(
                           project.id,
                           activeStage.key,
-                          wp.id
+                          wp.id,
                         )}
+                        hasDates={(() => {
+                          const d = getWorkflowDates(
+                            project.id,
+                            activeStage.key,
+                            wp.id,
+                          );
+                          return !!d.startDate && !!d.endDate;
+                        })()}
                         tickColor={getWorkflowTickColor(
                           project.id,
                           activeStage.key,
-                          wp.id
+                          wp.id,
                         )}
                         editable={!isViewer}
                         onSetColor={(color) =>
@@ -251,7 +327,7 @@ export function ProjectRow({
                             project.id,
                             activeStage.key,
                             wp.id,
-                            color
+                            color,
                           )
                         }
                       />
@@ -268,12 +344,12 @@ export function ProjectRow({
             onClick={(e) => e.stopPropagation()}
           >
             {(() => {
-              const stageDef       = DOI_STAGES.find((s) => s.key === stage.key);
+              const stageDef = DOI_STAGES.find((s) => s.key === stage.key);
               const stageWorkflows = stageDef?.workflows ?? [];
               const allTicked =
                 stageWorkflows.length > 0 &&
                 stageWorkflows.every((wf) =>
-                  isWorkPackageChecked(project.id, stage.key, wf.id)
+                  isWorkPackageChecked(project.id, stage.key, wf.id),
                 );
               if (!allTicked) return null;
               return (
@@ -316,25 +392,29 @@ export function ProjectRow({
         </Link>
       </td>
 
-      {/* Cancel */}
-      <td className="border-r border-border px-3 py-3.5 text-center align-middle">
-        {canCancel && !isCancelled ? (
-          <button
-            type="button"
-            onClick={() => onCancel(project.id)}
-            className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500"
-            title="Cancel transition"
-          >
-            <XCircle className="h-3.5 w-3.5" />
-          </button>
-        ) : isCancelled ? (
-          <span className="text-[10px] font-semibold text-red-400">
-            Cancelled
-          </span>
-        ) : (
-          <span className="text-muted-foreground/30">—</span>
-        )}
-      </td>
+      {/* Cancel — rendered only when the header renders its matching <th>.
+          Without this guard the body had one more cell than the header for
+          every role that cannot cancel (VIEWER, GLOBAL_BOARD,
+          TRANSITION_SUPPORT and all three SSC leads), shifting the whole
+          Status/Gantt/Archive block out of alignment. */}
+      {canCancel && (
+        <td className="border-r border-border px-3 py-3.5 text-center align-middle">
+          {!isCancelled ? (
+            <button
+              type="button"
+              onClick={() => onCancel(project.id)}
+              className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500"
+              title="Cancel transition"
+            >
+              <XCircle className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <span className="text-[10px] font-semibold text-red-400">
+              Cancelled
+            </span>
+          )}
+        </td>
+      )}
 
       {/* Archive */}
       <td className="border-l border-border px-3 py-3.5 text-center align-middle">

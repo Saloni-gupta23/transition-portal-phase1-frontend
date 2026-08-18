@@ -1,29 +1,48 @@
 // services/transitionService.ts
 import { api } from "./api";
 
+export type RagValue = "green" | "amber" | "red" | null;
+export type YesNoTbd = "Yes" | "No" | "TBD" | "";
+
+/**
+ * Mirrors the `transitions` row returned by the API.
+ *
+ * The hiring fields and `rag_status` were read all over the app but missing
+ * from this interface, which produced 20 of the project's TypeScript errors.
+ */
 export interface ApiTransition {
   id: number;
   transition_code: string;
   service_title: string;
-  unit: string;
-  vertical: string;
-  service_area: string;
-  job_position: string;
+  unit: string | null;
+  vertical: string | null;
+  service_area: string | null;
+  job_position: string | null;
   ssc_type: string;
   status: string;
   overall_status: string;
-  planned_start_date: string;
-  planned_end_date: string;
+  rag_status: string | null;
+  planned_start_date: string | null;
+  planned_end_date: string | null;
+  // ── Capacity / hiring fields ──────────────────────────────────────────────
+  fte_release_date: string | null;
+  start_date_as_per_release: string | null;
+  agreement_date_to_hire_by_hq: string | null;
+  fte_joining_date: string | null;
+  candidate_name: string | null;
+  hiring_inline_with_hq_requirement: string | null;
+  // ──────────────────────────────────────────────────────────────────────────
   required_fte: number | null;
-  capacity_type: string;
+  capacity_type: string | null;
   current_doi: number;
   responsible_tssc_user_id: number | null;
-  responsible_hq_name: string;
-  results_text: string;
-  next_steps_text: string;
-  critical_points_text: string;
-  owner_name: string;
-  gantt_rag_status: "green" | "amber" | "red" | null;
+  responsible_hq_name: string | null;
+  results_text: string | null;
+  next_steps_text: string | null;
+  critical_points_text: string | null;
+  owner_name: string | null;
+  support_name?: string | null;
+  gantt_rag_status: RagValue;
   is_active: number;
   created_at: string;
   updated_at: string;
@@ -36,9 +55,14 @@ export interface DropdownOptions {
   sscTypes: string[];
   capacityTypes: string[];
   overallStatuses: string[];
+  /** Subset of overallStatuses valid for a brand-new transition. */
+  creatableStatuses?: string[];
   ragOptions: string[];
+  yesNoOptions?: string[];
   verticalsBySSC: Record<string, string[]>;
   serviceAreasBySSC: Record<string, string[]>;
+  /** TSSC drills down by vertical; other SSC types use serviceAreasBySSC. */
+  serviceAreasByTSSCVertical?: Record<string, string[]>;
 }
 
 export interface ApiUser {
@@ -48,7 +72,8 @@ export interface ApiUser {
   role: string;
 }
 
-export interface CreateTransitionPayload {
+/** Fields a client may set on create/update. */
+interface TransitionWritableFields {
   unit?: string;
   vertical?: string;
   service_area?: string;
@@ -58,39 +83,44 @@ export interface CreateTransitionPayload {
   capacity_type?: string;
   planned_start_date?: string;
   planned_end_date?: string;
+  fte_release_date?: string;
+  start_date_as_per_release?: string;
+  agreement_date_to_hire_by_hq?: string;
+  fte_joining_date?: string;
+  candidate_name?: string;
+  hiring_inline_with_hq_requirement?: string;
   overall_status?: string;
+  rag_status?: string;
   responsible_hq_name?: string;
   responsible_tssc_user_id?: number;
-  doiPlan?: Record<
-    string,
-    { startDate: string; endDate: string; checked?: Record<number, boolean> }
-  >;
 }
 
-export interface UpdateTransitionPayload {
-  unit?: string;
-  vertical?: string;
-  service_area?: string;
-  job_position?: string;
-  ssc_type?: string;
-  required_fte?: number;
-  capacity_type?: string;
-  planned_start_date?: string;
-  planned_end_date?: string;
-  overall_status?: string;
-  responsible_hq_name?: string;
-  responsible_tssc_user_id?: number;
+export interface DoiPlanStage {
+  startDate?: string;
+  endDate?: string;
+  checked?: Record<number, boolean>;
+  workflowDates?: Record<number, { startDate: string; endDate: string }>;
+  badgeColor?: RagValue;
+}
+
+export interface CreateTransitionPayload extends TransitionWritableFields {
+  doiPlan?: Record<string, DoiPlanStage>;
+}
+
+export interface UpdateTransitionPayload extends TransitionWritableFields {
   results_text?: string;
   next_steps_text?: string;
   critical_points_text?: string;
   current_doi?: number;
-  gantt_rag_status?: "green" | "amber" | "red" | null;
+  gantt_rag_status?: RagValue;
 }
 
 export interface TransitionFilters {
   ssc_type?: string;
   status?: string;
   q?: string;
+  /** Callers previously cast to Record<string,string> at each call site. */
+  [key: string]: string | number | boolean | undefined;
 }
 
 interface ApiResponse<T> {
@@ -102,14 +132,14 @@ interface ApiResponse<T> {
 export const transitionService = {
   getDropdownOptions: async (): Promise<DropdownOptions> => {
     const res = await api.get<ApiResponse<DropdownOptions>>(
-      "/transitions/dropdown-options"
+      "/transitions/dropdown-options",
     );
     return res.data;
   },
 
   getUsersList: async (): Promise<ApiUser[]> => {
     const res = await api.get<ApiResponse<ApiUser[]>>(
-      "/transitions/users-list"
+      "/transitions/users-list",
     );
     return res.data;
   },
@@ -117,17 +147,17 @@ export const transitionService = {
   getAll: async (filters?: TransitionFilters): Promise<ApiTransition[]> => {
     const res = await api.get<ApiResponse<ApiTransition[]>>(
       "/transitions",
-      filters as Record<string, string>
+      filters,
     );
     return res.data;
   },
 
   getArchived: async (
-    filters?: TransitionFilters
+    filters?: TransitionFilters,
   ): Promise<ApiTransition[]> => {
     const res = await api.get<ApiResponse<ApiTransition[]>>(
       "/transitions/archived",
-      filters as Record<string, string>
+      filters,
     );
     return res.data;
   },
@@ -140,22 +170,21 @@ export const transitionService = {
   create: async (payload: CreateTransitionPayload): Promise<{ id: number }> => {
     const res = await api.post<ApiResponse<{ id: number }>>(
       "/transitions",
-      payload
+      payload,
     );
     return res.data;
   },
 
   update: async (
     id: number | string,
-    payload: UpdateTransitionPayload
+    payload: UpdateTransitionPayload,
   ): Promise<void> => {
     await api.put(`/transitions/${id}`, payload);
   },
 
-  // ── NEW: set gantt RAG status on a transition ────────────────────────────
   setGanttRag: async (
     id: number | string,
-    ragStatus: "green" | "amber" | "red" | null
+    ragStatus: RagValue,
   ): Promise<void> => {
     await api.patch(`/transitions/${id}/gantt-rag`, {
       gantt_rag_status: ragStatus,

@@ -38,7 +38,7 @@ export function filterProjects({
 
 export function mergeProjectsWithDrafts(
   projects: Project[],
-  drafts: Record<string, Partial<Project>>
+  drafts: Record<string, Partial<Project>>,
 ) {
   return projects.map((project) => ({
     ...project,
@@ -49,7 +49,7 @@ export function mergeProjectsWithDrafts(
 export function buildNextStageFormData(
   current: DOIStageFormData | null,
   wpId: number,
-  currentlyChecked: boolean
+  currentlyChecked: boolean,
 ): DOIStageFormData {
   return {
     checked: {

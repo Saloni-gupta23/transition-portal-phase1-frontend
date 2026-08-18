@@ -10,7 +10,7 @@ export const STATUS_COLORS = {
   blocked: {
     bg: "#ef4444",
     border: "#dc2626",
-    label: "Delivery not achievable und external/mgmt. support required",
+    label: "Delivery not achievable and external/mgmt. support required",
   },
   progress: { bg: "#eab308", border: "#ca8a04", label: "Deliver under risk" },
   done: { bg: "#16a34a", border: "#15803d", label: "On track" },
@@ -26,14 +26,14 @@ export const MONTH_LABELS = [
   "Feb",
   "Mar",
   "Apr",
-  "Mai",
+  "May",
   "Jun",
   "Jul",
   "Aug",
   "Sep",
   "Oct",
   "Nov",
-  "Dez",
+  "Dec",
 ] as const;
 
 // DOI-4 Execution workflows:

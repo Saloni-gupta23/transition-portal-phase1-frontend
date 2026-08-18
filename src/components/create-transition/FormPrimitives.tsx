@@ -49,7 +49,7 @@ function inputCls(error?: boolean) {
     "focus:border-ring focus:ring-2 focus:ring-ring/30",
     error
       ? "border-rag-red focus:border-rag-red focus:ring-rag-red/20"
-      : "border-border"
+      : "border-border",
   );
 }
 
@@ -65,7 +65,7 @@ export function FormInput({ error, className, ...props }: InputProps) {
       className={cn(
         inputCls(error),
         props.disabled && "cursor-not-allowed opacity-50",
-        className
+        className,
       )}
     />
   );
@@ -91,7 +91,7 @@ export function FormSelect({
       className={cn(
         inputCls(error),
         props.disabled && "cursor-not-allowed opacity-50",
-        className
+        className,
       )}
     >
       <option value="">{placeholder}</option>
@@ -118,7 +118,7 @@ export function FormTextarea({ error, className, ...props }: TextareaProps) {
         "placeholder:text-muted-foreground",
         "focus:border-ring focus:ring-2 focus:ring-ring/30",
         error ? "border-rag-red" : "border-border",
-        className
+        className,
       )}
     />
   );

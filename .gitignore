@@ -1,2 +1,19 @@
 # Dependencies
 node_modules/
+
+# Build output
+dist/
+.output/
+.vinxi/
+.wrangler/
+.tanstack/
+
+# Environment — never commit real secrets or deployment URLs
+.env
+.env.*
+!.env.example
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.log

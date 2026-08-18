@@ -47,7 +47,7 @@ function SectionCard({
 
 export function ReviewSummary({ form, users }: ReviewSummaryProps) {
   const doiPlanned = DOI_STAGES.filter(
-    (s) => form.doiPlan[s.key]?.startDate && form.doiPlan[s.key]?.endDate
+    (s) => form.doiPlan[s.key]?.startDate && form.doiPlan[s.key]?.endDate,
   ).length;
 
   const sscUserName = form.responsibleSSCUserId
@@ -119,7 +119,7 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
             const soft = STAGE_SOFT_COLORS[stage.accent];
             const workflows = getStagePageData(stage.key)?.workPackages ?? [];
             const completed = workflows.filter(
-              (wp) => dates?.checked?.[wp.id]
+              (wp) => dates?.checked?.[wp.id],
             ).length;
 
             return (
@@ -129,13 +129,13 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
                   "relative overflow-hidden rounded-lg border p-3",
                   filled
                     ? "border-rag-green/30 bg-rag-green/5"
-                    : "border-border bg-surface"
+                    : "border-border bg-surface",
                 )}
               >
                 <div
                   className={cn(
                     "absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r",
-                    grad
+                    grad,
                   )}
                 />
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -159,7 +159,7 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
                         <span
                           className={cn(
                             "inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
-                            soft
+                            soft,
                           )}
                         >
                           Not planned

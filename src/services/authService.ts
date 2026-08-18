@@ -2,31 +2,69 @@
 
 import { api } from "./api";
 
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  mustResetPassword: boolean;
+}
+
 export interface LoginResponse {
   success: boolean;
   message: string;
   data: {
     token: string;
-    user: {
-      id: number;
-      name: string;
-      email: string;
-      role: string;
-      mustResetPassword: boolean;
-    };
+    user: AuthUser;
   };
 }
 
 export interface MeResponse {
   success: boolean;
-  data: {
-    id: number;
-    name: string;
-    email: string;
-    role: string;
-    mustResetPassword: boolean;
-    isBootstrapUser: boolean;
-  };
+  data: AuthUser & { isBootstrapUser: boolean };
+}
+
+const TOKEN_KEY = "pc.token";
+const USER_KEY = "pc.user";
+const USER_ID_KEY = "pc.session.userId";
+
+const safeStorage = {
+  get(key: string): string | null {
+    if (typeof window === "undefined") return null;
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* quota / private mode — session just won't persist */
+    }
+  },
+  remove(key: string) {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* nothing to do */
+    }
+  },
+};
+
+function persistSession(token: string, user: AuthUser) {
+  safeStorage.set(TOKEN_KEY, token);
+  safeStorage.set(USER_ID_KEY, String(user.id));
+  safeStorage.set(USER_KEY, JSON.stringify(user));
+}
+
+function clearSession() {
+  safeStorage.remove(TOKEN_KEY);
+  safeStorage.remove(USER_ID_KEY);
+  safeStorage.remove(USER_KEY);
 }
 
 export const authService = {
@@ -35,21 +73,20 @@ export const authService = {
       email,
       password,
     });
-    if (res.data?.token) {
-      localStorage.setItem("pc.token", res.data.token);
-      localStorage.setItem("pc.session.userId", String(res.data.user.id));
-      localStorage.setItem("pc.user", JSON.stringify(res.data.user));
+    if (!res?.success || !res.data?.token) {
+      throw new Error(res?.message || "Login failed.");
     }
+    persistSession(res.data.token, res.data.user);
     return res;
   },
 
   logout: async () => {
     try {
       await api.post("/auth/logout", {});
+    } catch {
+      // A failed logout call must not strand the user in a logged-in shell.
     } finally {
-      localStorage.removeItem("pc.token");
-      localStorage.removeItem("pc.session.userId");
-      localStorage.removeItem("pc.user");
+      clearSession();
     }
   },
 
@@ -57,20 +94,41 @@ export const authService = {
     return api.get<MeResponse>("/auth/me");
   },
 
-  resetPassword: async (newPassword: string) => {
-    return api.post("/auth/reset-password", { newPassword });
+  /**
+   * The API requires the current password (a stolen token used to be enough to
+   * take over the account) and returns a replacement token, because changing
+   * the password invalidates every previously issued one.
+   */
+  resetPassword: async (currentPassword: string, newPassword: string) => {
+    const res = await api.post<{
+      success: boolean;
+      message: string;
+      data: { mustResetPassword: boolean; token?: string };
+    }>("/auth/reset-password", { currentPassword, newPassword });
+
+    if (res?.data?.token) {
+      safeStorage.set(TOKEN_KEY, res.data.token);
+      const stored = authService.getStoredUser();
+      if (stored) {
+        safeStorage.set(
+          USER_KEY,
+          JSON.stringify({ ...stored, mustResetPassword: false }),
+        );
+      }
+    }
+    return res;
   },
 
-  getStoredUser: () => {
+  getStoredUser: (): AuthUser | null => {
     try {
-      const raw = localStorage.getItem("pc.user");
-      return raw ? JSON.parse(raw) : null;
+      const raw = safeStorage.get(USER_KEY);
+      return raw ? (JSON.parse(raw) as AuthUser) : null;
     } catch {
       return null;
     }
   },
 
-  isAuthenticated: (): boolean => {
-    return !!localStorage.getItem("pc.token");
-  },
+  clearSession,
+
+  isAuthenticated: (): boolean => !!safeStorage.get(TOKEN_KEY),
 };

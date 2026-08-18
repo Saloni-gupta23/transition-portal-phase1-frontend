@@ -28,7 +28,7 @@ export function DOIWorkPackageRow({
         editable ? "cursor-pointer" : "cursor-default",
         checked
           ? "border-rag-green/30 bg-rag-green/5"
-          : "border-border bg-card hover:border-brand/20 hover:bg-muted/30"
+          : "border-border bg-card hover:border-brand/20 hover:bg-muted/30",
       )}
     >
       <div
@@ -36,7 +36,7 @@ export function DOIWorkPackageRow({
           "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-all duration-150",
           checked
             ? "border-rag-green bg-rag-green text-white"
-            : "border-border bg-card"
+            : "border-border bg-card",
         )}
       >
         {checked && (
@@ -57,7 +57,7 @@ export function DOIWorkPackageRow({
           "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-colors",
           checked
             ? "bg-rag-green/20 text-emerald-700 dark:text-emerald-400"
-            : "bg-muted text-muted-foreground"
+            : "bg-muted text-muted-foreground",
         )}
       >
         {index + 1}
@@ -69,7 +69,7 @@ export function DOIWorkPackageRow({
             "text-sm font-semibold leading-tight transition-colors",
             checked
               ? "text-muted-foreground line-through decoration-rag-green/50"
-              : "text-foreground"
+              : "text-foreground",
           )}
         >
           {label}

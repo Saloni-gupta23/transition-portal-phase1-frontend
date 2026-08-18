@@ -3,14 +3,12 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { ApiDOIStage } from "@/services/doiService";
-import type { Project } from "@/data/mock";
 import { DOIStageMatrix } from "@/components/doi/DOIStageMatrix";
 import { DOI_STAGES } from "@/data/doiData";
 import { cn } from "@/lib/utils";
 
 interface DOIStageModalProps {
   open: boolean;
-  project: Project;
   stageKey: string | null;
   apiStage?: ApiDOIStage;
   editable: boolean;
@@ -20,13 +18,12 @@ interface DOIStageModalProps {
   onUpdateWorkflowDates: (
     seq: number,
     start: string,
-    end: string
+    end: string,
   ) => Promise<void>;
 }
 
 export function DOIStageModal({
   open,
-  project,
   stageKey,
   apiStage,
   editable,
@@ -41,8 +38,13 @@ export function DOIStageModal({
     setMounted(true);
   }, []);
 
+  // Gated on the same condition as the render below. Keying it on `open` alone
+  // locked page scroll whenever the stage key resolved to no stage — the modal
+  // returned null and the page froze with nothing visible.
+  const isVisible = open && !!stageKey && !!apiStage;
+
   useEffect(() => {
-    if (!open) return;
+    if (!isVisible) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -52,17 +54,15 @@ export function DOIStageModal({
       window.removeEventListener("keydown", handler);
       document.body.style.overflow = "";
     };
-  }, [open, onClose]);
+  }, [isVisible, onClose]);
 
-  if (!mounted || !stageKey || !apiStage) return null;
+  if (!mounted || !isVisible || !stageKey || !apiStage) return null;
 
   const stageDef = DOI_STAGES.find((s) => s.key === stageKey);
 
   // Dynamically size modal width based on number of workflows
   // 3 fixed cols (DOI label, start, end) + N workflow cols
   const workflowCount = apiStage.workflows.length;
-  // Each workflow col needs ~220px min, fixed cols ~120px each
-  const estimatedWidth = 3 * 120 + workflowCount * 220;
   // Cap modal max-width: wider for more workflows, but never beyond viewport
   const modalMaxWidth =
     workflowCount <= 1
@@ -84,7 +84,7 @@ export function DOIStageModal({
           "transition-opacity duration-300 ease-in-out",
           open
             ? "opacity-100 pointer-events-auto"
-            : "opacity-0 pointer-events-none"
+            : "opacity-0 pointer-events-none",
         )}
       />
 
@@ -95,7 +95,7 @@ export function DOIStageModal({
         className={cn(
           "fixed inset-0 z-50 flex items-center justify-center",
           "p-4 sm:p-6",
-          open ? "pointer-events-auto" : "pointer-events-none"
+          open ? "pointer-events-auto" : "pointer-events-none",
         )}
       >
         <div
@@ -108,7 +108,7 @@ export function DOIStageModal({
             "transition-all duration-300 ease-in-out",
             open
               ? "opacity-100 scale-100 translate-y-0"
-              : "opacity-0 scale-95 translate-y-4"
+              : "opacity-0 scale-95 translate-y-4",
           )}
         >
           {/* Header */}
@@ -134,7 +134,6 @@ export function DOIStageModal({
           {/* Scrollable body — both axes */}
           <div className="flex-1 overflow-auto p-5">
             <DOIStageMatrix
-              project={project}
               stageKey={stageKey}
               apiStage={apiStage}
               editable={editable}
@@ -146,6 +145,6 @@ export function DOIStageModal({
         </div>
       </div>
     </>,
-    document.body
+    document.body,
   );
 }

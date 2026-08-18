@@ -9,9 +9,27 @@ export const TICK_COLORS: Record<string, { bg: string; border: string }> = {
   red: { bg: "#ef4444", border: "#dc2626" },
 };
 
+/** How an uncoloured tick renders: white fill, teal outline, teal check. */
+export const EMPTY_TICK = {
+  bg: "white",
+  border: "#0a7c86",
+  tickColor: "#0a7c86",
+};
+
+const OPTIONS: Array<{ value: RagValue; label: string }> = [
+  // Blank first, so "no colour" reads as a state you pick rather than the
+  // absence of one. It used to be reachable only by clicking whichever colour
+  // was already active, which nobody could be expected to discover.
+  { value: null, label: "No colour (empty tick)" },
+  { value: "green", label: "Green — on track" },
+  { value: "amber", label: "Amber — under risk" },
+  { value: "red", label: "Red — not achievable" },
+];
+
 interface RagColorPopupProps {
   current: RagValue;
-  popupRef: React.RefObject<HTMLDivElement>;
+  // React 19: useRef<T>(null) yields RefObject<T | null>.
+  popupRef: React.RefObject<HTMLDivElement | null>;
   popupPos: { top: number; left: number };
   onSelect: (val: RagValue) => void;
 }
@@ -46,16 +64,23 @@ export function RagColorPopup({
           gap: 8,
         }}
       >
-        {(["green", "amber", "red"] as const).map((val) => {
-          const c = TICK_COLORS[val];
+        {OPTIONS.map((opt) => {
+          const c = opt.value ? TICK_COLORS[opt.value] : EMPTY_TICK;
+          const selected = (current ?? null) === opt.value;
           return (
             <button
-              key={val}
+              key={opt.value ?? "blank"}
               type="button"
+              title={opt.label}
+              aria-label={opt.label}
+              aria-pressed={selected}
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                onSelect(current === val ? null : val);
+                // A plain set, not a toggle — clearing is the blank swatch's
+                // job now, so re-picking the active colour is a no-op instead
+                // of a surprise reset.
+                onSelect(opt.value);
               }}
               style={{
                 width: 20,
@@ -63,10 +88,9 @@ export function RagColorPopup({
                 borderRadius: "50%",
                 backgroundColor: c.bg,
                 border: `2px solid ${c.border}`,
-                boxShadow:
-                  current === val
-                    ? `0 0 0 2px white, 0 0 0 4px ${c.border}`
-                    : "none",
+                boxShadow: selected
+                  ? `0 0 0 2px white, 0 0 0 4px ${c.border}`
+                  : "none",
                 cursor: "pointer",
                 outline: "none",
                 transition: "transform 0.1s",
@@ -95,6 +119,6 @@ export function RagColorPopup({
         }}
       />
     </div>,
-    document.body
+    document.body,
   );
 }

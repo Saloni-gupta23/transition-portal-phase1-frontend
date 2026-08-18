@@ -40,7 +40,7 @@ export function DOINarrativeField({
         <div
           className={cn(
             "mb-3 flex items-center gap-2 text-sm font-semibold",
-            iconColors[accent]
+            iconColors[accent],
           )}
         >
           {icon}
@@ -69,7 +69,7 @@ export function DOINarrativeField({
                   <span
                     className={cn(
                       "mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
-                      topColors[accent]
+                      topColors[accent],
                     )}
                   />
                   {line.trim()}

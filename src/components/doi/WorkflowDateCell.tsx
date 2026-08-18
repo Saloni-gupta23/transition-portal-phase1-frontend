@@ -1,6 +1,6 @@
 //components/doi/WorkflowDateCell.tsx
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { ApiDOIWorkflow } from "@/services/doiService";
 
 function fmtDate(d: string | null | undefined): string {
@@ -26,14 +26,33 @@ export function WorkflowDateCell({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setLocalStart(fmtDate(workflow.start_date));
-    setLocalEnd(fmtDate(workflow.end_date));
+    const start = fmtDate(workflow.start_date);
+    const end = fmtDate(workflow.end_date);
+    setLocalStart(start);
+    setLocalEnd(end);
+    saved.current = { start, end };
   }, [workflow.start_date, workflow.end_date]);
 
+  // Tracks what the server already has, so a blur that follows a change
+  // doesn't fire a second identical PATCH (every date edit used to send two).
+  const saved = useRef({
+    start: fmtDate(workflow.start_date),
+    end: fmtDate(workflow.end_date),
+  });
+
   const save = async (s: string, e: string) => {
+    if (saved.current.start === s && saved.current.end === e) return;
+    saved.current = { start: s, end: e };
     setSaving(true);
     try {
       await onSave(s, e);
+    } catch (err) {
+      console.error("Failed to save workflow dates", err);
+      // Allow a retry on the next interaction.
+      saved.current = {
+        start: fmtDate(workflow.start_date),
+        end: fmtDate(workflow.end_date),
+      };
     } finally {
       setSaving(false);
     }

@@ -514,50 +514,50 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const pageLabel = usePageLabel();
   const sscOptions = useMemo(
     () => getVisibleSSCOptions(user?.role),
-    [user?.role]
+    [user?.role],
   );
   const visibleFilter = visibleSSCFilter(user?.role);
 
+  // One request, counted client-side. This used to issue five (three per-SSC
+  // plus Hold plus Cancelled) on every mount, duplicating what the dashboard
+  // had already fetched, with two empty catch blocks swallowing the errors.
   useEffect(() => {
+    let cancelled = false;
+
     const loadCounts = async () => {
       try {
-        const allTypes: SSCType[] =
-          visibleFilter === "ALL"
-            ? ["TSSC", "CSSC", "ITSSC"]
-            : [visibleFilter as SSCType];
+        const all = await transitionService.getAll();
+        if (cancelled) return;
 
-        const counts: Record<SSCType, number> = { TSSC: 0, CSSC: 0, ITSSC: 0 };
-        await Promise.all(
-          allTypes.map(async (type) => {
-            const data = await transitionService.getAll({ ssc_type: type });
-            // Count ALL active transitions — including Hold and Cancelled
-            counts[type] = data.length;
-          })
-        );
-        setSscCounts(counts);
+        const next: Record<SSCType, number> = { TSSC: 0, CSSC: 0, ITSSC: 0 };
+        let hold = 0;
+        let cancelledCnt = 0;
 
-        // On Hold count
-        try {
-          const onHold = await transitionService.getAll({ status: "Hold" });
-          setOnHoldCount(onHold.length);
-        } catch {}
+        for (const t of all) {
+          const ssc = t.ssc_type as SSCType;
+          if (ssc in next) next[ssc] += 1;
+          if (t.overall_status === "Hold") hold += 1;
+          if (t.overall_status === "Cancelled") cancelledCnt += 1;
+        }
 
-        // Cancelled count
-        try {
-          const cancelled = await transitionService.getAll({
-            status: "Cancelled",
-          });
-          setCancelledCount(cancelled.length);
-        } catch {}
+        // A scoped lead only ever receives their own SSC from the API, so the
+        // other buckets stay at zero without extra filtering here.
+        setSscCounts(next);
+        setOnHoldCount(hold);
+        setCancelledCount(cancelledCnt);
       } catch (e) {
         console.error("Failed to load SSC counts", e);
       }
     };
+
     loadCounts();
+    return () => {
+      cancelled = true;
+    };
   }, [visibleFilter]);
 
   const items = NAV.filter(
-    (n) => !n.roles || (user && n.roles.includes(user.role))
+    (n) => !n.roles || (user && n.roles.includes(user.role)),
   );
 
   const handleLogout = async () => {
@@ -568,7 +568,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
-    navigate({ to: "/projects", search: { q: searchQuery.trim() } as any });
+    // Merge rather than replace — this used to discard the active sscType
+    // filter every time someone searched from the header.
+    navigate({
+      to: "/projects",
+      search: (prev) => ({ ...prev, q: searchQuery.trim() }),
+    });
   };
 
   return (
@@ -614,7 +619,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 )}
                 <Link
                   to={it.to}
-                  search={it.to === "/projects" ? {} : undefined}
                   className={`mb-0.5 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${active ? "bg-brand-soft text-brand-deep" : "text-foreground/70 hover:bg-muted hover:text-foreground"}`}
                 >
                   <Icon

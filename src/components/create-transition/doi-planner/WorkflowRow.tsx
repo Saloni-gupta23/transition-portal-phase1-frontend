@@ -1,8 +1,15 @@
+import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DATE_RANGE_MESSAGE, isEndBeforeStart } from "@/lib/dateRange";
+import { warnInvalidDateRange } from "@/lib/dateWarning";
 
 const DATE_CLS =
   "h-7 w-full rounded border border-border bg-card px-2 text-[11px] outline-none " +
   "focus:border-ring focus:ring-1 focus:ring-ring/20 transition-colors";
+
+const DATE_CLS_ERROR =
+  "h-7 w-full rounded border border-rag-red bg-rag-red/5 px-2 text-[11px] outline-none " +
+  "focus:border-rag-red focus:ring-1 focus:ring-rag-red/20 transition-colors";
 
 const blockKeyboard = (e: React.KeyboardEvent) => e.preventDefault();
 
@@ -26,12 +33,16 @@ export function WorkflowRow({
   onToggle,
 }: WorkflowRowProps) {
   const datesComplete = !!wfDates.startDate && !!wfDates.endDate;
+  // The API rejects an inverted range with "end_date cannot be before
+  // start_date", which used to surface only in the console. Flag it here, at
+  // the field, the moment either date makes the range invalid.
+  const invalidRange = isEndBeforeStart(wfDates.startDate, wfDates.endDate);
 
   return (
     <tr
       className={cn(
         "border-t border-border transition-colors",
-        checked ? "bg-rag-green/5" : "bg-card hover:bg-muted/20"
+        checked ? "bg-rag-green/5" : "bg-card hover:bg-muted/20",
       )}
     >
       {/* S.No */}
@@ -44,33 +55,51 @@ export function WorkflowRow({
         <span
           className={cn(
             "text-sm leading-relaxed",
-            checked ? "text-muted-foreground line-through" : "text-foreground"
+            checked ? "text-muted-foreground line-through" : "text-foreground",
           )}
         >
           {workflow.label}
         </span>
       </td>
 
-      {/* Start date — fully open */}
-      <td className="border-r border-border px-3 py-2">
+      {/* Start date — left unconstrained so a whole workflow can be shifted
+          later; an end date left behind is flagged rather than blocked. */}
+      <td className="border-r border-border px-3 py-2 align-top">
         <input
           type="date"
           value={wfDates.startDate}
           onKeyDown={blockKeyboard}
-          onChange={(e) => onStartChange(e.target.value)}
-          className={DATE_CLS}
+          onChange={(e) => {
+            const val = e.target.value;
+            onStartChange(val);
+            warnInvalidDateRange(val, wfDates.endDate, workflow.label);
+          }}
+          className={invalidRange ? DATE_CLS_ERROR : DATE_CLS}
+          aria-invalid={invalidRange}
         />
       </td>
 
-      {/* End date — fully open */}
-      <td className="border-r border-border px-3 py-2">
+      {/* End date — never earlier than the start date */}
+      <td className="border-r border-border px-3 py-2 align-top">
         <input
           type="date"
           value={wfDates.endDate}
+          min={wfDates.startDate || undefined}
           onKeyDown={blockKeyboard}
-          onChange={(e) => onEndChange(e.target.value)}
-          className={DATE_CLS}
+          onChange={(e) => {
+            const val = e.target.value;
+            onEndChange(val);
+            warnInvalidDateRange(wfDates.startDate, val, workflow.label);
+          }}
+          className={invalidRange ? DATE_CLS_ERROR : DATE_CLS}
+          aria-invalid={invalidRange}
         />
+        {invalidRange && (
+          <p className="mt-1 flex items-start gap-1 text-[10px] leading-tight text-rag-red">
+            <AlertCircle className="mt-px h-3 w-3 shrink-0" />
+            {DATE_RANGE_MESSAGE}
+          </p>
+        )}
       </td>
 
       {/* Done checkbox */}
@@ -86,7 +115,7 @@ export function WorkflowRow({
                 ? "border-rag-green bg-rag-green text-white"
                 : !datesComplete
                   ? "border-border bg-card opacity-40 cursor-not-allowed"
-                  : "border-border bg-card hover:border-brand"
+                  : "border-border bg-card hover:border-brand",
             )}
           >
             {checked && (

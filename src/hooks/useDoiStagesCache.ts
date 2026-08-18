@@ -1,8 +1,13 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { doiService, type ApiDOIStage } from "@/services/doiService";
+import {
+  completionForColor,
+  deriveBadgeFromTickColors,
+  type RagValue,
+} from "@/lib/doiStatusRollup";
 
-type RagValue = "green" | "amber" | "red" | null;
 type MilestoneType = "milestone" | "golive" | "monitoring" | null;
+type Workflow = ApiDOIStage["workflows"][number];
 
 type Cache = Record<number, ApiDOIStage[]>;
 
@@ -16,46 +21,16 @@ const STAGE_MILESTONE_TYPE: Record<string, MilestoneType> = {
 };
 
 // ─── DOI-4 Gantt row groupings (workflow_seq → Gantt row index) ───────────────
-// From constants.ts EXECUTION_GANTT_ROWS:
-//   row 0: Recruiting                          → seqs [1]
-//   row 1: Preparation of training material... → seqs [2]
-//   row 2: Preparation of process documentation→ seqs [3]
-//   row 3: Onboarding / Training / KT / Cut-over→ seqs [4, 5]
-//   row 4: Hypercare / Stabilization / KPI     → seqs [6, 7]
+// Mirrors EXECUTION_GANTT_ROWS in components/doi-gantt/constants.ts.
 const EXECUTION_GROUPS: number[][] = [[1], [2], [3], [4, 5], [6, 7]];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function patchWorkflow(
-  cache: Cache,
-  apiId: number,
-  stageKey: string,
-  wpSeq: number,
-  patch: Partial<ApiDOIStage["workflows"][number]>
-): Cache {
-  return {
-    ...cache,
-    [apiId]: (cache[apiId] ?? []).map((s) =>
-      s.stage_key !== stageKey
-        ? s
-        : {
-            ...s,
-            workflows: s.workflows.map((w) =>
-              w.workflow_seq !== wpSeq ? w : { ...w, ...patch }
-            ),
-          }
-    ),
-  };
-}
 
 function patchWorkflowMany(
   cache: Cache,
   apiId: number,
   stageKey: string,
-  patches: Array<{
-    seq: number;
-    patch: Partial<ApiDOIStage["workflows"][number]>;
-  }>
+  patches: Array<{ seq: number; patch: Partial<Workflow> }>,
 ): Cache {
   return {
     ...cache,
@@ -68,7 +43,33 @@ function patchWorkflowMany(
               const found = patches.find((p) => p.seq === w.workflow_seq);
               return found ? { ...w, ...found.patch } : w;
             }),
-          }
+          },
+    ),
+  };
+}
+
+function patchWorkflow(
+  cache: Cache,
+  apiId: number,
+  stageKey: string,
+  wpSeq: number,
+  patch: Partial<Workflow>,
+): Cache {
+  return patchWorkflowMany(cache, apiId, stageKey, [{ seq: wpSeq, patch }]);
+}
+
+function patchAllWorkflows(
+  cache: Cache,
+  apiId: number,
+  stageKey: string,
+  patch: Partial<Workflow>,
+): Cache {
+  return {
+    ...cache,
+    [apiId]: (cache[apiId] ?? []).map((s) =>
+      s.stage_key !== stageKey
+        ? s
+        : { ...s, workflows: s.workflows.map((w) => ({ ...w, ...patch })) },
     ),
   };
 }
@@ -77,61 +78,18 @@ function patchStage(
   cache: Cache,
   apiId: number,
   stageKey: string,
-  patch: Partial<ApiDOIStage>
+  patch: Partial<ApiDOIStage>,
 ): Cache {
   return {
     ...cache,
     [apiId]: (cache[apiId] ?? []).map((s) =>
-      s.stage_key !== stageKey ? s : { ...s, ...patch }
+      s.stage_key !== stageKey ? s : { ...s, ...patch },
     ),
   };
 }
 
-/**
- * Derive the badge color for a stage from its workflow tick colors.
- *
- * Rules (applies to all stages):
- *   - All workflows green                → "green"  (stage complete / on track)
- *   - Any workflow red (none green-only) → "red"    (blocked)
- *   - Any workflow amber                 → "amber"  (at risk)
- *   - All workflows null/unset           → null     (not started)
- *   - Mixed green + amber                → "amber"
- *   - Mixed green + red                  → "red"
- */
-function deriveBadgeColor(
-  workflows: ApiDOIStage["workflows"],
-  workflowSeqs: number[] // which seqs to consider (all for most stages)
-): RagValue {
-  const relevant = workflows.filter((w) =>
-    workflowSeqs.includes(w.workflow_seq)
-  );
-  if (relevant.length === 0) return null;
-
-  const colors = relevant.map((w) => w.tick_color as RagValue);
-  const hasRed = colors.some((c) => c === "red");
-  const hasAmber = colors.some((c) => c === "amber");
-  const hasGreen = colors.some((c) => c === "green");
-  const allGreen = colors.every((c) => c === "green");
-  const allNull = colors.every((c) => !c);
-
-  if (allNull) return null;
-  if (allGreen) return "green";
-  if (hasRed) return "red";
-  if (hasAmber) return "amber";
-  if (hasGreen) return "green"; // partial green, no red/amber
-  return null;
-}
-
-/**
- * Derive the rag_status for a DOI-4 Gantt row from its grouped workflow tick colors.
- * Each Gantt row maps to one or more workflow_seqs.
- */
-function deriveGroupRagStatus(
-  workflows: ApiDOIStage["workflows"],
-  seqs: number[]
-): RagValue {
-  return deriveBadgeColor(workflows, seqs);
-}
+const deriveBadgeColor = deriveBadgeFromTickColors;
+const deriveGroupRagStatus = deriveBadgeFromTickColors;
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -139,79 +97,152 @@ export function useDoiStagesCache() {
   const [cache, setCache] = useState<Cache>({});
   const [doiRefresh, setDoiRefresh] = useState(0);
 
-  const loadStages = useCallback(
-    async (transitionId: number) => {
-      if (cache[transitionId]) return;
-      try {
-        const stages = await doiService.getAllStages(transitionId);
-        setCache((prev) => ({ ...prev, [transitionId]: stages }));
-      } catch (e) {
-        console.error(e);
+  // A ref mirror of `cache` so the callbacks below don't have to list it as a
+  // dependency. Previously every callback (including loadStages) was rebuilt on
+  // each cache mutation, which re-fired the dashboard's load effect and remounted
+  // every table row.
+  const cacheRef = useRef<Cache>({});
+  const inFlight = useRef<Set<number>>(new Set());
+
+  const applyCache = useCallback((next: Cache) => {
+    cacheRef.current = next;
+    setCache(next);
+  }, []);
+
+  const mutate = useCallback((fn: (prev: Cache) => Cache) => {
+    const next = fn(cacheRef.current);
+    cacheRef.current = next;
+    setCache(next);
+  }, []);
+
+  /**
+   * Loads any transitions not already cached or in flight.
+   * The old per-id loadStages depended on `cache`, so N transitions produced N
+   * concurrent fetches that all saw an empty cache, then re-ran as each result
+   * landed.
+   */
+  const loadStagesFor = useCallback(
+    async (transitionIds: number[]) => {
+      const todo = transitionIds.filter(
+        (id) => !cacheRef.current[id] && !inFlight.current.has(id),
+      );
+      if (!todo.length) return;
+      todo.forEach((id) => inFlight.current.add(id));
+
+      const results = await Promise.all(
+        todo.map(async (id) => {
+          try {
+            return [id, await doiService.getAllStages(id)] as const;
+          } catch (e) {
+            console.error(`Failed to load DOI stages for ${id}`, e);
+            return [id, null] as const;
+          } finally {
+            inFlight.current.delete(id);
+          }
+        }),
+      );
+
+      const next = { ...cacheRef.current };
+      let changed = false;
+      for (const [id, stages] of results) {
+        if (stages) {
+          next[id] = stages;
+          changed = true;
+        }
       }
+      if (changed) applyCache(next);
     },
-    [cache]
+    [applyCache],
   );
+
+  /** Single-id convenience wrapper. */
+  const loadStages = useCallback(
+    (transitionId: number) => loadStagesFor([transitionId]),
+    [loadStagesFor],
+  );
+
+  const refetch = useCallback(
+    async (apiId: number) => {
+      try {
+        const fresh = await doiService.getAllStages(apiId);
+        mutate((prev) => ({ ...prev, [apiId]: fresh }));
+      } catch (e) {
+        console.error("Failed to refresh DOI stages", e);
+      }
+      setDoiRefresh((v) => v + 1);
+    },
+    [mutate],
+  );
+
+  // ── Readers (stable identities, read through the ref) ────────────────────
 
   const isWorkPackageChecked = useCallback(
     (projectId: string, stageKey: string, wpId: number): boolean => {
-      const stages = cache[Number(projectId)];
-      if (!stages) return false;
-      const stage = stages.find((s) => s.stage_key === stageKey);
+      const stage = cacheRef.current[Number(projectId)]?.find(
+        (s) => s.stage_key === stageKey,
+      );
       return (
         stage?.workflows.find((w) => w.workflow_seq === wpId)?.is_completed ??
         false
       );
     },
-    [cache]
+    // `cache` is listed so consumers re-render when data changes, even though
+    // the read itself goes through the ref.
+    [cache], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const getWorkflowDates = useCallback(
     (projectId: string, stageKey: string, wpId: number) => {
-      const stages = cache[Number(projectId)];
-      if (!stages) return { startDate: "", endDate: "" };
-      const stage = stages.find((s) => s.stage_key === stageKey);
+      const stage = cacheRef.current[Number(projectId)]?.find(
+        (s) => s.stage_key === stageKey,
+      );
       const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
       return {
         startDate: wf?.start_date ? wf.start_date.split("T")[0] : "",
         endDate: wf?.end_date ? wf.end_date.split("T")[0] : "",
       };
     },
-    [cache]
+    [cache], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const getWorkflowTickColor = useCallback(
     (projectId: string, stageKey: string, wpId: number): RagValue => {
-      const stages = cache[Number(projectId)];
-      if (!stages) return null;
-      const stage = stages.find((s) => s.stage_key === stageKey);
-      const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
-      return (wf?.tick_color as RagValue) ?? null;
+      const stage = cacheRef.current[Number(projectId)]?.find(
+        (s) => s.stage_key === stageKey,
+      );
+      return (
+        (stage?.workflows.find((w) => w.workflow_seq === wpId)
+          ?.tick_color as RagValue) ?? null
+      );
     },
-    [cache]
+    [cache], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const getDoiBadgeColor = useCallback(
     (projectId: string, stageKey: string): RagValue => {
-      const stages = cache[Number(projectId)];
-      if (!stages) return null;
-      const stage = stages.find((s) => s.stage_key === stageKey);
+      const stage = cacheRef.current[Number(projectId)]?.find(
+        (s) => s.stage_key === stageKey,
+      );
       return (stage?.badge_color as RagValue) ?? null;
     },
-    [cache]
+    [cache], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  // ── Writers ──────────────────────────────────────────────────────────────
 
   const toggleWorkPackage = useCallback(
     async (projectId: string, stageKey: string, wpId: number) => {
       const apiId = Number(projectId);
-      const stages = cache[apiId];
-      const stage = stages?.find((s) => s.stage_key === stageKey);
+      const stage = cacheRef.current[apiId]?.find(
+        (s) => s.stage_key === stageKey,
+      );
       const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
       const currentlyChecked = wf?.is_completed ?? false;
 
-      setCache((prev) =>
+      mutate((prev) =>
         patchWorkflow(prev, apiId, stageKey, wpId, {
           is_completed: !currentlyChecked,
-        })
+        }),
       );
       setDoiRefresh((v) => v + 1);
 
@@ -220,18 +251,19 @@ export function useDoiStagesCache() {
           apiId,
           stageKey,
           wpId,
-          !currentlyChecked
+          !currentlyChecked,
         );
-      } catch {
-        setCache((prev) =>
+      } catch (e) {
+        console.error("Failed to toggle workflow", e);
+        mutate((prev) =>
           patchWorkflow(prev, apiId, stageKey, wpId, {
             is_completed: currentlyChecked,
-          })
+          }),
         );
         setDoiRefresh((v) => v + 1);
       }
     },
-    [cache]
+    [mutate],
   );
 
   const handleWorkflowDatesUpdated = useCallback(
@@ -240,57 +272,58 @@ export function useDoiStagesCache() {
       stageKey: string,
       wpId: number,
       start: string,
-      end: string
+      end: string,
     ) => {
-      const apiId = Number(projectId);
-      setCache((prev) =>
-        patchWorkflow(prev, apiId, stageKey, wpId, {
+      mutate((prev) =>
+        patchWorkflow(prev, Number(projectId), stageKey, wpId, {
           start_date: start || null,
           end_date: end || null,
-        })
+        }),
       );
     },
-    []
+    [mutate],
   );
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // setWorkflowTickColor
-  //
-  // Sets tick_color on a workflow AND automatically:
-  //   1. Syncs rag_status = same color on the same workflow (Gantt STATUS col)
-  //   2. For DOI-4 (execution): also syncs rag_status on ALL workflows in the
-  //      same Gantt row group (e.g. setting WF-4 also updates WF-5 rag_status
-  //      since they share the "Onboarding/Training" Gantt row)
-  //   3. Re-derives the stage badge_color from ALL workflow tick colors and
-  //      saves it to doi_stages.badge_color
-  //   4. If badge_color changed → also sets milestone_type on WF-1 for Gantt
-  //      triangle marker
-  // ─────────────────────────────────────────────────────────────────────────
+  /**
+   * Sets tick_color on a workflow and cascades:
+   *   1. rag_status on the same workflow (Gantt STATUS column)
+   *   2. is_completed on the same workflow — green ticks it, blank unticks it,
+   *      amber/red leave it as it was (see completionForColor)
+   *   3. for DOI-4, rag_status across the shared Gantt row group
+   *   4. the stage badge_color, re-derived from all tick colours
+   *   5. milestone_type on WF-1 when the badge changed
+   */
   const setWorkflowTickColor = useCallback(
     async (
       projectId: string,
       stageKey: string,
       wpId: number,
-      color: RagValue
+      color: RagValue,
     ) => {
       const apiId = Number(projectId);
-      const stages = cache[apiId];
-      const stage = stages?.find((s) => s.stage_key === stageKey);
+      const stage = cacheRef.current[apiId]?.find(
+        (s) => s.stage_key === stageKey,
+      );
       if (!stage) return;
 
-      // ── Step 1: build updated workflows array with new tick_color ─────────
+      const previous = cacheRef.current[apiId];
+      const complete = completionForColor(color);
+
       const updatedWorkflows = stage.workflows.map((w) =>
         w.workflow_seq === wpId
-          ? { ...w, tick_color: color, rag_status: color }
-          : w
+          ? {
+              ...w,
+              tick_color: color,
+              rag_status: color,
+              ...(complete === null ? {} : { is_completed: complete }),
+            }
+          : w,
       );
 
-      // ── Step 2: for DOI-4, find the Gantt group and sync rag_status ───────
       let groupSyncs: Array<{ seq: number; ragStatus: RagValue }> = [];
       if (stageKey === "execution") {
         const group = EXECUTION_GROUPS.find((g) => g.includes(wpId));
         if (group && group.length > 1) {
-          // Derive group RAG from the updated workflows
           const groupRag = deriveGroupRagStatus(updatedWorkflows, group);
           groupSyncs = group
             .filter((seq) => seq !== wpId)
@@ -298,123 +331,120 @@ export function useDoiStagesCache() {
         }
       }
 
-      // ── Step 3: derive new badge_color from all workflow tick_colors ───────
       const allSeqs = stage.workflows.map((w) => w.workflow_seq);
       const newBadgeColor = deriveBadgeColor(updatedWorkflows, allSeqs);
-      const oldBadgeColor = stage.badge_color as RagValue;
-      const badgeChanged = newBadgeColor !== oldBadgeColor;
+      const badgeChanged =
+        newBadgeColor !== ((stage.badge_color as RagValue) ?? null);
 
-      // ── Step 4: if badge changed, derive milestone_type ───────────────────
       const milestoneType: MilestoneType = newBadgeColor
         ? (STAGE_MILESTONE_TYPE[stageKey] ?? "milestone")
         : null;
 
-      // ── Optimistic local update ────────────────────────────────────────────
-      const allPatches = [
-        { seq: wpId, patch: { tick_color: color, rag_status: color } },
+      const allPatches: Array<{ seq: number; patch: Partial<Workflow> }> = [
+        {
+          seq: wpId,
+          patch: {
+            tick_color: color,
+            rag_status: color,
+            ...(complete === null ? {} : { is_completed: complete }),
+          },
+        },
         ...groupSyncs.map(({ seq, ragStatus }) => ({
           seq,
-          patch: { rag_status: ragStatus } as Partial<
-            ApiDOIStage["workflows"][number]
-          >,
+          patch: { rag_status: ragStatus } as Partial<Workflow>,
         })),
         ...(badgeChanged
           ? [
               {
                 seq: 1,
-                patch: { milestone_type: milestoneType } as Partial<
-                  ApiDOIStage["workflows"][number]
-                >,
+                patch: { milestone_type: milestoneType } as Partial<Workflow>,
               },
             ]
           : []),
       ];
 
-      setCache((prev) => {
+      mutate((prev) => {
         let next = patchWorkflowMany(prev, apiId, stageKey, allPatches);
         if (badgeChanged) {
           next = patchStage(next, apiId, stageKey, {
             badge_color: newBadgeColor,
-          } as any);
+          });
         }
         return next;
       });
       setDoiRefresh((v) => v + 1);
 
-      // ── Persist to DB ──────────────────────────────────────────────────────
       try {
-        // 1. Save tick_color on the clicked workflow
         await doiService.setTickColor(apiId, stageKey, wpId, color);
-
-        // 2. Save rag_status on the clicked workflow (Gantt STATUS col)
         await doiService.setRagStatus(apiId, stageKey, wpId, color);
-
-        // 3. Sync rag_status on grouped workflows (DOI-4 Gantt rows)
-        for (const { seq, ragStatus } of groupSyncs) {
-          await doiService.setRagStatus(apiId, stageKey, seq, ragStatus);
+        if (complete !== null) {
+          await doiService.toggleWorkflow(apiId, stageKey, wpId, complete);
         }
 
-        // 4. Save new badge_color on the stage (dashboard DOI badge tick)
-        if (badgeChanged) {
-          await doiService.setBadgeColor(apiId, stageKey, newBadgeColor);
+        // Independent of each other — no need to serialise.
+        await Promise.all(
+          groupSyncs.map(({ seq, ragStatus }) =>
+            doiService.setRagStatus(apiId, stageKey, seq, ragStatus),
+          ),
+        );
 
-          // 5. Save milestone_type on WF-1 (Gantt triangle marker)
+        if (badgeChanged) {
+          await doiService.setBadgeColor(apiId, stageKey, newBadgeColor, false);
           await doiService.setMilestone(apiId, stageKey, 1, milestoneType);
         }
       } catch (err) {
         console.error("setWorkflowTickColor failed:", err);
-        // Revert from server
-        try {
-          const fresh = await doiService.getAllStages(apiId);
-          setCache((prev) => ({ ...prev, [apiId]: fresh }));
-        } catch {}
+        // Roll back locally first so the UI is never left showing a value the
+        // server rejected, then reconcile from the server.
+        if (previous) mutate((prev) => ({ ...prev, [apiId]: previous }));
         setDoiRefresh((v) => v + 1);
+        await refetch(apiId);
       }
     },
-    [cache]
+    [mutate, refetch],
   );
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // setDoiBadgeColor — now only called manually if user explicitly overrides
-  // In normal flow, badge is auto-derived from workflow tick colors above.
-  // Kept for backwards compatibility with any direct badge clicks.
-  // ─────────────────────────────────────────────────────────────────────────
+  /**
+   * The DOI-1 … DOI-5 badge on the dashboard. Setting it mirrors the colour
+   * onto rag_status of every workflow in the stage (the Gantt STATUS column).
+   */
   const setDoiBadgeColor = useCallback(
     async (projectId: string, stageKey: string, color: RagValue) => {
       const apiId = Number(projectId);
+      const previous = cacheRef.current[apiId];
       const milestoneType: MilestoneType = color
         ? (STAGE_MILESTONE_TYPE[stageKey] ?? "milestone")
         : null;
 
-      setCache((prev) =>
-        patchStage(prev, apiId, stageKey, { badge_color: color } as any)
-      );
-      setCache((prev) =>
-        patchWorkflow(prev, apiId, stageKey, 1, {
+      mutate((prev) => {
+        let next = patchStage(prev, apiId, stageKey, { badge_color: color });
+        next = patchAllWorkflows(next, apiId, stageKey, { rag_status: color });
+        next = patchWorkflow(next, apiId, stageKey, 1, {
           milestone_type: milestoneType,
-        })
-      );
+        });
+        return next;
+      });
       setDoiRefresh((v) => v + 1);
 
       try {
-        await doiService.setBadgeColor(apiId, stageKey, color);
+        await doiService.setBadgeColor(apiId, stageKey, color, true);
         await doiService.setMilestone(apiId, stageKey, 1, milestoneType);
       } catch (err) {
         console.error("setDoiBadgeColor failed:", err);
-        try {
-          const fresh = await doiService.getAllStages(apiId);
-          setCache((prev) => ({ ...prev, [apiId]: fresh }));
-        } catch {}
+        if (previous) mutate((prev) => ({ ...prev, [apiId]: previous }));
         setDoiRefresh((v) => v + 1);
+        await refetch(apiId);
       }
     },
-    []
+    [mutate, refetch],
   );
 
   return {
     doiStagesCache: cache,
     doiRefresh,
     loadStages,
+    loadStagesFor,
+    refetch,
     isWorkPackageChecked,
     getWorkflowDates,
     getWorkflowTickColor,

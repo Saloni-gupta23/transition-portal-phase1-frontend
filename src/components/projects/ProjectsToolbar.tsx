@@ -16,7 +16,7 @@ import { Loader2 } from "lucide-react";
 import type { SSCType } from "@/data/mock";
 import type { ApiDOIStage } from "@/services/doiService";
 import { transitionService } from "@/services/transitionService";
-import { doiService } from "@/services/doiService";
+import { buildWorkbook } from "@/components/ExportButton";
 import { GreenDOIPanel } from "@/components/projects/GreenDOIPanel";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/data/mock";
@@ -69,85 +69,9 @@ const SORT_LABEL: Record<SortOption, string> = {
   updated_oldest: "Least recently updated",
 };
 
-// ── Inline export helpers (copied from ExportButton, self-contained) ──────────
-function fmtDate(d: string | null | undefined): string {
-  if (!d) return "—";
-  try {
-    return new Date(d).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return d ?? "—";
-  }
-}
-
-function autoWidth(ws: XLSX.WorkSheet, rows: Record<string, any>[]) {
-  if (!rows.length) return;
-  const headers = Object.keys(rows[0]);
-  ws["!cols"] = headers.map((h) => ({
-    wch: Math.min(
-      Math.max(h.length, ...rows.map((r) => String(r[h] ?? "").length)) + 2,
-      60
-    ),
-  }));
-}
-
-async function buildWorkbook(transitions: any[]) {
-  const wb = XLSX.utils.book_new();
-  const masterRows = transitions.map((t: any, i: number) => ({
-    "S. No": i + 1,
-    "Transition Code": t.transition_code ?? "",
-    Unit: t.unit ?? "",
-    Vertical: t.vertical ?? "",
-    "Service Area": t.service_area ?? "",
-    "Job Position": t.job_position ?? "",
-    "SSC Type": t.ssc_type ?? "",
-    "Required FTE": t.required_fte ?? "",
-    "Capacity Type": t.capacity_type ?? "",
-    "Responsible SSC": t.owner_name ?? "",
-    "Responsible HQ": t.responsible_hq_name ?? "",
-    "Planned Start": fmtDate(t.planned_start_date),
-    "Planned End": fmtDate(t.planned_end_date),
-    "Overall Status": t.overall_status ?? "",
-    "Current DOI Stage": t.current_doi ?? 1,
-    "Last Updated": fmtDate(t.updated_at),
-  }));
-  const ws1 = XLSX.utils.json_to_sheet(masterRows);
-  autoWidth(ws1, masterRows);
-  XLSX.utils.book_append_sheet(wb, ws1, "Transitions");
-
-  const doiRows: Record<string, any>[] = [];
-  for (const t of transitions) {
-    try {
-      const stages = await doiService.getAllStages(t.id);
-      for (const stage of stages) {
-        const total = stage.workflows.length;
-        const done = stage.workflows.filter((w: any) => w.is_completed).length;
-        doiRows.push({
-          "Transition Code": t.transition_code ?? "",
-          "Service Area": t.service_area ?? "",
-          "DOI Stage": stage.stage_title,
-          "Start Date": fmtDate(stage.start_date),
-          "End Date": fmtDate(stage.end_date),
-          "Workflows Complete": done,
-          "Workflows Total": total,
-          "Completion %":
-            total > 0 ? `${Math.round((done / total) * 100)}%` : "0%",
-        });
-      }
-    } catch {
-      /* skip */
-    }
-  }
-  const ws2 = XLSX.utils.json_to_sheet(
-    doiRows.length ? doiRows : [{ Note: "No DOI data" }]
-  );
-  autoWidth(ws2, doiRows);
-  XLSX.utils.book_append_sheet(wb, ws2, "DOI Progress");
-  return wb;
-}
+// Export uses the single implementation in ExportButton. There used to be a
+// second copy here with 16 columns and 2 sheets against ExportButton's 26 and
+// 3 — the two "Export Excel" buttons produced different files.
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -220,14 +144,20 @@ export function ProjectsToolbar({
     setExportOpen(false);
     try {
       const data = await transitionService.getAll(buildFilters());
-      const wb = await buildWorkbook(data);
+      const { wb, failed } = await buildWorkbook(data);
       const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
       XLSX.writeFile(
         wb,
-        `PxC_Transitions${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`
+        `PxC_Transitions${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`,
       );
+      if (failed.length) {
+        alert(
+          `Exported, but DOI data could not be loaded for: ${failed.join(", ")}`,
+        );
+      }
     } catch (e) {
       console.error(e);
+      alert("Export failed. Please try again.");
     } finally {
       setLoadingActive(false);
     }
@@ -242,14 +172,20 @@ export function ProjectsToolbar({
         alert("No archived transitions found.");
         return;
       }
-      const wb = await buildWorkbook(data);
+      const { wb, failed } = await buildWorkbook(data);
       const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
       XLSX.writeFile(
         wb,
-        `PxC_Archived${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`
+        `PxC_Archived${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`,
       );
+      if (failed.length) {
+        alert(
+          `Exported, but DOI data could not be loaded for: ${failed.join(", ")}`,
+        );
+      }
     } catch (e) {
       console.error(e);
+      alert("Export failed. Please try again.");
     } finally {
       setLoadingArch(false);
     }
@@ -345,7 +281,7 @@ export function ProjectsToolbar({
                   ? "border-ring bg-brand-soft text-brand-deep"
                   : isDefault
                     ? "border-border bg-background text-foreground hover:border-ring/50"
-                    : "border-brand/40 bg-brand-soft text-brand-deep"
+                    : "border-brand/40 bg-brand-soft text-brand-deep",
               )}
             >
               <ArrowUpDown className="h-4 w-4 shrink-0" />
@@ -387,7 +323,7 @@ export function ProjectsToolbar({
                                 "flex w-full items-center gap-2.5 px-3 py-2 text-sm transition-colors",
                                 selected
                                   ? "bg-brand-soft text-brand-deep font-medium"
-                                  : "text-foreground hover:bg-muted/60"
+                                  : "text-foreground hover:bg-muted/60",
                               )}
                             >
                               <span
@@ -395,7 +331,7 @@ export function ProjectsToolbar({
                                   "shrink-0",
                                   selected
                                     ? "text-brand"
-                                    : "text-muted-foreground"
+                                    : "text-muted-foreground",
                                 )}
                               >
                                 {option.icon}
@@ -408,7 +344,7 @@ export function ProjectsToolbar({
                               )}
                             </button>
                           );
-                        }
+                        },
                       )}
                     </div>
                   ))}
@@ -466,7 +402,7 @@ export function ProjectsToolbar({
                 "flex h-10 items-center gap-2 rounded-2xl border px-3 text-sm font-medium transition-colors",
                 exportOpen
                   ? "border-ring bg-brand-soft text-brand-deep"
-                  : "border-border bg-background text-foreground hover:border-ring/50"
+                  : "border-border bg-background text-foreground hover:border-ring/50",
               )}
             >
               {loadingActive || loadingArch ? (
@@ -478,7 +414,7 @@ export function ProjectsToolbar({
               <ChevronDown
                 className={cn(
                   "h-3.5 w-3.5 transition-transform",
-                  exportOpen && "rotate-180"
+                  exportOpen && "rotate-180",
                 )}
               />
             </button>

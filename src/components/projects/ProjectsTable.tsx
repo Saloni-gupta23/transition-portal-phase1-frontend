@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Minus, Plus } from "lucide-react";
 import { ProjectRow } from "@/components/projects/ProjectRow";
 import {
@@ -15,6 +16,11 @@ const TH =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-left whitespace-nowrap";
 const TH_CTR =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-center whitespace-nowrap";
+
+// No. | Unit | Vertical | Service Area | Job Position | Resp. SSC | Resp. HQ |
+// FTE | Capacity | Planned Start | FTE Release | Start (per Release) |
+// Agreement Date to Hire | FTE Joining | Candidate Name | Hiring Inline w/ HQ
+const LEADING_COLUMN_COUNT = 16;
 
 const DOI_DATE_HEADER_BG = "#0d8f9b";
 const DOI_WF_HEADER_BG = "#e6f4f5";
@@ -37,52 +43,52 @@ interface ProjectsTableProps {
     field: EditableField,
     label: string,
     value: string | number | undefined,
-    inputType?: "text" | "date"
+    inputType?: "text" | "date",
   ) => void;
   isWorkPackageChecked: (
     projectId: string,
     stageKey: string,
-    wpId: number
+    wpId: number,
   ) => boolean;
   getWorkflowDates: (
     projectId: string,
     stageKey: string,
-    wpId: number
+    wpId: number,
   ) => { startDate: string; endDate: string };
   getWorkflowTickColor: (
     projectId: string,
     stageKey: string,
-    wpId: number
+    wpId: number,
   ) => RagValue;
   getDoiBadgeColor: (projectId: string, stageKey: string) => RagValue;
   getTransitionRagStatus: (projectId: string) => RagValue;
   onToggleWorkPackage: (
     projectId: string,
     stageKey: string,
-    wpId: number
+    wpId: number,
   ) => void;
   onWorkflowDatesUpdated: (
     projectId: string,
     stageKey: string,
     wpId: number,
     start: string,
-    end: string
+    end: string,
   ) => void;
   onSetWorkflowTickColor: (
     projectId: string,
     stageKey: string,
     wpId: number,
-    color: RagValue
+    color: RagValue,
   ) => void;
   onSetDoiBadgeColor: (
     projectId: string,
     stageKey: string,
-    color: RagValue
+    color: RagValue,
   ) => void;
   onSetTransitionRag: (
     projectId: string,
     color: RagValue,
-    newStatus: string | null
+    newStatus: string | null,
   ) => void;
   rowKeySeed: number;
 }
@@ -155,7 +161,7 @@ export function ProjectsTable({
               const insertBeforeThis = expandedIndex === index;
 
               return (
-                <>
+                <React.Fragment key={stage.key}>
                   {insertBeforeThis && activeStageData && activeStage && (
                     <>
                       <th
@@ -200,16 +206,13 @@ export function ProjectsTable({
                     </>
                   )}
 
-                  <th
-                    key={stage.key}
-                    className="w-[76px] border-r border-white/10 px-1.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]"
-                  >
+                  <th className="w-[76px] border-r border-white/10 px-1.5 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
                     <div className="flex items-center justify-center gap-1 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() =>
                           setExpandedStage((curr) =>
-                            curr === stage.key ? null : stage.key
+                            curr === stage.key ? null : stage.key,
                           )
                         }
                         className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-white/50 bg-white/10 transition hover:bg-white/20"
@@ -223,7 +226,7 @@ export function ProjectsTable({
                       <span>{stage.label}</span>
                     </div>
                   </th>
-                </>
+                </React.Fragment>
               );
             })}
 
@@ -238,7 +241,10 @@ export function ProjectsTable({
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
-                colSpan={17 + expandedIndex}
+                // 16 fixed leading columns (No. … Hiring Inline w/ HQ), plus the
+                // DOI badge columns that sit before the expanded group. This was
+                // 17, which pushed the banner one cell to the right.
+                colSpan={LEADING_COLUMN_COUNT + expandedIndex}
                 className="px-3 py-1.5 text-[11px] text-muted-foreground"
               />
               <td
@@ -265,7 +271,11 @@ export function ProjectsTable({
         <tbody>
           {projects.map((project, index) => (
             <ProjectRow
-              key={`${project.id}-${rowKeySeed}`}
+              // Keyed on the project alone. It used to include `rowKeySeed`
+              // (= doiRefresh), so every tick toggle changed the key of every
+              // row and remounted the whole table, dropping focus and any open
+              // popup. React re-renders on prop change without help.
+              key={project.id}
               project={project}
               index={index}
               expandedIndex={expandedIndex}

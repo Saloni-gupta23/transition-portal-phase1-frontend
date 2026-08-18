@@ -29,32 +29,26 @@ function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // ── Redirect if already logged in (handles tab sync) ──────────────────────
+  // ── Redirect if already signed in (also handles cross-tab sign-in) ────────
+  // AuthProvider validates the stored token against /auth/me on mount, so this
+  // only needs to react to `user`. It used to hard-navigate with
+  // window.location.href on any token being present, throwing away the SPA and
+  // trusting a token it had not checked.
   useEffect(() => {
-    // On mount: if token already in localStorage (e.g. logged in from another tab), hard reload to /projects
-    if (localStorage.getItem("pc.token")) {
-      window.location.href = "/projects";
-      return;
-    }
+    if (user) navigate({ to: "/projects" });
+  }, [user, navigate]);
 
-    // Listen for localStorage changes from other tabs
+  useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === "pc.token" && e.newValue) {
-        // Another tab just logged in — hard reload so auth context rehydrates fresh
-        window.location.href = "/projects";
+        // Another tab signed in. A reload is the simplest way to pick up the
+        // new session in this tab's auth context.
+        window.location.reload();
       }
     };
-
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
-  }, [navigate]);
-
-  // Also redirect if auth context already has user (normal case)
-  useEffect(() => {
-    if (user) {
-      navigate({ to: "/projects" });
-    }
-  }, [user, navigate]);
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

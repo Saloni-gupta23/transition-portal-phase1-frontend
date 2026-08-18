@@ -44,7 +44,7 @@ export function useSscCounts(role?: Role): Record<SSCType, number> {
           allTypes.map(async (type) => {
             const data = await transitionService.getAll({ ssc_type: type });
             next[type] = data.length;
-          })
+          }),
         );
         setCounts(next);
       } catch (e) {

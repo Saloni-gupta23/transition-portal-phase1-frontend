@@ -1,6 +1,6 @@
 //components/doi/DOIStageChecklist.tsx
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Card, CardHeader } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { CheckCircle2 } from "lucide-react";
@@ -25,7 +25,7 @@ interface DOIStageChecklistProps {
   onUpdateDates: (
     workflowSeq: number,
     startDate: string,
-    endDate: string
+    endDate: string,
   ) => Promise<void>;
 }
 
@@ -52,7 +52,7 @@ export function DOIStageChecklist({
               "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
               completionPct === 100
                 ? "border-rag-green/30 bg-rag-green/10 text-emerald-700"
-                : softColor
+                : softColor,
             )}
           >
             {completionPct === 100
@@ -115,7 +115,7 @@ export function DOIStageChecklist({
           <div
             className={cn(
               "h-full rounded-full bg-gradient-to-r transition-all duration-700",
-              accentGradient
+              accentGradient,
             )}
             style={{ width: `${completionPct}%` }}
           />
@@ -148,6 +148,13 @@ function WorkflowRow({
   const [localEnd, setLocalEnd] = useState(endDate);
   const [saving, setSaving] = useState(false);
 
+  // The row keeps its key across refreshes, so without this the inputs kept
+  // showing pre-save values after the parent reloaded from the server.
+  useEffect(() => {
+    setLocalStart(startDate);
+    setLocalEnd(endDate);
+  }, [startDate, endDate]);
+
   const handleBlur = useCallback(
     async (s: string, e: string) => {
       // Only save if at least one date has changed
@@ -161,14 +168,14 @@ function WorkflowRow({
         setSaving(false);
       }
     },
-    [startDate, endDate, onUpdateDates]
+    [startDate, endDate, onUpdateDates],
   );
 
   return (
     <tr
       className={cn(
         "border-b border-border transition-colors",
-        checked ? "bg-rag-green/5" : "bg-card hover:bg-muted/20"
+        checked ? "bg-rag-green/5" : "bg-card hover:bg-muted/20",
       )}
     >
       {/* S.No. */}
@@ -183,7 +190,7 @@ function WorkflowRow({
             "text-sm leading-relaxed",
             checked
               ? "text-muted-foreground line-through decoration-rag-green/50"
-              : "text-foreground"
+              : "text-foreground",
           )}
         >
           {label}
@@ -204,7 +211,7 @@ function WorkflowRow({
           className={cn(
             "h-8 w-full rounded-md border border-border bg-card px-2 text-xs outline-none",
             "focus:border-ring focus:ring-2 focus:ring-ring/20 transition-colors",
-            (!editable || saving) && "cursor-not-allowed opacity-50"
+            (!editable || saving) && "cursor-not-allowed opacity-50",
           )}
         />
       </td>
@@ -222,7 +229,7 @@ function WorkflowRow({
             "h-8 w-full rounded-md border border-border bg-card px-2 text-xs outline-none",
             "focus:border-ring focus:ring-2 focus:ring-ring/20 transition-colors",
             (!editable || !localStart || saving) &&
-              "cursor-not-allowed opacity-40"
+              "cursor-not-allowed opacity-40",
           )}
         />
       </td>
@@ -239,7 +246,7 @@ function WorkflowRow({
               checked
                 ? "border-rag-green bg-rag-green text-white"
                 : "border-border bg-card hover:border-brand",
-              !editable && "cursor-not-allowed opacity-60"
+              !editable && "cursor-not-allowed opacity-60",
             )}
           >
             {checked && (

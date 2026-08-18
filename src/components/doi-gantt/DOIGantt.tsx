@@ -13,12 +13,13 @@ interface DOIGanttProps {
   onSetMilestone?: (
     stageKey: string,
     workflowSeq: number,
-    type: "milestone" | "golive" | "monitoring" | null
+    type: "milestone" | "golive" | "monitoring" | null,
   ) => void;
   onSetRagStatus?: (
     stageKey: string,
-    workflowSeq: number,
-    status: RagStatus
+    /** Every workflow behind the clicked row — a row can cover several. */
+    workflowSeqs: number[],
+    status: RagStatus,
   ) => void;
   editable?: boolean;
 }
@@ -46,7 +47,7 @@ export function DOIGantt({
     doiStages,
     currentDOI,
     editable ? onSetMilestone : undefined,
-    editable ? onSetRagStatus : undefined
+    editable ? onSetRagStatus : undefined,
   );
   const grouped = groupRows(ganttRows);
 
@@ -70,7 +71,7 @@ export function DOIGantt({
                   currentDOI={currentDOI}
                   onStageClick={onStageClick}
                 />
-              ))
+              )),
             )}
           </tbody>
         </table>

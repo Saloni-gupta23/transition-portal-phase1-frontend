@@ -10,7 +10,7 @@ export function fmtDate(d: string | null | undefined): string {
 
 /** Seed draft state from the API stage data */
 export function buildInitialDraft(
-  apiStage: ApiDOIStage | undefined
+  apiStage: ApiDOIStage | undefined,
 ): StageDraft {
   if (!apiStage) return { start_date: "", end_date: "", workflows: {} };
   const workflows: StageDraft["workflows"] = {};

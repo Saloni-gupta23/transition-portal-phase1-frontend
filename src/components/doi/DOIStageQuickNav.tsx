@@ -37,13 +37,13 @@ export function DOIStageQuickNav({
                 "group relative overflow-hidden rounded-lg border p-3 transition-all duration-150 hover:shadow-elevated",
                 isCurrent
                   ? "border-brand/30 bg-brand-soft"
-                  : "border-border bg-surface hover:bg-muted/30"
+                  : "border-border bg-surface hover:bg-muted/30",
               )}
             >
               <div
                 className={cn(
                   "absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r",
-                  grad
+                  grad,
                 )}
               />
               <div
@@ -53,7 +53,7 @@ export function DOIStageQuickNav({
                     ? `bg-gradient-to-br ${grad} text-white`
                     : isComplete
                       ? "bg-rag-green text-white"
-                      : "bg-muted text-muted-foreground"
+                      : "bg-muted text-muted-foreground",
                 )}
               >
                 {isComplete ? (
@@ -72,7 +72,7 @@ export function DOIStageQuickNav({
                   "mt-1 text-[10px]",
                   isCurrent
                     ? "font-medium text-brand-deep"
-                    : "text-muted-foreground"
+                    : "text-muted-foreground",
                 )}
               >
                 {isCurrent

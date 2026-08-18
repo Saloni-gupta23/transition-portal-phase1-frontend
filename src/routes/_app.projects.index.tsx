@@ -17,14 +17,27 @@ import {
   type EditState,
 } from "@/components/projects/projects.constants";
 import { DOI_STAGES } from "@/data/doiData";
+import { getStagePageData, type DOIStagePageData } from "@/data/doiStageData";
 import type { SSCType } from "@/data/mock";
 import { useAuth } from "@/lib/auth";
-import { transitionService } from "@/services/transitionService";
+import {
+  transitionService,
+  type UpdateTransitionPayload,
+} from "@/services/transitionService";
 
 type RagValue = "green" | "amber" | "red" | null;
 
+interface ProjectsSearch {
+  // Both optional. When they were required, every `<Link to="/projects">` and
+  // `navigate({ to: "/projects" })` in the app had to pass a full search object
+  // — 15 TypeScript errors, and easy to get wrong (the header search dropped
+  // sscType entirely).
+  sscType?: SSCType | "ALL";
+  q?: string;
+}
+
 export const Route = createFileRoute("/_app/projects/")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): ProjectsSearch => ({
     sscType:
       search.sscType === "TSSC" ||
       search.sscType === "CSSC" ||
@@ -89,7 +102,7 @@ function ProjectsPage() {
   const {
     doiStagesCache,
     doiRefresh,
-    loadStages,
+    loadStagesFor,
     isWorkPackageChecked,
     getWorkflowDates,
     getWorkflowTickColor,
@@ -108,13 +121,12 @@ function ProjectsPage() {
     setTransitionRagMap(map);
   }, [transitions]);
 
+  // One effect, not two. The second was a duplicate keyed on `expandedStage`
+  // with the same body; loadStages is now stable and de-duplicates in-flight
+  // requests itself, so this no longer re-fires on every cache mutation.
   useEffect(() => {
-    transitions.forEach((t) => loadStages(t.id));
-  }, [transitions, loadStages]);
-  useEffect(() => {
-    if (!expandedStage) return;
-    transitions.forEach((t) => loadStages(t.id));
-  }, [expandedStage]);
+    loadStagesFor(transitions.map((t) => t.id));
+  }, [transitions, loadStagesFor]);
 
   const expandedIndex = DOI_COLUMNS.findIndex((s) => s.key === expandedStage);
   const activeStage = expandedStage
@@ -124,24 +136,18 @@ function ProjectsPage() {
     ? (DOI_STAGES.find((s) => s.key === expandedStage)?.title ?? null)
     : null;
 
-  const activeStageData = useMemo(() => {
-    if (!expandedStage) return null;
-    const firstStages = Object.values(doiStagesCache)[0];
-    if (!firstStages) return null;
-    const stage = firstStages.find((s) => s.stage_key === expandedStage);
-    if (!stage) return null;
-    return {
-      workPackages: stage.workflows.map((wf) => ({
-        id: wf.workflow_seq,
-        label: wf.workflow_label,
-        description: "",
-      })),
-    };
-  }, [expandedStage, doiStagesCache, doiRefresh]);
+  // Column headers come from the canonical stage definition, not from whichever
+  // transition happened to be cached first (which is what Object.values(cache)[0]
+  // did — arbitrary, and wrong as soon as two transitions had different labels).
+  const activeStageData = useMemo(
+    (): DOIStagePageData | undefined =>
+      expandedStage ? getStagePageData(expandedStage) : undefined,
+    [expandedStage],
+  );
 
   const getTransitionRagStatus = useCallback(
     (projectId: string): RagValue => transitionRagMap[projectId] ?? null,
-    [transitionRagMap]
+    [transitionRagMap],
   );
 
   const handleSetTransitionRag = useCallback(
@@ -157,7 +163,7 @@ function ProjectsPage() {
         console.error("Failed to set RAG/status", e);
       }
     },
-    [reload]
+    [reload],
   );
 
   const handleCancel = useCallback(
@@ -171,7 +177,7 @@ function ProjectsPage() {
         console.error("Failed to cancel", e);
       }
     },
-    [reload]
+    [reload],
   );
 
   function openEditor(
@@ -179,7 +185,7 @@ function ProjectsPage() {
     field: EditableField,
     label: string,
     value: string | number | undefined,
-    inputType: "text" | "date" = "text"
+    inputType: "text" | "date" = "text",
   ) {
     if (isViewer) return;
     setEditState({
@@ -193,28 +199,33 @@ function ProjectsPage() {
 
   async function handleSaveEdit(value: string) {
     if (!editState) return;
-    const fieldMap: Record<EditableField, string> = {
+    const fieldMap: Record<EditableField, keyof UpdateTransitionPayload> = {
       unit: "unit",
       vertical: "vertical",
       serviceArea: "service_area",
       jobPosition: "job_position",
-      responsibleSSC: "responsible_hq_name",
+      // Was also "responsible_hq_name" — editing Responsible SSC overwrote
+      // Responsible HQ.
+      responsibleSSC: "responsible_tssc_user_id",
       responsibleHQ: "responsible_hq_name",
       requiredFTE: "required_fte",
       capacityType: "capacity_type",
       plannedStart: "planned_start_date",
-      hypercareEnd: "planned_end_date",
+      plannedEnd: "planned_end_date",
     };
     const backendField = fieldMap[editState.field];
     if (!backendField) {
       setEditState(null);
       return;
     }
+    let payloadValue: string | number = value;
+    if (editState.field === "requiredFTE") payloadValue = Number(value || 0);
+    if (editState.field === "responsibleSSC") payloadValue = Number(value || 0);
+
     try {
       await transitionService.update(Number(editState.projectId), {
-        [backendField]:
-          editState.field === "requiredFTE" ? Number(value || 0) : value,
-      });
+        [backendField]: payloadValue,
+      } as UpdateTransitionPayload);
       await reload();
     } catch (e) {
       console.error(e);

@@ -25,6 +25,20 @@ const RAG_OPTIONS: Array<{
   },
 ];
 
+/**
+ * Explicit "not set", drawn the way the unset StatusCircle below is drawn.
+ * Shown first — clearing previously meant clicking whichever colour was
+ * already active, which is undiscoverable.
+ */
+const BLANK_OPTION = {
+  value: null,
+  color: "white",
+  border: "#9ca3af",
+  label: "Not set",
+} as const;
+
+const PICKER_OPTIONS = [BLANK_OPTION, ...RAG_OPTIONS];
+
 interface RagStatusCellProps {
   ragStatus: RagStatus;
   onSet?: (status: RagStatus) => void;
@@ -120,38 +134,43 @@ export function RagStatusCell({
                 gap: 8,
               }}
             >
-              {RAG_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  title={opt.label}
-                  onClick={() => {
-                    onSet?.(ragStatus === opt.value ? null : opt.value);
-                    setOpen(false);
-                  }}
-                  style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: "50%",
-                    backgroundColor: opt.color,
-                    border: `2px solid ${opt.border}`,
-                    boxShadow:
-                      ragStatus === opt.value
+              {PICKER_OPTIONS.map((opt) => {
+                const selected = (ragStatus ?? null) === opt.value;
+                return (
+                  <button
+                    key={opt.value ?? "blank"}
+                    type="button"
+                    title={opt.label}
+                    aria-label={opt.label}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      // A plain set, not a toggle — the blank swatch clears.
+                      onSet?.(opt.value);
+                      setOpen(false);
+                    }}
+                    style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: "50%",
+                      backgroundColor: opt.color,
+                      border: `2px solid ${opt.border}`,
+                      boxShadow: selected
                         ? `0 0 0 2px white, 0 0 0 4px ${opt.border}`
                         : "none",
-                    cursor: "pointer",
-                    outline: "none",
-                    flexShrink: 0,
-                    transition: "transform 0.1s",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.transform = "scale(1.2)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.transform = "scale(1)")
-                  }
-                />
-              ))}
+                      cursor: "pointer",
+                      outline: "none",
+                      flexShrink: 0,
+                      transition: "transform 0.1s",
+                    }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.transform = "scale(1.2)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.transform = "scale(1)")
+                    }
+                  />
+                );
+              })}
             </div>
             {/* Caret arrow */}
             <div
@@ -168,7 +187,7 @@ export function RagStatusCell({
               }}
             />
           </div>,
-          document.body
+          document.body,
         )}
     </>
   );

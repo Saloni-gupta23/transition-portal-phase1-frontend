@@ -35,7 +35,7 @@ export function TimelineBar({ plan, minMs, spanMs, maxMs }: TimelineBarProps) {
               title={`${stage.title}: ${d.startDate} → ${d.endDate}`}
               className={cn(
                 "absolute top-0.5 bottom-0.5 rounded-full bg-gradient-to-r opacity-80",
-                STAGE_GRADIENT[stage.accent]
+                STAGE_GRADIENT[stage.accent],
               )}
               style={{ left: `${left}%`, width: `${Math.max(width, 1)}%` }}
             />

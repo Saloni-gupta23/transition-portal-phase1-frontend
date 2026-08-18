@@ -1,5 +1,6 @@
-import { CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isEndBeforeStart } from "@/lib/dateRange";
 import {
   STAGE_GRADIENT,
   STAGE_SOFT_COLORS,
@@ -7,6 +8,8 @@ import {
   type DOIStage,
 } from "@/data/doiData";
 import { getStagePageData } from "@/data/doiStageData";
+import { DoiBadgeCell } from "@/components/projects/TickCell";
+import type { RagValue } from "@/components/projects/RagColorPopup";
 import type { DOIStageDates } from "./types";
 import { deriveStageStart, deriveStageEnd } from "./utils";
 import { WorkflowRow } from "./WorkflowRow";
@@ -15,11 +18,13 @@ interface StageCardProps {
   stage: DOIStage;
   stageIndex: number;
   dates: DOIStageDates;
+  /** When provided, the DOI status circle is shown and editable */
+  onSetBadgeColor?: (color: RagValue) => void;
   onToggleWorkflow: (workflowId: number) => void;
   onUpdateWorkflowDate: (
     workflowId: number,
     field: "startDate" | "endDate",
-    val: string
+    val: string,
   ) => void;
 }
 
@@ -27,6 +32,7 @@ export function StageCard({
   stage,
   stageIndex,
   dates,
+  onSetBadgeColor,
   onToggleWorkflow,
   onUpdateWorkflowDate,
 }: StageCardProps) {
@@ -39,7 +45,15 @@ export function StageCard({
 
   const derivedStart = deriveStageStart(dates.workflowDates, workflowIds);
   const derivedEnd = deriveStageEnd(dates.workflowDates, workflowIds);
-  const filled = !!derivedStart && !!derivedEnd;
+  const stageRangeInvalid = isEndBeforeStart(derivedStart, derivedEnd);
+  const invalidWorkflows = workflowIds.filter((id) =>
+    isEndBeforeStart(
+      dates.workflowDates?.[id]?.startDate,
+      dates.workflowDates?.[id]?.endDate,
+    ),
+  ).length;
+  const hasDateError = stageRangeInvalid || invalidWorkflows > 0;
+  const filled = !!derivedStart && !!derivedEnd && !hasDateError;
 
   const checkedCount = workflows.filter((wp) => dates.checked?.[wp.id]).length;
 
@@ -47,7 +61,11 @@ export function StageCard({
     <div
       className={cn(
         "relative overflow-hidden rounded-2xl border bg-card shadow-card",
-        filled ? "border-rag-green/30" : "border-border hover:border-brand/20"
+        hasDateError
+          ? "border-rag-red/50"
+          : filled
+            ? "border-rag-green/30"
+            : "border-border hover:border-brand/20",
       )}
     >
       <div className={cn("h-1 w-full bg-gradient-to-r", grad)} />
@@ -60,7 +78,7 @@ export function StageCard({
             <div
               className={cn(
                 "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                accent
+                accent,
               )}
             >
               {stage.stage}
@@ -70,7 +88,11 @@ export function StageCard({
                 DOI {stage.stage} - {stage.title}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {filled ? (
+                {hasDateError ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-rag-red/30 bg-rag-red/10 px-2 py-0.5 text-[10px] font-medium text-rag-red">
+                    <AlertCircle className="h-3 w-3" /> Date order issue
+                  </span>
+                ) : filled ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-rag-green/30 bg-rag-green/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
                     <CheckCircle2 className="h-3 w-3" /> Planned
                   </span>
@@ -78,7 +100,7 @@ export function StageCard({
                   <span
                     className={cn(
                       "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
-                      soft
+                      soft,
                     )}
                   >
                     Set workflow dates below
@@ -87,6 +109,21 @@ export function StageCard({
                 <span className="text-[11px] text-muted-foreground">
                   {checkedCount}/{workflows.length} workflows complete
                 </span>
+
+                {/* DOI status — mirrored to the Gantt STATUS column on save */}
+                {onSetBadgeColor && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Status
+                    </span>
+                    <DoiBadgeCell
+                      checked
+                      badgeColor={dates.badgeColor ?? null}
+                      editable
+                      onSetColor={onSetBadgeColor}
+                    />
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -97,7 +134,14 @@ export function StageCard({
               <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Start Date
               </label>
-              <div className="flex h-7 w-full items-center rounded border border-border bg-muted/40 px-2 text-[11px] text-foreground select-none">
+              <div
+                className={cn(
+                  "flex h-7 w-full items-center rounded border px-2 text-[11px] select-none",
+                  stageRangeInvalid
+                    ? "border-rag-red bg-rag-red/5 text-rag-red"
+                    : "border-border bg-muted/40 text-foreground",
+                )}
+              >
                 {derivedStart || (
                   <span className="text-muted-foreground/50 italic">
                     from first workflow
@@ -109,7 +153,14 @@ export function StageCard({
               <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                 End Date
               </label>
-              <div className="flex h-7 w-full items-center rounded border border-border bg-muted/40 px-2 text-[11px] text-foreground select-none">
+              <div
+                className={cn(
+                  "flex h-7 w-full items-center rounded border px-2 text-[11px] select-none",
+                  stageRangeInvalid
+                    ? "border-rag-red bg-rag-red/5 text-rag-red"
+                    : "border-border bg-muted/40 text-foreground",
+                )}
+              >
                 {derivedEnd || (
                   <span className="text-muted-foreground/50 italic">
                     from last workflow
@@ -119,6 +170,31 @@ export function StageCard({
             </div>
           </div>
         </div>
+
+        {hasDateError && (
+          <div className="mt-3 flex items-start gap-2 rounded-lg border border-rag-red/30 bg-rag-red/5 px-3 py-2 text-[11px] leading-relaxed text-rag-red">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              {invalidWorkflows > 0 && (
+                <>
+                  {invalidWorkflows} workflow
+                  {invalidWorkflows > 1 ? "s have an" : " has an"} end date
+                  before its start date.
+                </>
+              )}
+              {invalidWorkflows > 0 && stageRangeInvalid && " "}
+              {stageRangeInvalid && (
+                <>
+                  The stage runs {derivedStart} → {derivedEnd}, which ends
+                  before it starts. The stage starts on the first workflow's
+                  start date, so move that workflow earlier or extend a later
+                  workflow's end date.
+                </>
+              )}{" "}
+              This stage cannot be saved until the dates are fixed.
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Workflows table */}

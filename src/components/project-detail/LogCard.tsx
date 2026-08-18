@@ -58,7 +58,7 @@ export function LogCard({
   const handleEdit = async (id: string) => {
     if (!editContent.trim()) return;
     const updated = logs.map((l) =>
-      l.id === id ? { ...l, content: editContent.trim() } : l
+      l.id === id ? { ...l, content: editContent.trim() } : l,
     );
     setSaving(true);
     try {

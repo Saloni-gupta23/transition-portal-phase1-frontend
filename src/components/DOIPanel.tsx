@@ -6,15 +6,35 @@ import { doiService, type ApiDOIStage } from "@/services/doiService";
 import type { RagStatus } from "@/components/doi-gantt/RagStatusCell";
 import type { Project } from "@/data/mock";
 import { useAuth, canEdit } from "@/lib/auth";
+import {
+  completionForColor,
+  deriveBadgeFromRagStatus,
+  type RagValue,
+} from "@/lib/doiStatusRollup";
 
-type RagValue = "green" | "amber" | "red" | null;
+import { deriveBadgeFromTickColors } from "@/lib/doiStatusRollup";
 
-// When a milestone is set on the Gantt, reflect it as a green badge.
-// When cleared, clear the badge too.
+/**
+ * Badge colour to apply when a Gantt milestone is set or cleared.
+ *
+ * This used to return a flat "green" for any milestone type, which overrode
+ * the rollup — a stage with red workflows still showed a green DOI badge, and
+ * the same component's handleSetRagStatus used the rollup, so the two paths
+ * disagreed. Clearing the milestone still clears the badge; setting one derives
+ * the badge from the stage's actual tick colours, falling back to green only
+ * when nothing has been coloured yet.
+ */
 function milestoneToBadgeColor(
-  type: "milestone" | "golive" | "monitoring" | null
+  type: "milestone" | "golive" | "monitoring" | null,
+  stage: ApiDOIStage | undefined,
 ): RagValue {
-  return type ? "green" : null;
+  if (!type) return null;
+  if (!stage) return "green";
+  const derived = deriveBadgeFromTickColors(
+    stage.workflows,
+    stage.workflows.map((w) => w.workflow_seq),
+  );
+  return derived ?? "green";
 }
 
 interface DOIPanelProps {
@@ -36,7 +56,7 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
 
   const selectedApiStage = useMemo(
     () => localStages.find((s) => s.stage_key === selectedStageKey),
-    [localStages, selectedStageKey]
+    [localStages, selectedStageKey],
   );
 
   const syncRefresh = useCallback(async () => {
@@ -64,24 +84,24 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
                 workflows: s.workflows.map((wf) =>
                   wf.workflow_seq !== workflowSeq
                     ? wf
-                    : { ...wf, is_completed: newValue }
+                    : { ...wf, is_completed: newValue },
                 ),
-              }
-        )
+              },
+        ),
       );
       try {
         await doiService.toggleWorkflow(
           Number(project.apiId),
           selectedStageKey,
           workflowSeq,
-          newValue
+          newValue,
         );
         await syncRefresh();
       } catch (e) {
         console.error("Workflow toggle failed", e);
       }
     },
-    [editable, project.apiId, selectedStageKey, syncRefresh]
+    [editable, project.apiId, selectedStageKey, syncRefresh],
   );
 
   const handleUpdateStageDates = useCallback(
@@ -91,8 +111,8 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
         prev.map((s) =>
           s.stage_key !== selectedStageKey
             ? s
-            : { ...s, start_date: start || null, end_date: end || null }
-        )
+            : { ...s, start_date: start || null, end_date: end || null },
+        ),
       );
       try {
         await doiService.updateStage(Number(project.apiId), selectedStageKey, {
@@ -104,7 +124,7 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
         console.error("Stage date update failed", e);
       }
     },
-    [project.apiId, selectedStageKey, syncRefresh]
+    [project.apiId, selectedStageKey, syncRefresh],
   );
 
   const handleUpdateWorkflowDates = useCallback(
@@ -123,10 +143,10 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
                         ...wf,
                         start_date: start || null,
                         end_date: end || null,
-                      }
+                      },
                 ),
-              }
-        )
+              },
+        ),
       );
       try {
         await doiService.updateWorkflowDates(
@@ -134,14 +154,14 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
           selectedStageKey,
           workflowSeq,
           start || null,
-          end || null
+          end || null,
         );
         await syncRefresh();
       } catch (e) {
         console.error("Workflow date update failed", e);
       }
     },
-    [project.apiId, selectedStageKey, syncRefresh]
+    [project.apiId, selectedStageKey, syncRefresh],
   );
 
   // ── Gantt milestone set → also sync badge_color on doi_stage ─────────────
@@ -156,11 +176,12 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
     async (
       stageKey: string,
       workflowSeq: number,
-      type: "milestone" | "golive" | "monitoring" | null
+      type: "milestone" | "golive" | "monitoring" | null,
     ) => {
       if (!editable) return;
 
-      const badgeColor = milestoneToBadgeColor(type);
+      const stage = localStages.find((s) => s.stage_key === stageKey);
+      const badgeColor = milestoneToBadgeColor(type, stage);
 
       // Optimistic update
       setLocalStages((prev) =>
@@ -173,10 +194,10 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
                 workflows: s.workflows.map((wf) =>
                   wf.workflow_seq !== workflowSeq
                     ? wf
-                    : { ...wf, milestone_type: type }
+                    : { ...wf, milestone_type: type },
                 ),
-              }
-        )
+              },
+        ),
       );
 
       try {
@@ -185,14 +206,14 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
           Number(project.apiId),
           stageKey,
           workflowSeq,
-          type
+          type,
         );
 
         // Save badge_color on stage (dashboard DOI tick)
         await doiService.setBadgeColor(
           Number(project.apiId),
           stageKey,
-          badgeColor
+          badgeColor,
         );
 
         await syncRefresh();
@@ -201,53 +222,108 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
         await syncRefresh();
       }
     },
-    [editable, project.apiId, syncRefresh]
+    [editable, localStages, project.apiId, syncRefresh],
   );
 
-  // ── Gantt STATUS circle set → also sync tick_color on dashboard ──────────
+  // ── Gantt STATUS circle set → sync back to the dashboard ─────────────────
   //
-  // When the user clicks the STATUS circle on the Gantt chart and sets a RAG,
-  // we write rag_status to doi_workflows AND tick_color to the same workflow
-  // so the dashboard workflow tick circle updates automatically.
+  // When the user clicks a STATUS circle on the Gantt chart we write, for every
+  // workflow behind that row:
+  //   1. rag_status   (the Gantt STATUS column itself)
+  //   2. tick_color   (the dashboard workflow tick circle)
+  //   3. is_completed (the DOI page checkbox) — green ticks, blank unticks,
+  //      amber/red leave it alone
+  // and then badge_color on the stage (the DOI-1 … DOI-5 circle on the
+  // dashboard), rolled up from the STATUS of every row in the stage: any red →
+  // red, any amber → amber, all green → green, all cleared → cleared. This is
+  // the mirror of the dashboard → Gantt direction.
   //
-  // rag_status set  → tick_color = same color
-  // rag_status null → tick_color = null
+  // A row can cover several workflows (DOI-1/2/3 are one row for the whole
+  // stage, DOI-4 groups 4+5 and 6+7). This used to write only the row's first
+  // workflow while reading the colour from all of them, so clearing a row whose
+  // colour came from a later workflow looked like it did nothing.
   const handleSetRagStatus = useCallback(
-    async (stageKey: string, workflowSeq: number, status: RagStatus) => {
-      if (!editable) return;
+    async (stageKey: string, workflowSeqs: number[], status: RagStatus) => {
+      if (!editable || workflowSeqs.length === 0) return;
 
-      // Optimistic update — both rag_status and tick_color
+      const complete = completionForColor(status);
+
+      const applyRag = (wf: ApiDOIStage["workflows"][number]) =>
+        !workflowSeqs.includes(wf.workflow_seq)
+          ? wf
+          : {
+              ...wf,
+              rag_status: status,
+              tick_color: status,
+              ...(complete === null ? {} : { is_completed: complete }),
+            };
+
+      // Roll the stage's Gantt rows up into the DOI status
+      const stage = localStages.find((s) => s.stage_key === stageKey);
+      const newBadgeColor = deriveBadgeFromRagStatus(
+        (stage?.workflows ?? []).map(applyRag),
+      );
+      const badgeChanged =
+        newBadgeColor !== ((stage?.badge_color as RagValue) ?? null);
+
+      // Optimistic update — rag_status, tick_color and the DOI badge
       setLocalStages((prev) =>
         prev.map((s) =>
           s.stage_key !== stageKey
             ? s
             : {
                 ...s,
-                workflows: s.workflows.map((wf) =>
-                  wf.workflow_seq !== workflowSeq
-                    ? wf
-                    : { ...wf, rag_status: status, tick_color: status }
-                ),
-              }
-        )
+                ...(badgeChanged ? { badge_color: newBadgeColor } : {}),
+                workflows: s.workflows.map(applyRag),
+              },
+        ),
       );
 
       try {
-        // Save rag_status (Gantt STATUS column)
-        await doiService.setRagStatus(
-          Number(project.apiId),
-          stageKey,
-          workflowSeq,
-          status
+        // Every workflow in the row: rag_status (Gantt STATUS column) and
+        // tick_color (dashboard workflow circle). Independent of each other.
+        await Promise.all(
+          workflowSeqs.flatMap((seq) => [
+            doiService.setRagStatus(
+              Number(project.apiId),
+              stageKey,
+              seq,
+              status,
+            ),
+            doiService.setTickColor(
+              Number(project.apiId),
+              stageKey,
+              seq,
+              status,
+            ),
+          ]),
         );
 
-        // Save tick_color (dashboard workflow circle) — same value
-        await doiService.setTickColor(
-          Number(project.apiId),
-          stageKey,
-          workflowSeq,
-          status
-        );
+        // The DOI page checkbox. Serialised: each toggle recalculates the
+        // stage's completion server-side, and concurrent recalcs can land out
+        // of order and store a stale percentage.
+        if (complete !== null) {
+          for (const seq of workflowSeqs) {
+            await doiService.toggleWorkflow(
+              Number(project.apiId),
+              stageKey,
+              seq,
+              complete,
+            );
+          }
+        }
+
+        // Save the rolled-up DOI status (dashboard DOI-1 … DOI-5 circle).
+        // No rag cascade here — it would overwrite the very rows we derived
+        // this colour from.
+        if (badgeChanged) {
+          await doiService.setBadgeColor(
+            Number(project.apiId),
+            stageKey,
+            newBadgeColor,
+            false,
+          );
+        }
 
         await syncRefresh();
       } catch (e) {
@@ -255,7 +331,7 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
         await syncRefresh();
       }
     },
-    [editable, project.apiId, syncRefresh]
+    [editable, localStages, project.apiId, syncRefresh],
   );
 
   return (
@@ -276,7 +352,6 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
 
       <DOIStageModal
         open={!!selectedStageKey}
-        project={project}
         stageKey={selectedStageKey}
         apiStage={selectedApiStage}
         editable={editable}

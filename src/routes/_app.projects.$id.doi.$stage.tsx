@@ -35,9 +35,11 @@ function DOIStagePage() {
   const [transition, setTransition] = useState<ApiTransition | null>(null);
   const [doiStages, setDoiStages] = useState<ApiDOIStage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
       const [t, stages] = await Promise.all([
         transitionService.getOne(id),
@@ -45,6 +47,11 @@ function DOIStagePage() {
       ]);
       setTransition(t);
       setDoiStages(stages);
+    } catch (e: unknown) {
+      // There was no catch here at all: any failure left `project` null and
+      // `if (loading || !project)` rendered the spinner forever.
+      console.error("Failed to load DOI stage", e);
+      setError(e instanceof Error ? e.message : "Failed to load.");
     } finally {
       setLoading(false);
     }
@@ -56,12 +63,12 @@ function DOIStagePage() {
 
   const project = useMemo(
     () => (transition ? mapProject(transition) : null),
-    [transition]
+    [transition],
   );
 
   const selectedApiStage = useMemo(
     () => doiStages.find((s) => s.stage_key === stage),
-    [doiStages, stage]
+    [doiStages, stage],
   );
 
   const openStage = useCallback(
@@ -71,7 +78,7 @@ function DOIStagePage() {
         params: { id, stage: stageKey },
       });
     },
-    [id, navigate]
+    [id, navigate],
   );
 
   const closeStage = useCallback(() => {
@@ -84,7 +91,7 @@ function DOIStagePage() {
       await doiService.toggleWorkflow(Number(id), stage, workflowSeq, newValue);
       await load();
     },
-    [id, load, stage]
+    [id, load, stage],
   );
 
   const handleUpdateStageDates = useCallback(
@@ -95,7 +102,7 @@ function DOIStagePage() {
       });
       await load();
     },
-    [id, load, stage]
+    [id, load, stage],
   );
 
   const handleUpdateWorkflowDates = useCallback(
@@ -105,17 +112,45 @@ function DOIStagePage() {
         stage,
         workflowSeq,
         start || null,
-        end || null
+        end || null,
       );
       await load();
     },
-    [id, load, stage]
+    [id, load, stage],
   );
 
-  if (loading || !project) {
+  if (loading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-brand" />
+      </div>
+    );
+  }
+
+  if (error || !project) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-12 text-center">
+        <h2 className="text-lg font-semibold">
+          Could not load this transition
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {error || "Transition not found."}
+        </p>
+        <div className="mt-4 flex justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => load()}
+            className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted"
+          >
+            Try again
+          </button>
+          <Link
+            to="/projects"
+            className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-sm text-brand-deep hover:underline"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to projects
+          </Link>
+        </div>
       </div>
     );
   }
@@ -154,7 +189,6 @@ function DOIStagePage() {
 
       <DOIStageModal
         open={!!selectedApiStage}
-        project={project as any}
         stageKey={stage}
         apiStage={selectedApiStage}
         editable={editable}

@@ -186,7 +186,7 @@ export function NarrativeEditor({
             editing
               ? "cursor-text [&:empty]:before:content-['Start_typing…'] [&:empty]:before:text-muted-foreground/50 [&:empty]:before:italic"
               : "cursor-default select-text",
-            isEmpty && !editing ? "opacity-0 pointer-events-none" : ""
+            isEmpty && !editing ? "opacity-0 pointer-events-none" : "",
           )}
         />
       </div>

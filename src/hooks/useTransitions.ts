@@ -1,36 +1,43 @@
 // hooks/useTransitions.ts
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   transitionService,
   type ApiTransition,
 } from "@/services/transitionService";
-import type { SSCType } from "@/data/mock";
+import type { Project, SSCType, OverallStatus, RAG } from "@/data/mock";
 import type { SortOption } from "@/components/projects/ProjectsToolbar";
 
-export function mapTransition(t: ApiTransition) {
+/** 'YYYY-MM-DD' or an ISO timestamp -> 'YYYY-MM-DD'. */
+function dateOnly(value: string | null | undefined): string {
+  if (!value) return "";
+  return value.includes("T") ? value.split("T")[0] : value;
+}
+
+export function mapTransition(t: ApiTransition): Project {
   return {
     id: String(t.id),
     apiId: t.id,
+    transitionCode: t.transition_code ?? "",
     unit: t.unit ?? "",
     vertical: t.vertical ?? "",
     serviceArea: t.service_area ?? "",
     jobPosition: t.job_position ?? "",
     sscType: (t.ssc_type as SSCType) ?? "TSSC",
     requiredFTE: t.required_fte ?? 0,
-    capacityType: (t.capacity_type ?? "") as any,
-    overallStatus: (t.overall_status ?? "Yet to Start") as any,
+    capacityType: t.capacity_type ?? "",
+    overallStatus: (t.overall_status ?? "Yet to Start") as OverallStatus,
     currentDOI: t.current_doi ?? 1,
-    rag: (t.rag_status ?? "Green") as any,
-    plannedStart: t.planned_start_date ?? "",
-    plannedEnd: t.planned_end_date ?? "",
-    // ── New optional capacity / hiring fields ────────────────────────
-    fteReleaseDate:                  t.fte_release_date ?? "",
-    startDateAsPerRelease:           t.start_date_as_per_release ?? "",
-    agreementDateToHireByHQ:         t.agreement_date_to_hire_by_hq ?? "",
-    fteJoiningDate:                  t.fte_joining_date ?? "",
-    candidateName:                   t.candidate_name ?? "",
-    hiringInlineWithHQRequirement:   t.hiring_inline_with_hq_requirement ?? "",
-    // ────────────────────────────────────────────────────────────────
+    rag: (t.rag_status ?? "Green") as RAG,
+    plannedStart: dateOnly(t.planned_start_date),
+    plannedEnd: dateOnly(t.planned_end_date),
+    // ── Capacity / hiring fields ──────────────────────────────────────────
+    fteReleaseDate: dateOnly(t.fte_release_date),
+    startDateAsPerRelease: dateOnly(t.start_date_as_per_release),
+    agreementDateToHireByHQ: t.agreement_date_to_hire_by_hq ?? "",
+    fteJoiningDate: dateOnly(t.fte_joining_date),
+    candidateName: t.candidate_name ?? "",
+    hiringInlineWithHQRequirement: t.hiring_inline_with_hq_requirement ?? "",
+    // ──────────────────────────────────────────────────────────────────────
     cutoverDate: "",
     hypercareStart: "",
     hypercareEnd: "",
@@ -57,25 +64,25 @@ function safeDate(val: string | null | undefined): number {
 
 function sortTransitions(
   list: ApiTransition[],
-  sort: SortOption
+  sort: SortOption,
 ): ApiTransition[] {
   const arr = [...list];
   switch (sort) {
     case "newest_first":
       return arr.sort(
-        (a, b) => safeDate(b.created_at) - safeDate(a.created_at)
+        (a, b) => safeDate(b.created_at) - safeDate(a.created_at),
       );
     case "oldest_first":
       return arr.sort(
-        (a, b) => safeDate(a.created_at) - safeDate(b.created_at)
+        (a, b) => safeDate(a.created_at) - safeDate(b.created_at),
       );
     case "updated_recent":
       return arr.sort(
-        (a, b) => safeDate(b.updated_at) - safeDate(a.updated_at)
+        (a, b) => safeDate(b.updated_at) - safeDate(a.updated_at),
       );
     case "updated_oldest":
       return arr.sort(
-        (a, b) => safeDate(a.updated_at) - safeDate(b.updated_at)
+        (a, b) => safeDate(a.updated_at) - safeDate(b.updated_at),
       );
     default:
       return arr;
@@ -97,9 +104,16 @@ export function useTransitions({
 }: UseTransitionsArgs) {
   const [transitions, setTransitions] = useState<ApiTransition[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Guards against a slow earlier response overwriting a newer one when the
+  // user types quickly in the search box.
+  const requestSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++requestSeq.current;
     setLoading(true);
+    setError(null);
     try {
       const filters: Record<string, string> = {};
       if (sscType !== "ALL") filters.ssc_type = sscType;
@@ -107,11 +121,14 @@ export function useTransitions({
       if (status !== "ALL" && status !== "Completed") filters.status = status;
       if (query.trim()) filters.q = query.trim();
       const data = await transitionService.getAll(filters);
+      if (seq !== requestSeq.current) return;
       setTransitions(data);
     } catch (e) {
-      console.error(e);
+      if (seq !== requestSeq.current) return;
+      console.error("Failed to load transitions", e);
+      setError(e instanceof Error ? e.message : "Failed to load transitions.");
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }, [sscType, status, query]);
 
@@ -126,12 +143,15 @@ export function useTransitions({
         t.current_doi === 5 &&
         t.overall_status !== "Hold" &&
         t.overall_status !== "Cancelled" &&
-        t.overall_status !== "Yet to Start"
+        t.overall_status !== "Yet to Start",
     );
   }, [transitions, status]);
 
-  const sorted   = useMemo(() => sortTransitions(filtered, sort), [filtered, sort]);
+  const sorted = useMemo(
+    () => sortTransitions(filtered, sort),
+    [filtered, sort],
+  );
   const projects = useMemo(() => sorted.map(mapTransition), [sorted]);
 
-  return { transitions: sorted, projects, loading, reload: load };
+  return { transitions: sorted, projects, loading, error, reload: load };
 }

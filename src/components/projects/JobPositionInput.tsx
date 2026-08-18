@@ -71,7 +71,7 @@ export function JobPositionInput({
         p
           .toLowerCase()
           .split(" ")
-          .some((word) => word.startsWith(q)) || p.toLowerCase().includes(q)
+          .some((word) => word.startsWith(q)) || p.toLowerCase().includes(q),
     );
   }, [query]);
 
@@ -114,7 +114,7 @@ export function JobPositionInput({
     if (!q.trim()) return <span>{text}</span>;
     const regex = new RegExp(
       `(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`,
-      "gi"
+      "gi",
     );
     const parts = text.split(regex);
     return (
@@ -129,7 +129,7 @@ export function JobPositionInput({
             </mark>
           ) : (
             <span key={i}>{part}</span>
-          )
+          ),
         )}
       </span>
     );
@@ -229,7 +229,7 @@ export function JobPositionInput({
               </div>
             )}
           </div>,
-          document.body
+          document.body,
         )}
     </div>
   );

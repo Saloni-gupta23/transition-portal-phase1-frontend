@@ -4,6 +4,7 @@ import type { ApiDOIStage, ApiDOIWorkflow } from "@/services/doiService";
 import { EXECUTION_GANTT_ROWS, SUMMARY_KEYS } from "./constants";
 import type { GanttBar, GanttCol, GanttRow, GroupedStage } from "./types";
 import type { RagStatus } from "./RagStatusCell";
+import { rollupRagValues } from "@/lib/doiStatusRollup";
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
 
@@ -12,11 +13,32 @@ export function clean(date: string | null | undefined): string | null {
   return date.split("T")[0];
 }
 
+/**
+ * Parses 'YYYY-MM-DD' into a LOCAL-time Date.
+ *
+ * `new Date("2025-03-01")` parses as UTC midnight, and every caller then reads
+ * it back with the local getters (getFullYear/getMonth) — which shifts the
+ * calendar date, and therefore the Gantt column, by one for any viewer west of
+ * UTC. Constructing from parts keeps the calendar date the user typed.
+ */
 export function toDate(date: string | null | undefined): Date | null {
   const cleaned = clean(date);
   if (!cleaned) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleaned);
+  if (m) {
+    const parsed = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
   const parsed = new Date(cleaned);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/** Local-time 'YYYY-MM-DD'. Avoids toISOString(), which converts to UTC. */
+function formatLocal(d: Date): string {
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const da = String(d.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${da}`;
 }
 
 export function monthKey(year: number, month: number): number {
@@ -27,15 +49,17 @@ export function monthKey(year: number, month: number): number {
 
 export function barFromDates(
   start: string | null | undefined,
-  end: string | null | undefined
+  end: string | null | undefined,
 ): GanttBar | null {
   const startDate = toDate(start);
-  const endDate = toDate(end) ?? startDate;
   if (!startDate) return null;
-  return {
-    startKey: monthKey(startDate.getFullYear(), startDate.getMonth()),
-    endKey: monthKey(endDate!.getFullYear(), endDate!.getMonth()),
-  };
+  const endDate = toDate(end) ?? startDate;
+
+  const startKey = monthKey(startDate.getFullYear(), startDate.getMonth());
+  const endKey = monthKey(endDate.getFullYear(), endDate.getMonth());
+
+  // Bad data (end before start) produced a negative-width bar. Clamp instead.
+  return { startKey, endKey: Math.max(startKey, endKey) };
 }
 
 export function barFromWorkflows(workflows: ApiDOIWorkflow[]): GanttBar | null {
@@ -50,10 +74,9 @@ export function barFromWorkflows(workflows: ApiDOIWorkflow[]): GanttBar | null {
   const maxEnd = ends.length
     ? ends.reduce((a, b) => (a > b ? a : b))
     : minStart;
-  return {
-    startKey: monthKey(minStart.getFullYear(), minStart.getMonth()),
-    endKey: monthKey(maxEnd.getFullYear(), maxEnd.getMonth()),
-  };
+  const startKey = monthKey(minStart.getFullYear(), minStart.getMonth());
+  const endKey = monthKey(maxEnd.getFullYear(), maxEnd.getMonth());
+  return { startKey, endKey: Math.max(startKey, endKey) };
 }
 
 function pickStartDate(workflows: ApiDOIWorkflow[]): string | null {
@@ -61,10 +84,7 @@ function pickStartDate(workflows: ApiDOIWorkflow[]): string | null {
     .map((wf) => toDate(wf.start_date))
     .filter(Boolean) as Date[];
   if (!dates.length) return null;
-  return dates
-    .reduce((a, b) => (a < b ? a : b))
-    .toISOString()
-    .split("T")[0];
+  return formatLocal(dates.reduce((a, b) => (a < b ? a : b)));
 }
 
 function pickEndDate(workflows: ApiDOIWorkflow[]): string | null {
@@ -72,10 +92,7 @@ function pickEndDate(workflows: ApiDOIWorkflow[]): string | null {
     .map((wf) => toDate(wf.end_date))
     .filter(Boolean) as Date[];
   if (!dates.length) return null;
-  return dates
-    .reduce((a, b) => (a > b ? a : b))
-    .toISOString()
-    .split("T")[0];
+  return formatLocal(dates.reduce((a, b) => (a > b ? a : b)));
 }
 
 // ── Column builder ───────────────────────────────────────────────────────────
@@ -105,14 +122,14 @@ export function buildCols(doiStages: ApiDOIStage[]): {
 
   const years = Array.from(
     { length: maxYear - minYear + 1 },
-    (_, i) => minYear + i
+    (_, i) => minYear + i,
   );
   const cols: GanttCol[] = years.flatMap((year) =>
     Array.from({ length: 12 }, (_, month) => ({
       year,
       month,
       key: monthKey(year, month),
-    }))
+    })),
   );
   return { years, cols };
 }
@@ -120,19 +137,24 @@ export function buildCols(doiStages: ApiDOIStage[]): {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function pickMilestoneType(
-  workflows: ApiDOIWorkflow[]
-): "milestone" | "golive" | "monitoring" | null {
+  workflows: ApiDOIWorkflow[],
+): ApiDOIWorkflow["milestone_type"] {
   for (const wf of workflows) {
-    if (wf.milestone_type) return wf.milestone_type as any;
+    if (wf.milestone_type) return wf.milestone_type;
   }
   return null;
 }
 
+/**
+ * One Gantt row can cover several workflows, so its circle is a roll-up of
+ * them. This used to return the first non-null status in the row while the
+ * setter below wrote only the row's *first* workflow — so clearing a row whose
+ * colour came from a later workflow appeared to do nothing.
+ */
 function pickRagStatus(workflows: ApiDOIWorkflow[]): RagStatus {
-  for (const wf of workflows) {
-    if (wf.rag_status) return wf.rag_status as RagStatus;
-  }
-  return null;
+  return rollupRagValues(
+    workflows.map((wf) => wf.rag_status as RagStatus),
+  ) as RagStatus;
 }
 
 const BAR_COLOR = "#d1d5db";
@@ -145,13 +167,14 @@ export function buildGanttRows(
   onSetMilestone?: (
     stageKey: string,
     workflowSeq: number,
-    type: "milestone" | "golive" | "monitoring" | null
+    type: "milestone" | "golive" | "monitoring" | null,
   ) => void,
   onSetRagStatus?: (
     stageKey: string,
-    workflowSeq: number,
-    status: RagStatus
-  ) => void
+    // Every workflow behind the row, not just the first — see pickRagStatus.
+    workflowSeqs: number[],
+    status: RagStatus,
+  ) => void,
 ): GanttRow[] {
   const rows: GanttRow[] = [];
 
@@ -166,13 +189,14 @@ export function buildGanttRows(
     const makeRow = (
       label: string,
       workflows: ApiDOIWorkflow[],
-      striped = false
+      striped = false,
     ): GanttRow => {
       const anyDated = workflows.some((wf) => wf.start_date);
       const bar = barFromWorkflows(workflows) ?? stageBar ?? null;
       const milestoneType = pickMilestoneType(workflows);
       const ragStatus = pickRagStatus(workflows);
       const firstWfSeq = workflows[0]?.workflow_seq ?? 1;
+      const wfSeqs = workflows.map((wf) => wf.workflow_seq);
       const barStartDate =
         pickStartDate(workflows) ?? apiStage.start_date ?? null;
       const barEndDate = pickEndDate(workflows) ?? apiStage.end_date ?? null;
@@ -190,26 +214,27 @@ export function buildGanttRows(
         onSetMilestone: onSetMilestone
           ? (type) => onSetMilestone(apiStage.stage_key, firstWfSeq, type)
           : undefined,
-        onSetRagStatus: onSetRagStatus
-          ? (status) => onSetRagStatus(apiStage.stage_key, firstWfSeq, status)
-          : undefined,
+        onSetRagStatus:
+          onSetRagStatus && wfSeqs.length
+            ? (status) => onSetRagStatus(apiStage.stage_key, wfSeqs, status)
+            : undefined,
       };
     };
 
     if (SUMMARY_KEYS.has(apiStage.stage_key)) {
       rows.push(
-        makeRow(stageDef.subtitle || stageDef.title, apiStage.workflows)
+        makeRow(stageDef.subtitle || stageDef.title, apiStage.workflows),
       );
     } else if (apiStage.stage_key === "execution") {
       for (const group of EXECUTION_GANTT_ROWS) {
         const grouped = apiStage.workflows.filter((wf) =>
-          group.seqs.includes(wf.workflow_seq)
+          group.seqs.includes(wf.workflow_seq),
         );
         rows.push(makeRow(group.label, grouped, group.striped));
       }
     } else if (apiStage.stage_key === "monitoring") {
       rows.push(
-        makeRow("Tracking service effectivity improvement", apiStage.workflows)
+        makeRow("Tracking service effectivity improvement", apiStage.workflows),
       );
     }
   }

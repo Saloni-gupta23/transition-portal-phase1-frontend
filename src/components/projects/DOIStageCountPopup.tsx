@@ -74,7 +74,7 @@ export function DOIStageCountPopup({
     // Slight delay so the button click that opened it doesn't immediately close it
     const t = setTimeout(
       () => document.addEventListener("mousedown", handler),
-      50
+      50,
     );
     return () => {
       clearTimeout(t);
@@ -97,8 +97,8 @@ export function DOIStageCountPopup({
     8,
     Math.min(
       anchorRect.left + anchorRect.width / 2 - popupWidth / 2,
-      window.innerWidth - popupWidth - 8
-    )
+      window.innerWidth - popupWidth - 8,
+    ),
   );
   // Place above the header row
   const top = anchorRect.bottom + 8;
@@ -177,7 +177,7 @@ export function DOIStageCountPopup({
                 key={cfg.key}
                 className={cn(
                   "flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors",
-                  cfg.pill
+                  cfg.pill,
                 )}
               >
                 {/* Status dot */}
@@ -212,7 +212,7 @@ export function DOIStageCountPopup({
                       "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
                       count > 0
                         ? `text-white`
-                        : "bg-black/5 text-muted-foreground"
+                        : "bg-black/5 text-muted-foreground",
                     )}
                     style={count > 0 ? { backgroundColor: cfg.bg } : undefined}
                   >
@@ -235,6 +235,6 @@ export function DOIStageCountPopup({
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }
