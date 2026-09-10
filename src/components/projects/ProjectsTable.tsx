@@ -4,7 +4,6 @@ import { ProjectRow } from "@/components/projects/ProjectRow";
 import {
   DOI_COLUMNS,
   type DOIColumn,
-  type EditableField,
 } from "@/components/projects/projects.constants";
 import { DOI_STAGES } from "@/data/doiData";
 import type { Project } from "@/data/mock";
@@ -38,13 +37,6 @@ interface ProjectsTableProps {
   isViewer?: boolean;
   onArchive: (projectId: string) => void;
   onCancel: (projectId: string) => void;
-  onEdit: (
-    projectId: string,
-    field: EditableField,
-    label: string,
-    value: string | number | undefined,
-    inputType?: "text" | "date",
-  ) => void;
   isWorkPackageChecked: (
     projectId: string,
     stageKey: string,
@@ -106,7 +98,6 @@ export function ProjectsTable({
   isViewer = false,
   onArchive,
   onCancel,
-  onEdit,
   isWorkPackageChecked,
   getWorkflowDates,
   getWorkflowTickColor,
@@ -286,7 +277,6 @@ export function ProjectsTable({
               isViewer={isViewer}
               onArchive={onArchive}
               onCancel={onCancel}
-              onEdit={onEdit}
               isWorkPackageChecked={isWorkPackageChecked}
               getWorkflowDates={getWorkflowDates}
               getWorkflowTickColor={getWorkflowTickColor}

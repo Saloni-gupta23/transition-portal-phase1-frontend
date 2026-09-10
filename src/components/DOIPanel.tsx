@@ -89,6 +89,9 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
               },
         ),
       );
+      // Rethrown, not swallowed: the matrix awaits this inside its save and
+      // must not report success when the write failed. It refreshes once via
+      // onPersisted when the whole batch lands, so no reload here.
       try {
         await doiService.toggleWorkflow(
           Number(project.apiId),
@@ -96,12 +99,25 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
           workflowSeq,
           newValue,
         );
-        await syncRefresh();
       } catch (e) {
-        console.error("Workflow toggle failed", e);
+        setLocalStages((prev) =>
+          prev.map((s) =>
+            s.stage_key !== selectedStageKey
+              ? s
+              : {
+                  ...s,
+                  workflows: s.workflows.map((wf) =>
+                    wf.workflow_seq !== workflowSeq
+                      ? wf
+                      : { ...wf, is_completed: currentValue },
+                  ),
+                },
+          ),
+        );
+        throw e;
       }
     },
-    [editable, project.apiId, selectedStageKey, syncRefresh],
+    [editable, project.apiId, selectedStageKey],
   );
 
   const handleUpdateStageDates = useCallback(
@@ -114,17 +130,14 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
             : { ...s, start_date: start || null, end_date: end || null },
         ),
       );
-      try {
-        await doiService.updateStage(Number(project.apiId), selectedStageKey, {
-          start_date: start || undefined,
-          end_date: end || undefined,
-        });
-        await syncRefresh();
-      } catch (e) {
-        console.error("Stage date update failed", e);
-      }
+      // `null`, not `undefined` — an omitted key leaves the column alone, so a
+      // cleared stage date used to keep its old value.
+      await doiService.updateStage(Number(project.apiId), selectedStageKey, {
+        start_date: start || null,
+        end_date: end || null,
+      });
     },
-    [project.apiId, selectedStageKey, syncRefresh],
+    [project.apiId, selectedStageKey],
   );
 
   const handleUpdateWorkflowDates = useCallback(
@@ -148,21 +161,22 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
               },
         ),
       );
-      try {
-        await doiService.updateWorkflowDates(
-          Number(project.apiId),
-          selectedStageKey,
-          workflowSeq,
-          start || null,
-          end || null,
-        );
-        await syncRefresh();
-      } catch (e) {
-        console.error("Workflow date update failed", e);
-      }
+      await doiService.updateWorkflowDates(
+        Number(project.apiId),
+        selectedStageKey,
+        workflowSeq,
+        start || null,
+        end || null,
+      );
     },
-    [project.apiId, selectedStageKey, syncRefresh],
+    [project.apiId, selectedStageKey],
   );
+
+  /** Submits the stage and advances the transition's current DOI. */
+  const handleSubmitStage = useCallback(async () => {
+    if (!selectedStageKey) return;
+    await doiService.submitStage(Number(project.apiId), selectedStageKey);
+  }, [project.apiId, selectedStageKey]);
 
   // ── Gantt milestone set → also sync badge_color on doi_stage ─────────────
   //
@@ -359,6 +373,8 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
         onToggle={handleToggleWorkflow}
         onUpdateStageDates={handleUpdateStageDates}
         onUpdateWorkflowDates={handleUpdateWorkflowDates}
+        onSubmitStage={handleSubmitStage}
+        onPersisted={syncRefresh}
       />
     </>
   );

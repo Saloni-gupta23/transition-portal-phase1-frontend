@@ -4,6 +4,11 @@ import { AlertCircle } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import { JobPositionInput } from "@/components/projects/JobPositionInput";
 import type { DropdownOptions, ApiUser } from "@/services/transitionService";
+import {
+  getServiceAreaOptions,
+  getVerticalOptions,
+  isServiceAreaDisabled,
+} from "@/lib/serviceAreaOptions";
 import type { NewTransitionForm } from "./types";
 
 const INPUT =
@@ -70,8 +75,15 @@ export function validateDetailsStep(
   if (!form.capacityType) errors.capacityType = "Capacity type is required.";
   if (!form.requiredFTE) errors.requiredFTE = "Required FTE is required.";
   if (!form.overallStatus) errors.overallStatus = "Overall status is required.";
-  if (!form.responsibleSSCName && !form.responsibleSSCUserId)
-    errors.responsibleSSC = "Responsible SSC India is required.";
+  // Must be a real user id, not just a name.
+  //
+  // `responsible_tssc_user_id` is a foreign key to users — there is no column
+  // for a free-text owner. Accepting `responsibleSSCName` on its own let a
+  // typed-in name pass validation and then be dropped from the payload, so the
+  // form reported success and saved a transition with no owner at all.
+  if (!form.responsibleSSCUserId)
+    errors.responsibleSSC =
+      "Select a responsible SSC India owner from the list.";
   if (!form.responsibleHQ?.trim())
     errors.responsibleHQ = "Responsible HQ is required.";
   return errors;
@@ -97,22 +109,21 @@ export function DetailsStep({
 }: DetailsStepProps) {
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
 
-  const verticalOptions = useMemo(() => {
-    if (!ssc) return [];
-    return options?.verticalsBySSC?.[ssc] ?? [];
-  }, [ssc, options]);
+  const verticalOptions = useMemo(
+    () => getVerticalOptions(options, ssc),
+    [ssc, options],
+  );
 
-  const serviceAreaOptions = useMemo(() => {
-    if (!ssc) return [];
-    if (ssc === "TSSC" && form.vertical) {
-      const byVertical = options?.serviceAreasByTSSCVertical?.[form.vertical];
-      if (byVertical?.length) return byVertical;
-      return [];
-    }
-    return options?.serviceAreasBySSC?.[ssc] ?? [];
-  }, [ssc, form.vertical, options]);
+  const serviceAreaOptions = useMemo(
+    () => getServiceAreaOptions(options, ssc, form.vertical),
+    [ssc, form.vertical, options],
+  );
 
-  const serviceAreaDisabled = !ssc || (ssc === "TSSC" && !form.vertical);
+  const serviceAreaDisabled = isServiceAreaDisabled(
+    options,
+    ssc,
+    form.vertical,
+  );
 
   const hasErrors = Object.keys(errors).length > 0;
 
@@ -343,7 +354,7 @@ export function DetailsStep({
               }}
               options={users.map((u) => u.full_name)}
               placeholder="Select member"
-              allowOther
+              searchable
             />
             <FieldError message={errors.responsibleSSC} />
           </div>

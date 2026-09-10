@@ -12,6 +12,11 @@ import { CustomSelect } from "@/components/CustomSelect";
 import { JobPositionInput } from "@/components/projects/JobPositionInput";
 import { useUpdateTransition } from "@/components/update-transition/useUpdateTransition";
 import {
+  getServiceAreaOptions,
+  getVerticalOptions,
+  isServiceAreaDisabled,
+} from "@/lib/serviceAreaOptions";
+import {
   validateDetailsStep,
   type DetailsStepErrors,
 } from "@/components/create-transition/DetailsStep";
@@ -81,22 +86,21 @@ function UpdateTransitionPage() {
 
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
 
-  const verticalOptions = useMemo(() => {
-    if (!ssc) return [];
-    return options?.verticalsBySSC?.[ssc] ?? [];
-  }, [ssc, options]);
+  const verticalOptions = useMemo(
+    () => getVerticalOptions(options, ssc),
+    [ssc, options],
+  );
 
-  const serviceAreaOptions = useMemo(() => {
-    if (!ssc) return [];
-    if (ssc === "TSSC" && form.vertical) {
-      const byVertical = options?.serviceAreasByTSSCVertical?.[form.vertical];
-      if (byVertical?.length) return byVertical;
-      return [];
-    }
-    return options?.serviceAreasBySSC?.[ssc] ?? [];
-  }, [ssc, form.vertical, options]);
+  const serviceAreaOptions = useMemo(
+    () => getServiceAreaOptions(options, ssc, form.vertical),
+    [ssc, form.vertical, options],
+  );
 
-  const serviceAreaDisabled = !ssc || (ssc === "TSSC" && !form.vertical);
+  const serviceAreaDisabled = isServiceAreaDisabled(
+    options,
+    ssc,
+    form.vertical,
+  );
 
   const handleSubmit = async () => {
     const errs = validateDetailsStep(form as unknown as NewTransitionForm);
@@ -407,7 +411,7 @@ function UpdateTransitionPage() {
               }}
               options={users.map((u) => u.full_name)}
               placeholder="Select member"
-              allowOther
+              searchable
             />
             <FieldError message={errors.responsibleSSC} />
           </div>

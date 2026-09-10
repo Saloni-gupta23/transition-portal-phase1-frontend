@@ -61,8 +61,15 @@ export interface DropdownOptions {
   yesNoOptions?: string[];
   verticalsBySSC: Record<string, string[]>;
   serviceAreasBySSC: Record<string, string[]>;
-  /** TSSC drills down by vertical; other SSC types use serviceAreasBySSC. */
+  /**
+   * Every vertical that narrows its own service areas, across all SSC types.
+   * Prefer this over the two per-SSC maps below — see lib/serviceAreaOptions.
+   */
+  serviceAreasByVertical?: Record<string, string[]>;
+  /** @deprecated Superseded by serviceAreasByVertical; kept for older APIs. */
   serviceAreasByTSSCVertical?: Record<string, string[]>;
+  /** @deprecated Superseded by serviceAreasByVertical. */
+  serviceAreasByITSSCVertical?: Record<string, string[]>;
 }
 
 export interface ApiUser {
@@ -72,27 +79,37 @@ export interface ApiUser {
   role: string;
 }
 
-/** Fields a client may set on create/update. */
+/**
+ * Fields a client may set on create/update.
+ *
+ * Nullable columns are typed `| null` so a cleared field can actually be sent.
+ * The API distinguishes the two: an omitted key leaves the column alone, while
+ * `null` writes NULL. Passing `undefined` for a blank input meant the key was
+ * dropped by JSON.stringify and nothing could ever be un-set.
+ *
+ * `ssc_type` and `overall_status` are deliberately not nullable — both are
+ * NOT NULL in the schema.
+ */
 interface TransitionWritableFields {
-  unit?: string;
-  vertical?: string;
-  service_area?: string;
-  job_position?: string;
+  unit?: string | null;
+  vertical?: string | null;
+  service_area?: string | null;
+  job_position?: string | null;
   ssc_type?: string;
-  required_fte?: number;
-  capacity_type?: string;
-  planned_start_date?: string;
-  planned_end_date?: string;
-  fte_release_date?: string;
-  start_date_as_per_release?: string;
-  agreement_date_to_hire_by_hq?: string;
-  fte_joining_date?: string;
-  candidate_name?: string;
-  hiring_inline_with_hq_requirement?: string;
+  required_fte?: number | null;
+  capacity_type?: string | null;
+  planned_start_date?: string | null;
+  planned_end_date?: string | null;
+  fte_release_date?: string | null;
+  start_date_as_per_release?: string | null;
+  agreement_date_to_hire_by_hq?: string | null;
+  fte_joining_date?: string | null;
+  candidate_name?: string | null;
+  hiring_inline_with_hq_requirement?: string | null;
   overall_status?: string;
-  rag_status?: string;
-  responsible_hq_name?: string;
-  responsible_tssc_user_id?: number;
+  rag_status?: string | null;
+  responsible_hq_name?: string | null;
+  responsible_tssc_user_id?: number | null;
 }
 
 export interface DoiPlanStage {

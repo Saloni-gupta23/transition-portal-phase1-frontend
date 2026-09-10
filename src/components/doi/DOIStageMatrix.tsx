@@ -19,13 +19,21 @@ interface DOIStageMatrixProps {
   editable: boolean;
   prevStageEnd?: string;
   nextStageStart?: string;
-  onToggle: (seq: number, current: boolean) => void;
+  /** Awaited — a rejected toggle must fail the save, not vanish. */
+  onToggle: (seq: number, current: boolean) => Promise<void> | void;
   onUpdateStageDates: (start: string, end: string) => Promise<void>;
   onUpdateWorkflowDates: (
     seq: number,
     start: string,
     end: string,
   ) => Promise<void>;
+  /**
+   * Submits the stage: closes it and advances the transition's current DOI.
+   * Without it "Mark Complete" is just a second Save button.
+   */
+  onSubmitStage?: () => Promise<void>;
+  /** Called once after a save or submit lands, to refresh server state. */
+  onPersisted?: () => Promise<void> | void;
 }
 
 export function DOIStageMatrix({
@@ -37,6 +45,8 @@ export function DOIStageMatrix({
   onToggle,
   onUpdateStageDates,
   onUpdateWorkflowDates,
+  onSubmitStage,
+  onPersisted,
 }: DOIStageMatrixProps) {
   const stage = DOI_STAGES.find((s) => s.key === stageKey);
   // Memoised: `apiStage?.workflows ?? []` produced a new array identity on
@@ -102,6 +112,9 @@ export function DOIStageMatrix({
     }));
 
   // ── Persist ───────────────────────────────────────────────────────────────
+  // Every write is awaited, including the toggle. It used to be fire-and-forget,
+  // so a rejected toggle escaped this function as an unhandled rejection and the
+  // caller flashed "Saved!" over a failed write.
   const persistDraft = useCallback(async () => {
     await onUpdateStageDates(draft.start_date, draft.end_date);
     for (const wf of workflows) {
@@ -113,7 +126,7 @@ export function DOIStageMatrix({
         wfd.end_date,
       );
       if (wfd.is_completed !== wf.is_completed) {
-        onToggle(wf.workflow_seq, wf.is_completed);
+        await onToggle(wf.workflow_seq, wf.is_completed);
       }
     }
   }, [draft, workflows, onUpdateStageDates, onUpdateWorkflowDates, onToggle]);
@@ -141,6 +154,7 @@ export function DOIStageMatrix({
     try {
       await persistDraft();
       flashSaved();
+      await onPersisted?.();
     } catch (e) {
       reportFailure("Could not save this stage", e);
     } finally {
@@ -148,6 +162,15 @@ export function DOIStageMatrix({
     }
   };
 
+  /**
+   * Saves the draft, then submits the stage.
+   *
+   * This used to be a byte-for-byte copy of handleSave — it persisted the draft
+   * and stopped, so no stage was ever submitted and `transitions.current_doi`
+   * never left 1. The save has to land first: the API refuses to submit a stage
+   * that still has open workflows, and the ticks the user just made are only in
+   * the local draft until persistDraft runs.
+   */
   const handleMarkComplete = async () => {
     if (dateError) {
       toast.warning(dateError, { id: "doi-stage-dates" });
@@ -156,7 +179,15 @@ export function DOIStageMatrix({
     setCompleting(true);
     try {
       await persistDraft();
-      flashSaved();
+      if (onSubmitStage) {
+        await onSubmitStage();
+        // No claim about advancing here: the API moves the transition on only
+        // when the stage being submitted is the current DOI and is below 5.
+        toast.success(`DOI ${stage?.stage} submitted`);
+      } else {
+        flashSaved();
+      }
+      await onPersisted?.();
     } catch (e) {
       reportFailure("Could not mark this stage complete", e);
     } finally {
@@ -165,6 +196,8 @@ export function DOIStageMatrix({
   };
 
   if (!stage) return null;
+
+  const isSubmitted = !!apiStage?.is_submitted;
 
   return (
     <div className="space-y-4">
@@ -186,6 +219,7 @@ export function DOIStageMatrix({
           completing={completing}
           savedAnim={savedAnim}
           canMarkComplete={isDraftComplete(draft)}
+          isSubmitted={isSubmitted}
           error={dateError}
           onSave={handleSave}
           onMarkComplete={handleMarkComplete}

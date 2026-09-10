@@ -7,10 +7,7 @@ import { DoiBadgeCell, WorkflowCell } from "@/components/projects/TickCell";
 import type { RagValue } from "@/components/projects/RagColorPopup";
 import type { Project } from "@/data/mock";
 import type { getStagePageData } from "@/data/doiStageData";
-import type {
-  DOIColumn,
-  EditableField,
-} from "@/components/projects/projects.constants";
+import type { DOIColumn } from "@/components/projects/projects.constants";
 import { DOI_COLUMNS } from "@/components/projects/projects.constants";
 
 const TD =
@@ -41,13 +38,6 @@ interface ProjectRowProps {
   isViewer?: boolean;
   onArchive: (projectId: string) => void;
   onCancel: (projectId: string) => void;
-  onEdit: (
-    projectId: string,
-    field: EditableField,
-    label: string,
-    value: string | number | undefined,
-    inputType?: "text" | "date",
-  ) => void;
   isWorkPackageChecked: (
     projectId: string,
     stageKey: string,
@@ -106,9 +96,9 @@ export function ProjectRow({
   isViewer = false,
   onArchive,
   onCancel,
-  // NOTE: `onEdit` is accepted for API compatibility but never invoked — the
-  // cells navigate to the update page via ClickCell rather than opening the
-  // inline DashboardCellEditor. See the dashboard route.
+  // Cells navigate to the update page via ClickCell. The `onEdit` prop that
+  // used to be threaded in here was never invoked, which left the dashboard's
+  // inline cell editor permanently unreachable; both have been removed.
   isWorkPackageChecked,
   getWorkflowDates,
   getWorkflowTickColor,

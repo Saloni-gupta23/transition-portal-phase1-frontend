@@ -418,7 +418,13 @@ export function useDoiStagesCache() {
 
       mutate((prev) => {
         let next = patchStage(prev, apiId, stageKey, { badge_color: color });
-        next = patchAllWorkflows(next, apiId, stageKey, { rag_status: color });
+        // tick_color as well as rag_status: the API cascades both, and patching
+        // only rag_status here left the dashboard's own tick circles showing
+        // their old colour until the next refetch.
+        next = patchAllWorkflows(next, apiId, stageKey, {
+          rag_status: color,
+          tick_color: color,
+        });
         next = patchWorkflow(next, apiId, stageKey, 1, {
           milestone_type: milestoneType,
         });

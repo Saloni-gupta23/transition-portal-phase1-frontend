@@ -9,6 +9,8 @@ interface ActionBarProps {
   completing: boolean;
   savedAnim: boolean;
   canMarkComplete: boolean;
+  /** Stage is already submitted — the API rejects a second submit. */
+  isSubmitted?: boolean;
   /** Blocks both buttons and is shown in place of the hint. */
   error?: string;
   onSave: () => void;
@@ -20,6 +22,7 @@ export function ActionBar({
   completing,
   savedAnim,
   canMarkComplete,
+  isSubmitted = false,
   error,
   onSave,
   onMarkComplete,
@@ -38,6 +41,10 @@ export function ActionBar({
         {error ? (
           <span className="flex items-start gap-1.5 text-xs font-medium text-rag-red">
             <AlertCircle className="mt-px h-4 w-4 shrink-0" /> {error}
+          </span>
+        ) : isSubmitted ? (
+          <span className="flex items-center gap-1.5 text-sm font-medium text-rag-green">
+            <CheckCircle2 className="h-4 w-4" /> Stage submitted
           </span>
         ) : savedAnim ? (
           <span className="flex animate-fade-in items-center gap-1.5 text-sm font-medium text-rag-green">
@@ -70,29 +77,38 @@ export function ActionBar({
           )}
         </Button>
 
-        {/* Mark Complete — locked until all workflows fully filled + checked */}
+        {/* Mark Complete — saves, then submits the stage and advances the DOI.
+            Locked until every workflow is fully filled in and checked, and
+            again once the stage has been submitted (the API refuses a second
+            submit). */}
         <Button
           size="sm"
           onClick={onMarkComplete}
-          disabled={!canMarkComplete || saving || completing || blocked}
+          disabled={
+            !canMarkComplete || saving || completing || blocked || isSubmitted
+          }
           className={cn(
-            (!canMarkComplete || blocked) && "opacity-50 cursor-not-allowed",
+            (!canMarkComplete || blocked || isSubmitted) &&
+              "opacity-50 cursor-not-allowed",
           )}
           title={
-            blocked
-              ? error
-              : !canMarkComplete
-                ? "Every workflow needs a start date, end date, and must be checked"
-                : "Save and mark this stage as complete"
+            isSubmitted
+              ? "This stage has already been submitted"
+              : blocked
+                ? error
+                : !canMarkComplete
+                  ? "Every workflow needs a start date, end date, and must be checked"
+                  : "Save, submit this stage, and move the transition to the next DOI"
           }
         >
           {completing ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Saving…
+              <Loader2 className="h-4 w-4 animate-spin" /> Submitting…
             </>
           ) : (
             <>
-              <CheckCircle2 className="h-4 w-4" /> Mark Complete
+              <CheckCircle2 className="h-4 w-4" />{" "}
+              {isSubmitted ? "Submitted" : "Mark Complete"}
             </>
           )}
         </Button>

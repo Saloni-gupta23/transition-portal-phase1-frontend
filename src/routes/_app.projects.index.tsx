@@ -2,7 +2,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { Loader2 } from "lucide-react";
-import { DashboardCellEditor } from "@/components/DashboardCellEditor";
 import {
   ProjectsToolbar,
   type SortOption,
@@ -11,19 +10,12 @@ import { ProjectsTable } from "@/components/projects/ProjectsTable";
 import { ArchiveConfirmDialog } from "@/components/projects/ArchiveConfirmDialog";
 import { useTransitions } from "@/hooks/useTransitions";
 import { useDoiStagesCache } from "@/hooks/useDoiStagesCache";
-import {
-  DOI_COLUMNS,
-  type EditableField,
-  type EditState,
-} from "@/components/projects/projects.constants";
+import { DOI_COLUMNS } from "@/components/projects/projects.constants";
 import { DOI_STAGES } from "@/data/doiData";
 import { getStagePageData, type DOIStagePageData } from "@/data/doiStageData";
 import type { SSCType } from "@/data/mock";
 import { useAuth } from "@/lib/auth";
-import {
-  transitionService,
-  type UpdateTransitionPayload,
-} from "@/services/transitionService";
+import { transitionService } from "@/services/transitionService";
 
 type RagValue = "green" | "amber" | "red" | null;
 
@@ -74,7 +66,6 @@ function ProjectsPage() {
   const [status, setStatus] = useState<string>("ALL");
   const [sort, setSort] = useState<SortOption>("newest_first");
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
-  const [editState, setEditState] = useState<EditState>(null);
   const [archiveTarget, setArchiveTarget] = useState<{
     id: string;
     name: string;
@@ -180,58 +171,12 @@ function ProjectsPage() {
     [reload],
   );
 
-  function openEditor(
-    projectId: string,
-    field: EditableField,
-    label: string,
-    value: string | number | undefined,
-    inputType: "text" | "date" = "text",
-  ) {
-    if (isViewer) return;
-    setEditState({
-      projectId,
-      field,
-      label,
-      value: value == null ? "" : String(value),
-      inputType,
-    });
-  }
-
-  async function handleSaveEdit(value: string) {
-    if (!editState) return;
-    const fieldMap: Record<EditableField, keyof UpdateTransitionPayload> = {
-      unit: "unit",
-      vertical: "vertical",
-      serviceArea: "service_area",
-      jobPosition: "job_position",
-      // Was also "responsible_hq_name" — editing Responsible SSC overwrote
-      // Responsible HQ.
-      responsibleSSC: "responsible_tssc_user_id",
-      responsibleHQ: "responsible_hq_name",
-      requiredFTE: "required_fte",
-      capacityType: "capacity_type",
-      plannedStart: "planned_start_date",
-      plannedEnd: "planned_end_date",
-    };
-    const backendField = fieldMap[editState.field];
-    if (!backendField) {
-      setEditState(null);
-      return;
-    }
-    let payloadValue: string | number = value;
-    if (editState.field === "requiredFTE") payloadValue = Number(value || 0);
-    if (editState.field === "responsibleSSC") payloadValue = Number(value || 0);
-
-    try {
-      await transitionService.update(Number(editState.projectId), {
-        [backendField]: payloadValue,
-      } as UpdateTransitionPayload);
-      await reload();
-    } catch (e) {
-      console.error(e);
-    }
-    setEditState(null);
-  }
+  // The inline cell editor that used to live here has been removed. It was
+  // unreachable — ProjectRow never invoked the `onEdit` prop it was given, so
+  // the modal could not open — and its save path mapped the Responsible SSC
+  // *name* onto `responsible_tssc_user_id` via `Number(value)`, which yields
+  // NaN (serialised as null, clearing the owner) or 0 (a foreign-key violation).
+  // Cells navigate to the update page via ClickCell, which is the working path.
 
   function handleArchiveRequest(projectId: string) {
     if (!canArchive) return;
@@ -297,7 +242,6 @@ function ProjectsPage() {
             isViewer={isViewer}
             onArchive={handleArchiveRequest}
             onCancel={handleCancel}
-            onEdit={openEditor}
             isWorkPackageChecked={isWorkPackageChecked}
             getWorkflowDates={getWorkflowDates}
             getWorkflowTickColor={getWorkflowTickColor}
@@ -312,16 +256,6 @@ function ProjectsPage() {
           />
         )}
       </div>
-      <DashboardCellEditor
-        open={!!editState}
-        title="Update field"
-        label={editState?.label ?? ""}
-        field={editState?.field ?? ""}
-        initialValue={editState?.value ?? ""}
-        inputType={editState?.inputType ?? "text"}
-        onClose={() => setEditState(null)}
-        onSave={handleSaveEdit}
-      />
       <ArchiveConfirmDialog
         target={archiveTarget}
         archiving={archiving}

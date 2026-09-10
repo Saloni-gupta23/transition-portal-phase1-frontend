@@ -85,24 +85,30 @@ function DOIStagePage() {
     navigate({ to: "/projects/$id", params: { id } });
   }, [id, navigate]);
 
+  // None of these refetch on their own any more. The matrix issues them in a
+  // loop when saving a draft, so a reload per write meant a stale response
+  // could land mid-loop and clobber writes still in flight. The matrix calls
+  // `onPersisted` once when the whole batch has landed.
   const handleToggleWorkflow = useCallback(
     async (workflowSeq: number, currentValue: boolean) => {
-      const newValue = !currentValue;
-      await doiService.toggleWorkflow(Number(id), stage, workflowSeq, newValue);
-      await load();
+      await doiService.toggleWorkflow(
+        Number(id),
+        stage,
+        workflowSeq,
+        !currentValue,
+      );
     },
-    [id, load, stage],
+    [id, stage],
   );
 
   const handleUpdateStageDates = useCallback(
     async (start: string, end: string) => {
       await doiService.updateStage(Number(id), stage, {
-        start_date: start || undefined,
-        end_date: end || undefined,
+        start_date: start || null,
+        end_date: end || null,
       });
-      await load();
     },
-    [id, load, stage],
+    [id, stage],
   );
 
   const handleUpdateWorkflowDates = useCallback(
@@ -114,10 +120,13 @@ function DOIStagePage() {
         start || null,
         end || null,
       );
-      await load();
     },
-    [id, load, stage],
+    [id, stage],
   );
+
+  const handleSubmitStage = useCallback(async () => {
+    await doiService.submitStage(Number(id), stage);
+  }, [id, stage]);
 
   if (loading) {
     return (
@@ -196,6 +205,8 @@ function DOIStagePage() {
         onToggle={handleToggleWorkflow}
         onUpdateStageDates={handleUpdateStageDates}
         onUpdateWorkflowDates={handleUpdateWorkflowDates}
+        onSubmitStage={handleSubmitStage}
+        onPersisted={load}
       />
     </div>
   );

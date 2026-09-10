@@ -13,13 +13,17 @@ interface DOIStageModalProps {
   apiStage?: ApiDOIStage;
   editable: boolean;
   onClose: () => void;
-  onToggle: (seq: number, current: boolean) => void;
+  onToggle: (seq: number, current: boolean) => Promise<void> | void;
   onUpdateStageDates: (start: string, end: string) => Promise<void>;
   onUpdateWorkflowDates: (
     seq: number,
     start: string,
     end: string,
   ) => Promise<void>;
+  /** Submits the stage and advances the transition's current DOI. */
+  onSubmitStage?: () => Promise<void>;
+  /** Refreshes server state once a save or submit has landed. */
+  onPersisted?: () => Promise<void> | void;
 }
 
 export function DOIStageModal({
@@ -31,6 +35,8 @@ export function DOIStageModal({
   onToggle,
   onUpdateStageDates,
   onUpdateWorkflowDates,
+  onSubmitStage,
+  onPersisted,
 }: DOIStageModalProps) {
   const [mounted, setMounted] = useState(false);
 
@@ -140,6 +146,8 @@ export function DOIStageModal({
               onToggle={onToggle}
               onUpdateStageDates={onUpdateStageDates}
               onUpdateWorkflowDates={onUpdateWorkflowDates}
+              onSubmitStage={onSubmitStage}
+              onPersisted={onPersisted}
             />
           </div>
         </div>

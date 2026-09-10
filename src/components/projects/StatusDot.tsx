@@ -6,10 +6,15 @@ import type { Project } from "@/data/mock";
 type RagValue = "green" | "amber" | "red" | null;
 
 // Color → overall_status mapping
-const COLOR_TO_STATUS: Record<"green" | "amber" | "red", string> = {
+//
+// Red maps to nothing on purpose: it is a delivery-risk colour, not a
+// lifecycle state. It used to set the status to Cancelled, so flagging a
+// transition as at-risk silently killed it. Cancelling a transition is the
+// Cancel action's job alone.
+const COLOR_TO_STATUS: Record<"green" | "amber" | "red", string | null> = {
   green: "In Process",
   amber: "Hold",
-  red: "Cancelled",
+  red: null,
 };
 
 /** Status applied when the manual RAG override is cleared back to blank. */
@@ -35,7 +40,7 @@ const RAG_OPTIONS = [
     value: "red" as const,
     color: "#ef4444",
     border: "#dc2626",
-    label: "Cancelled",
+    label: "Delivery not achievable",
   },
 ] as const;
 
@@ -232,25 +237,15 @@ export function StatusDot({
                         e.stopPropagation();
                         e.preventDefault();
 
-                        // Red means Cancelled — confirm before doing it.
-                        if (
-                          opt.value === "red" &&
-                          ragStatus !== "red" &&
-                          typeof window !== "undefined" &&
-                          !window.confirm(
-                            "Setting this transition to red marks it Cancelled. Continue?",
-                          )
-                        ) {
-                          setOpen(false);
-                          return;
-                        }
-
-                        // Blank clears the manual colour AND resets
-                        // overall_status, so a transition that was set to red
-                        // (Cancelled) can be brought back from this control.
+                        // Blank clears the manual colour and resets
+                        // overall_status back to "not yet assessed" — except
+                        // on a cancelled transition, which only Cancel and
+                        // Restore may move in or out of that state.
                         const newStatus =
                           opt.value === null
-                            ? CLEARED_STATUS
+                            ? status === "Cancelled"
+                              ? null
+                              : CLEARED_STATUS
                             : COLOR_TO_STATUS[opt.value];
                         onSetRag?.(opt.value, newStatus);
                         setOpen(false);
@@ -286,7 +281,7 @@ export function StatusDot({
                   textAlign: "center",
                 }}
               >
-                Changes overall status
+                Green and amber also set overall status
               </p>
             </div>
             <div

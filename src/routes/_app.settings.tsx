@@ -2,6 +2,7 @@
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { Card, CardHeader, Button } from "@/components/ui-kit";
 import { PageHeader } from "@/components/app-layout/AppLayout";
@@ -44,6 +45,10 @@ function SettingsPage() {
       setError("Password must contain at least one letter and one number.");
       return;
     }
+    // A forced first-login reset is the only reason the user is parked on
+    // this page, so send them to the dashboard once it succeeds. A voluntary
+    // change stays put and just shows the success note below.
+    const wasForcedReset = !!user?.mustResetPassword;
     setLoading(true);
     try {
       await resetPassword(currentPassword, newPassword);
@@ -51,6 +56,13 @@ function SettingsPage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirm("");
+      if (wasForcedReset) {
+        toast.success("Password updated.", {
+          description: "The portal is unlocked. Welcome in.",
+        });
+        // replace: the forced settings page should not be reachable with Back.
+        navigate({ to: "/projects", replace: true });
+      }
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "Failed to reset password.",

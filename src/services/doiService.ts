@@ -37,12 +37,17 @@ export interface ApiDOIStage {
   workflows: ApiDOIWorkflow[];
 }
 
+/**
+ * `null` clears the column; omitting a key leaves it untouched. Sending
+ * `undefined` for a blank date meant a cleared stage date was dropped from the
+ * JSON body and silently kept its old value.
+ */
 export interface UpdateDOIStagePayload {
-  start_date?: string;
-  end_date?: string;
-  results_text?: string;
-  next_steps_text?: string;
-  critical_points_text?: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  results_text?: string | null;
+  next_steps_text?: string | null;
+  critical_points_text?: string | null;
 }
 
 interface ApiResponse<T> {
