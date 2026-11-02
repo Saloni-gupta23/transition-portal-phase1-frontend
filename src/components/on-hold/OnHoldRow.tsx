@@ -1,21 +1,16 @@
 // components/on-hold/OnHoldRow.tsx
 import { Link } from "@tanstack/react-router";
-import { Archive, BarChart2, Loader2, PlayCircle } from "lucide-react";
+import { Archive, BarChart2, Loader2, PlayCircle, XCircle } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
 import type { ApiTransition } from "@/services/transitionService";
+import { formatDMYOrDash } from "@/lib/dateFormat";
 
 const TD =
   "border-r border-border px-3 py-2.5 text-[13px] text-foreground align-middle";
 const TD_CTR =
   "border-r border-border px-3 py-2.5 text-[13px] text-foreground align-middle text-center";
 
-export function formatDate(value?: string | null): string {
-  if (!value) return "—";
-  const raw = value.includes("T") ? value.split("T")[0] : value;
-  const parts = raw.split("-");
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0].slice(2)}`;
-  return raw;
-}
+export const formatDate = formatDMYOrDash;
 
 function DoiBadge({ active, done }: { active: boolean; done: boolean }) {
   return (
@@ -38,21 +33,27 @@ function Cell({
   value,
   id,
   center,
+  editable,
 }: {
   value?: string | number | null;
   id: string;
   center?: boolean;
+  editable: boolean;
 }) {
   return (
     <td className={center ? TD_CTR : TD}>
-      <Link
-        to="/projects/$id/update"
-        params={{ id }}
-        className="block max-w-[160px] truncate hover:text-brand transition-colors cursor-pointer"
-        title={String(value ?? "")}
-      >
-        {value || "—"}
-      </Link>
+      {editable ? (
+        <Link
+          to="/projects/$id/update"
+          params={{ id }}
+          className="block max-w-[160px] truncate hover:text-brand transition-colors cursor-pointer"
+          title={String(value ?? "")}
+        >
+          {value || "—"}
+        </Link>
+      ) : (
+        <span className="block max-w-[160px] truncate">{value || "—"}</span>
+      )}
     </td>
   );
 }
@@ -60,50 +61,69 @@ function Cell({
 interface OnHoldRowProps {
   transition: ApiTransition;
   index: number;
+  canEdit: boolean;
   canArchive: boolean;
   canActivate: boolean;
+  canCancel: boolean;
   activating: number | null;
+  cancelling: number | null;
   archiving: number | null;
   onActivate: (id: number) => void;
+  onCancel: (id: number) => void;
   onArchive: (id: number) => void;
 }
 
 export function OnHoldRow({
   transition: t,
   index,
+  canEdit,
   canArchive,
   canActivate,
+  canCancel,
   activating,
+  cancelling,
   archiving,
   onActivate,
+  onCancel,
   onArchive,
 }: OnHoldRowProps) {
   const currentDOI = t.current_doi ?? 1;
   const id = String(t.id);
 
   return (
-    <tr className="border-b border-border bg-card align-middle transition-colors hover:bg-muted/20">
+    <tr className="border-b border-border bg-amber-50/60 align-middle transition-colors hover:bg-amber-100/50">
       <td className={`${TD_CTR} font-medium text-muted-foreground`}>
         {index + 1}
       </td>
 
-      <Cell value={t.ssc_type} id={id} />
-      <Cell value={t.unit} id={id} />
-      <Cell value={t.vertical} id={id} />
-      <Cell value={t.service_area} id={id} />
-      <Cell value={t.job_position} id={id} />
-      <Cell value={t.owner_name} id={id} />
-      <Cell value={t.responsible_hq_name} id={id} />
+      <Cell value={t.ssc_type} id={id} editable={canEdit} />
+      <Cell value={t.unit} id={id} editable={canEdit} />
+      <Cell value={t.vertical} id={id} editable={canEdit} />
+      <Cell value={t.service_area} id={id} editable={canEdit} />
+      <Cell value={t.job_position} id={id} editable={canEdit} />
+      <Cell value={t.owner_name} id={id} editable={canEdit} />
+      <Cell value={t.responsible_hq_name} id={id} editable={canEdit} />
       <Cell
         value={
           t.required_fte != null && t.required_fte !== 0 ? t.required_fte : "—"
         }
         id={id}
         center
+        editable={canEdit}
       />
-      <Cell value={t.capacity_type} id={id} />
-      <Cell value={formatDate(t.planned_start_date)} id={id} center />
-      <Cell value={formatDate(t.planned_end_date)} id={id} center />
+      <Cell value={t.capacity_type} id={id} editable={canEdit} />
+      <Cell
+        value={formatDate(t.planned_start_date)}
+        id={id}
+        center
+        editable={canEdit}
+      />
+      <Cell
+        value={formatDate(t.planned_end_date)}
+        id={id}
+        center
+        editable={canEdit}
+      />
 
       {/* DOI stage badges */}
       {DOI_STAGES.map((s) => {
@@ -114,9 +134,13 @@ export function OnHoldRow({
             key={s.key}
             className="border-r border-border px-1.5 py-2.5 text-center"
           >
-            <Link to="/projects/$id/update" params={{ id }}>
+            {canEdit ? (
+              <Link to="/projects/$id/update" params={{ id }}>
+                <DoiBadge active={active} done={done} />
+              </Link>
+            ) : (
               <DoiBadge active={active} done={done} />
-            </Link>
+            )}
           </td>
         );
       })}
@@ -159,6 +183,26 @@ export function OnHoldRow({
               <PlayCircle className="h-3 w-3" />
             )}
             Activate
+          </button>
+        </td>
+      )}
+
+      {canCancel && (
+        <td className="border-r border-border px-2 py-2.5 text-center align-middle">
+          <button
+            type="button"
+            onClick={() => onCancel(t.id)}
+            disabled={cancelling === t.id}
+            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-100 disabled:opacity-50"
+            title="Cancel transition"
+            aria-label="Cancel transition"
+          >
+            {cancelling === t.id ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <XCircle className="h-3 w-3" />
+            )}
+            Cancel
           </button>
         </td>
       )}

@@ -9,6 +9,7 @@ import {
 } from "@/services/transitionService";
 import { doiService } from "@/services/doiService";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
+import { formatDMYOrDash } from "@/lib/dateFormat";
 
 interface ExportButtonProps {
   sscType?: string;
@@ -19,16 +20,7 @@ interface ExportButtonProps {
 }
 
 function fmtDate(d: string | null | undefined): string {
-  if (!d) return "—";
-  try {
-    return new Date(d).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return d ?? "—";
-  }
+  return formatDMYOrDash(d);
 }
 
 export async function buildWorkbook(transitions: ApiTransition[]) {

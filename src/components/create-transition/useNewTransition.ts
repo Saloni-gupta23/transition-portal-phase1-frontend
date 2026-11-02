@@ -39,6 +39,13 @@ export function useNewTransition() {
     load();
   }, []);
 
+  // Every step starts at the top. The scrolling element is the layout's
+  // <main>, not the window, so reset both.
+  useEffect(() => {
+    document.querySelector("main")?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
+  }, [step]);
+
   // Typed field setter
   const set = <K extends keyof NewTransitionForm>(
     key: K,
@@ -82,7 +89,9 @@ export function useNewTransition() {
         doiPlan:
           Object.keys(form.doiPlan).length > 0 ? form.doiPlan : undefined,
       });
-      nav({ to: "/projects" });
+      // Full page load so the sidebar counters and dashboard are rebuilt from
+      // fresh data.
+      window.location.assign("/projects");
     } catch (err: unknown) {
       setSubmitError(
         err instanceof Error ? err.message : "Failed to create transition.",

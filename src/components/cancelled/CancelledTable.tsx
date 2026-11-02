@@ -10,6 +10,7 @@ const TH_CTR =
 
 interface CancelledTableProps {
   transitions: ApiTransition[];
+  canUpdate: boolean;
   canArchive: boolean;
   canActivate: boolean;
   activating: number | null;
@@ -20,6 +21,7 @@ interface CancelledTableProps {
 
 export function CancelledTable({
   transitions,
+  canUpdate,
   canArchive,
   canActivate,
   activating,
@@ -72,6 +74,7 @@ export function CancelledTable({
               key={t.id}
               transition={t}
               index={index}
+              canUpdate={canUpdate}
               canArchive={canArchive}
               canActivate={canActivate}
               activating={activating}

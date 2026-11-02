@@ -10,6 +10,7 @@ import {
   isServiceAreaDisabled,
 } from "@/lib/serviceAreaOptions";
 import type { NewTransitionForm } from "./types";
+import { DateInput } from "@/components/DateInput";
 
 const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none " +
@@ -228,8 +229,7 @@ export function DetailsStep({
           </div>
           <div>
             <Label>Planned Start Date</Label>
-            <input
-              type="date"
+            <DateInput
               className={INPUT}
               value={form.plannedStart}
               onKeyDown={blockKeyboard}
@@ -243,8 +243,7 @@ export function DetailsStep({
           </div>
           <div>
             <Label>Planned End Date</Label>
-            <input
-              type="date"
+            <DateInput
               className={INPUT}
               value={form.plannedEnd}
               min={form.plannedStart || undefined}
@@ -266,64 +265,6 @@ export function DetailsStep({
               placeholder="Select status"
             />
             <FieldError message={errors.overallStatus} />
-          </div>
-          <div>
-            <Label>FTE Release Date</Label>
-            <input
-              type="date"
-              className={INPUT}
-              value={form.fteReleaseDate}
-              onKeyDown={blockKeyboard}
-              onChange={(e) => set("fteReleaseDate", e.target.value)}
-            />
-          </div>
-          <div>
-            <Label>Start Date as per Release</Label>
-            <input
-              type="date"
-              className={INPUT}
-              value={form.startDateAsPerRelease}
-              onKeyDown={blockKeyboard}
-              onChange={(e) => set("startDateAsPerRelease", e.target.value)}
-            />
-          </div>
-          <div>
-            <Label>Agreement Date to Hire by HQ (Stakeholder)</Label>
-            <CustomSelect
-              value={form.agreementDateToHireByHQ}
-              onChange={(v) => set("agreementDateToHireByHQ", v)}
-              options={YES_NO_OPTIONS}
-              placeholder="Select"
-            />
-          </div>
-          <div>
-            <Label>FTE Joining Date</Label>
-            <input
-              type="date"
-              className={INPUT}
-              value={form.fteJoiningDate}
-              onKeyDown={blockKeyboard}
-              onChange={(e) => set("fteJoiningDate", e.target.value)}
-            />
-          </div>
-          <div>
-            <Label>Candidate Name</Label>
-            <input
-              type="text"
-              className={INPUT}
-              value={form.candidateName}
-              onChange={(e) => set("candidateName", e.target.value)}
-              placeholder="Enter candidate name"
-            />
-          </div>
-          <div>
-            <Label>Hiring Inline with HQ Requirement</Label>
-            <CustomSelect
-              value={form.hiringInlineWithHQRequirement}
-              onChange={(v) => set("hiringInlineWithHQRequirement", v)}
-              options={YES_NO_OPTIONS}
-              placeholder="Select"
-            />
           </div>
         </div>
       </div>

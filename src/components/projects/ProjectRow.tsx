@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Archive, BarChart2, XCircle } from "lucide-react";
+import { Archive, BarChart2, PauseCircle, XCircle } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
 import { StatusDot } from "@/components/projects/StatusDot";
 import { ClickCell } from "@/components/projects/ClickCell";
@@ -9,6 +9,7 @@ import type { Project } from "@/data/mock";
 import type { getStagePageData } from "@/data/doiStageData";
 import type { DOIColumn } from "@/components/projects/projects.constants";
 import { DOI_COLUMNS } from "@/components/projects/projects.constants";
+import { formatDMY } from "@/lib/dateFormat";
 
 const TD =
   "border-r border-border px-3 py-3.5 text-[13px] text-foreground align-middle";
@@ -20,11 +21,7 @@ const DOI_WF_BG = "#f0fafa";
 
 function formatDate(value?: string | number | null) {
   if (value === undefined || value === null || value === "") return null;
-  const str = String(value);
-  const raw = str.includes("T") ? str.split("T")[0] : str;
-  const parts = raw.split("-");
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0].slice(2)}`;
-  return raw;
+  return formatDMY(String(value));
 }
 
 interface ProjectRowProps {
@@ -35,9 +32,11 @@ interface ProjectRowProps {
   activeStageData: ReturnType<typeof getStagePageData>;
   canArchive: boolean;
   canCancel: boolean;
+  canUpdate: boolean;
   isViewer?: boolean;
   onArchive: (projectId: string) => void;
-  onCancel: (projectId: string) => void;
+  onCancel: (projectId: string, previousStatus: string) => void;
+  onHold: (projectId: string, previousStatus: string) => void;
   isWorkPackageChecked: (
     projectId: string,
     stageKey: string,
@@ -93,9 +92,11 @@ export function ProjectRow({
   activeStageData,
   canArchive,
   canCancel,
+  canUpdate,
   isViewer = false,
   onArchive,
   onCancel,
+  onHold,
   // Cells navigate to the update page via ClickCell. The `onEdit` prop that
   // used to be threaded in here was never invoked, which left the dashboard's
   // inline cell editor permanently unreachable; both have been removed.
@@ -113,6 +114,7 @@ export function ProjectRow({
   const plannedEnd = project.plannedEnd;
   const ragStatus = getTransitionRagStatus(project.id);
   const isCancelled = project.overallStatus === "Cancelled";
+  const isOnHold = project.overallStatus === "Hold";
 
   const getStageStartEnd = (stageKey: string) => {
     if (!activeStageData) return { start: null, end: null };
@@ -145,49 +147,55 @@ export function ProjectRow({
         value={project.unit}
         projectId={project.id}
         className={TD}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
+      />
+      <ClickCell
+        value={project.sscType}
+        projectId={project.id}
+        className={TD}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.vertical}
         projectId={project.id}
         className={TD}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.serviceArea}
         projectId={project.id}
         className={TD}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.jobPosition}
         projectId={project.id}
         className={TD}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.responsibleSSC}
         projectId={project.id}
         className={TD}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.responsibleHQ}
         projectId={project.id}
         className={TD}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.requiredFTE}
         projectId={project.id}
         className={TD_CTR}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.capacityType}
         projectId={project.id}
         className={TD}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
 
       {/* Planned Start */}
@@ -195,7 +203,7 @@ export function ProjectRow({
         value={formatDate(project.plannedStart) ?? "—"}
         projectId={project.id}
         className={TD_CTR}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
 
       {/* ── New optional capacity / hiring fields ──────────────────── */}
@@ -203,37 +211,37 @@ export function ProjectRow({
         value={formatDate(project.fteReleaseDate) ?? "—"}
         projectId={project.id}
         className={TD_CTR}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={formatDate(project.startDateAsPerRelease) ?? "—"}
         projectId={project.id}
         className={TD_CTR}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.agreementDateToHireByHQ || "—"}
         projectId={project.id}
         className={TD_CTR}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={formatDate(project.fteJoiningDate) ?? "—"}
         projectId={project.id}
         className={TD_CTR}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.candidateName || "—"}
         projectId={project.id}
         className={TD_CTR}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       <ClickCell
         value={project.hiringInlineWithHQRequirement || "—"}
         projectId={project.id}
         className={TD_CTR}
-        isViewer={isViewer}
+        isViewer={!canUpdate}
       />
       {/* ─────────────────────────────────────────────────────────── */}
 
@@ -311,7 +319,7 @@ export function ProjectRow({
                           activeStage.key,
                           wp.id,
                         )}
-                        editable={!isViewer}
+                        editable={!isViewer && canUpdate}
                         onSetColor={(color) =>
                           onSetWorkflowTickColor(
                             project.id,
@@ -346,7 +354,7 @@ export function ProjectRow({
                 <DoiBadgeCell
                   checked={true}
                   badgeColor={getDoiBadgeColor(project.id, stage.key)}
-                  editable={!isViewer}
+                  editable={!isViewer && canUpdate}
                   onSetColor={(color) =>
                     onSetDoiBadgeColor(project.id, stage.key, color)
                   }
@@ -363,7 +371,7 @@ export function ProjectRow({
           status={project.overallStatus}
           plannedEnd={plannedEnd}
           ragStatus={ragStatus}
-          editable={!isViewer}
+          editable={!isViewer && canUpdate}
           onSetRag={(color, newStatus) =>
             onSetTransitionRag(project.id, color, newStatus)
           }
@@ -384,15 +392,15 @@ export function ProjectRow({
 
       {/* Cancel — rendered only when the header renders its matching <th>.
           Without this guard the body had one more cell than the header for
-          every role that cannot cancel (VIEWER, GLOBAL_BOARD,
-          TRANSITION_SUPPORT and all three SSC leads), shifting the whole
-          Status/Gantt/Archive block out of alignment. */}
+          every role that cannot cancel (VIEWER, TRANSITION_SUPPORT and
+          TSSC_LEAD), shifting the whole Status/Gantt/Archive block out of
+          alignment. */}
       {canCancel && (
         <td className="border-r border-border px-3 py-3.5 text-center align-middle">
           {!isCancelled ? (
             <button
               type="button"
-              onClick={() => onCancel(project.id)}
+              onClick={() => onCancel(project.id, project.overallStatus)}
               className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500"
               title="Cancel transition"
             >
@@ -406,21 +414,45 @@ export function ProjectRow({
         </td>
       )}
 
-      {/* Archive */}
-      <td className="border-l border-border px-3 py-3.5 text-center align-middle">
-        {canArchive ? (
-          <button
-            type="button"
-            onClick={() => onArchive(project.id)}
-            className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:bg-rag-amber/10 hover:text-rag-amber"
-            title="Archive transition"
-          >
-            <Archive className="h-3.5 w-3.5" />
-          </button>
-        ) : (
-          <span className="text-muted-foreground/30">—</span>
-        )}
-      </td>
+      {canCancel && (
+        <td className="border-r border-border px-3 py-3.5 text-center align-middle">
+          {isOnHold ? (
+            <span className="text-[10px] font-semibold text-amber-600">
+              Paused
+            </span>
+          ) : isCancelled ? (
+            <span className="text-muted-foreground/30">—</span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onHold(project.id, project.overallStatus)}
+              className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:bg-amber-50 hover:text-amber-600"
+              title="Pause transition"
+              aria-label="Pause transition"
+            >
+              <PauseCircle className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </td>
+      )}
+
+      {/* Archive — hidden entirely for viewers */}
+      {!isViewer && (
+        <td className="border-l border-border px-3 py-3.5 text-center align-middle">
+          {canArchive ? (
+            <button
+              type="button"
+              onClick={() => onArchive(project.id)}
+              className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:bg-rag-amber/10 hover:text-rag-amber"
+              title="Archive transition"
+            >
+              <Archive className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <span className="text-muted-foreground/30">—</span>
+          )}
+        </td>
+      )}
     </tr>
   );
 }

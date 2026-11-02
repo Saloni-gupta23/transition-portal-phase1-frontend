@@ -2,6 +2,7 @@ import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DATE_RANGE_MESSAGE, isEndBeforeStart } from "@/lib/dateRange";
 import { warnInvalidDateRange } from "@/lib/dateWarning";
+import { DateInput } from "@/components/DateInput";
 
 const DATE_CLS =
   "h-7 w-full rounded border border-border bg-card px-2 text-[11px] outline-none " +
@@ -65,8 +66,7 @@ export function WorkflowRow({
       {/* Start date — left unconstrained so a whole workflow can be shifted
           later; an end date left behind is flagged rather than blocked. */}
       <td className="border-r border-border px-3 py-2 align-top">
-        <input
-          type="date"
+        <DateInput
           value={wfDates.startDate}
           onKeyDown={blockKeyboard}
           onChange={(e) => {
@@ -81,8 +81,7 @@ export function WorkflowRow({
 
       {/* End date — never earlier than the start date */}
       <td className="border-r border-border px-3 py-2 align-top">
-        <input
-          type="date"
+        <DateInput
           value={wfDates.endDate}
           min={wfDates.startDate || undefined}
           onKeyDown={blockKeyboard}

@@ -6,6 +6,8 @@ import { DATE_INPUT_CLS } from "./types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DATE_RANGE_MESSAGE, isEndBeforeStart } from "@/lib/dateRange";
 import { warnInvalidDateRange } from "@/lib/dateWarning";
+import { DateInput } from "@/components/DateInput";
+import { formatDMY, formatDMYOrDash } from "@/lib/dateFormat";
 
 const TEAL = "#0a7c86";
 const TEAL_DARK = "#005f68";
@@ -133,11 +135,11 @@ export function MatrixTable({
                 className="h-8 rounded px-2 flex items-center text-[13px] text-white font-medium select-none"
                 style={{ backgroundColor: TEAL_DARK, minWidth: 130 }}
               >
-                {draft.start_date || "—"}
+                {formatDMYOrDash(draft.start_date)}
               </div>
               {prevStageEnd && (
                 <div className="mt-0.5 text-[10px] text-white/70">
-                  Min: {prevStageEnd}
+                  Min: {formatDMY(prevStageEnd)}
                 </div>
               )}
             </td>
@@ -151,11 +153,11 @@ export function MatrixTable({
                 className="h-8 rounded px-2 flex items-center text-[13px] text-white font-medium select-none"
                 style={{ backgroundColor: TEAL_DARK, minWidth: 130 }}
               >
-                {draft.end_date || "—"}
+                {formatDMYOrDash(draft.end_date)}
               </div>
               {nextStageStart && (
                 <div className="mt-0.5 text-[10px] text-white/70">
-                  Max: {nextStageStart}
+                  Max: {formatDMY(nextStageStart)}
                 </div>
               )}
               {stageRangeInvalid && (
@@ -194,6 +196,14 @@ export function MatrixTable({
                     {editable ? (
                       <Checkbox
                         checked={wfd?.is_completed ?? false}
+                        disabled={
+                          !wfd.is_completed && !(wfd.start_date && wfd.end_date)
+                        }
+                        title={
+                          !wfd.is_completed && !(wfd.start_date && wfd.end_date)
+                            ? "Fill in the start and end dates first"
+                            : undefined
+                        }
                         onCheckedChange={() =>
                           onWfField(
                             wf.workflow_seq,
@@ -214,8 +224,7 @@ export function MatrixTable({
                     <span className="w-7 shrink-0 text-[10px] font-medium text-muted-foreground">
                       Start
                     </span>
-                    <input
-                      type="date"
+                    <DateInput
                       value={wfd.start_date}
                       disabled={!editable}
                       onKeyDown={blockKeyboard}
@@ -236,8 +245,7 @@ export function MatrixTable({
                     <span className="w-6 shrink-0 text-[10px] font-medium text-muted-foreground">
                       End
                     </span>
-                    <input
-                      type="date"
+                    <DateInput
                       value={wfd.end_date}
                       min={wfd.start_date || undefined}
                       disabled={!editable || !wfd.start_date}

@@ -1,5 +1,9 @@
 // routes/_app.projects.new.tsx
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useBlocker,
+  useNavigate,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -80,6 +84,11 @@ function NewProject() {
         : user?.role === "ITSSC_LEAD"
           ? "ITSSC"
           : null;
+
+  useBlocker({
+    shouldBlockFn: ({ action }) => action === "BACK",
+    enableBeforeUnload: false,
+  });
 
   useEffect(() => {
     if (lockedSSCType && form.sscType !== lockedSSCType) {

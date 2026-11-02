@@ -1,6 +1,6 @@
 // routes/_app.projects.$id_.update.tsx
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
@@ -21,6 +21,8 @@ import {
   type DetailsStepErrors,
 } from "@/components/create-transition/DetailsStep";
 import type { NewTransitionForm } from "@/components/create-transition/types";
+import { canUpdateTransition, useAuth } from "@/lib/auth";
+import { DateInput } from "@/components/DateInput";
 
 export const Route = createFileRoute("/_app/projects/$id_/update")({
   component: UpdateTransitionPage,
@@ -67,6 +69,9 @@ function FieldError({ message }: { message?: string }) {
 
 function UpdateTransitionPage() {
   const { id } = Route.useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const editable = canUpdateTransition(user?.role);
   const {
     form,
     set,
@@ -75,8 +80,31 @@ function UpdateTransitionPage() {
     loading,
     submitting,
     submitError,
+    currentDoi,
     handleUpdate,
   } = useUpdateTransition(id);
+
+  // Hiring/FTE-release fields only matter once the second DOI (Budget) has
+  // been started: either the transition has moved past stage 1, or something
+  // has been entered for stage 2 (dates, workflow dates or a ticked workflow).
+  const budget = form.doiPlan["budget"];
+  const showHiringFields =
+    currentDoi >= 2 ||
+    !!(
+      budget &&
+      (budget.startDate ||
+        budget.endDate ||
+        Object.values(budget.checked ?? {}).some(Boolean) ||
+        Object.values(budget.workflowDates ?? {}).some(
+          (d) => d.startDate || d.endDate,
+        ))
+    );
+
+  useEffect(() => {
+    if (user && !editable) {
+      navigate({ to: "/projects", replace: true });
+    }
+  }, [editable, navigate, user]);
 
   const [errors, setErrors] = useState<DetailsStepErrors>({});
   const [tried, setTried] = useState(false);
@@ -125,6 +153,8 @@ function UpdateTransitionPage() {
     // only as an unhandled promise.
     await handleUpdate();
   };
+
+  if (!editable) return null;
 
   if (loading) {
     return (
@@ -291,8 +321,7 @@ function UpdateTransitionPage() {
           </div>
           <div>
             <Label>Planned Start Date</Label>
-            <input
-              type="date"
+            <DateInput
               className={INPUT}
               value={form.plannedStart}
               onKeyDown={blockKeyboard}
@@ -305,8 +334,7 @@ function UpdateTransitionPage() {
           </div>
           <div>
             <Label>Planned End Date</Label>
-            <input
-              type="date"
+            <DateInput
               className={INPUT}
               value={form.plannedEnd}
               min={form.plannedStart || undefined}
@@ -324,64 +352,65 @@ function UpdateTransitionPage() {
             />
             <FieldError message={errors.overallStatus} />
           </div>
-          <div>
-            <Label>FTE Release Date</Label>
-            <input
-              type="date"
-              className={INPUT}
-              value={form.fteReleaseDate}
-              onKeyDown={blockKeyboard}
-              onChange={(e) => set("fteReleaseDate", e.target.value)}
-            />
-          </div>
-          <div>
-            <Label>Start Date as per Release</Label>
-            <input
-              type="date"
-              className={INPUT}
-              value={form.startDateAsPerRelease}
-              onKeyDown={blockKeyboard}
-              onChange={(e) => set("startDateAsPerRelease", e.target.value)}
-            />
-          </div>
-          <div>
-            <Label>Agreement Date to Hire by HQ (Stakeholder)</Label>
-            <CustomSelect
-              value={form.agreementDateToHireByHQ}
-              onChange={(v) => set("agreementDateToHireByHQ", v)}
-              options={YES_NO_OPTIONS}
-              placeholder="Select"
-            />
-          </div>
-          <div>
-            <Label>FTE Joining Date</Label>
-            <input
-              type="date"
-              className={INPUT}
-              value={form.fteJoiningDate}
-              onKeyDown={blockKeyboard}
-              onChange={(e) => set("fteJoiningDate", e.target.value)}
-            />
-          </div>
-          <div>
-            <Label>Candidate Name</Label>
-            <input
-              type="text"
-              className={INPUT}
-              value={form.candidateName}
-              onChange={(e) => set("candidateName", e.target.value)}
-              placeholder="Enter candidate name"
-            />
-          </div>
-          <div>
-            <Label>Hiring Inline with HQ Requirement</Label>
-            <CustomSelect
-              value={form.hiringInlineWithHQRequirement}
-              onChange={(v) => set("hiringInlineWithHQRequirement", v)}
-              options={YES_NO_OPTIONS}
-              placeholder="Select"
-            />
-          </div>
+          {showHiringFields && (
+            <>
+              <div>
+                <Label>FTE Release Date</Label>
+                <DateInput
+                  className={INPUT}
+                  value={form.fteReleaseDate}
+                  onKeyDown={blockKeyboard}
+                  onChange={(e) => set("fteReleaseDate", e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>Start Date as per Release</Label>
+                <DateInput
+                  className={INPUT}
+                  value={form.startDateAsPerRelease}
+                  onKeyDown={blockKeyboard}
+                  onChange={(e) => set("startDateAsPerRelease", e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>Agreement Date to Hire by HQ (Stakeholder)</Label>
+                <CustomSelect
+                  value={form.agreementDateToHireByHQ}
+                  onChange={(v) => set("agreementDateToHireByHQ", v)}
+                  options={YES_NO_OPTIONS}
+                  placeholder="Select"
+                />
+              </div>
+              <div>
+                <Label>FTE Joining Date</Label>
+                <DateInput
+                  className={INPUT}
+                  value={form.fteJoiningDate}
+                  onKeyDown={blockKeyboard}
+                  onChange={(e) => set("fteJoiningDate", e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>Candidate Name</Label>
+                <input
+                  type="text"
+                  className={INPUT}
+                  value={form.candidateName}
+                  onChange={(e) => set("candidateName", e.target.value)}
+                  placeholder="Enter candidate name"
+                />
+              </div>
+              <div>
+                <Label>Hiring Inline with HQ Requirement</Label>
+                <CustomSelect
+                  value={form.hiringInlineWithHQRequirement}
+                  onChange={(v) => set("hiringInlineWithHQRequirement", v)}
+                  options={YES_NO_OPTIONS}
+                  placeholder="Select"
+                />
+              </div>
+            </>
+          )}
         </div>
       </Card>
 

@@ -2,6 +2,7 @@
 
 import { toast } from "sonner";
 import { DATE_RANGE_MESSAGE, isEndBeforeStart } from "./dateRange";
+import { formatDMY } from "./dateFormat";
 
 /**
  * Pops a warning when a start/end pair is inverted.
@@ -20,8 +21,8 @@ export function warnInvalidDateRange(
   toast.warning(DATE_RANGE_MESSAGE, {
     id: `date-range:${fieldLabel ?? "default"}`,
     description: fieldLabel
-      ? `${fieldLabel}: ${start} → ${end}`
-      : `${start} → ${end}`,
+      ? `${fieldLabel}: ${formatDMY(start)} → ${formatDMY(end)}`
+      : `${formatDMY(start)} → ${formatDMY(end)}`,
   });
   return true;
 }

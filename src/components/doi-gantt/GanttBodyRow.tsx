@@ -46,6 +46,14 @@ export function GanttBodyRow({
 
   const hasBar = firstInRange !== -1 && lastInRange !== -1;
   const milestoneType = row.milestoneType ?? null;
+  const stageColor = {
+    brand: "var(--brand)",
+    teal: "var(--teal)",
+    warning: "var(--rag-amber)",
+    danger: "var(--rag-red)",
+    success: "var(--rag-green)",
+    info: "#4f46e5",
+  }[stageDef.accent];
 
   return (
     <tr style={{ borderTop: ROW_LINE, height: ROW_H }}>
@@ -65,7 +73,10 @@ export function GanttBodyRow({
             onClick={() => onStageClick?.(stageDef.key)}
             className="flex h-full w-full items-center gap-2 px-2 py-1 text-left transition-colors hover:bg-muted/20"
           >
-            <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[9px] font-bold text-foreground">
+            <span
+              className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
+              style={{ backgroundColor: stageColor }}
+            >
               {stageDef.stage}
             </span>
             <span className="text-[11px] font-semibold text-foreground leading-tight">
@@ -107,6 +118,7 @@ export function GanttBodyRow({
             firstInRange={firstInRange}
             lastInRange={lastInRange}
             milestoneType={milestoneType}
+            color={row.color}
             isLastCol={colIndex === cols.length - 1}
             startDate={row.barStartDate}
             endDate={row.barEndDate}

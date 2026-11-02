@@ -19,7 +19,7 @@ export interface DOIStage {
   title: string;
   subtitle: string;
   /** accent colour token from your design system */
-  accent: "brand" | "teal" | "warning" | "danger" | "success";
+  accent: "brand" | "teal" | "warning" | "danger" | "success" | "info";
   workflows: Workflow[];
   /** route key for the next stage, or null if last */
   nextStage: string | null;
@@ -137,7 +137,7 @@ export const DOI_STAGES: DOIStage[] = [
     title: "Monitoring",
     subtitle:
       "Tracking service effectivity & continuous improvement — steady state operations",
-    accent: "success",
+    accent: "info",
     workflows: [
       { id: 1, label: "Services are P&L effective." },
       { id: 2, label: "Monitoring of service effectivity is implemented." },
@@ -157,6 +157,7 @@ export const STAGE_ACCENT_COLORS: Record<DOIStage["accent"], string> = {
   warning: "bg-rag-amber text-black",
   danger: "bg-rag-red text-white",
   success: "bg-rag-green text-white",
+  info: "bg-indigo-600 text-white",
 };
 
 export const STAGE_SOFT_COLORS: Record<DOIStage["accent"], string> = {
@@ -167,6 +168,7 @@ export const STAGE_SOFT_COLORS: Record<DOIStage["accent"], string> = {
   danger: "bg-rag-red/10 text-rag-red border-rag-red/20",
   success:
     "bg-rag-green/10 text-emerald-700 border-rag-green/20 dark:text-emerald-400",
+  info: "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300",
 };
 
 export const STAGE_GRADIENT: Record<DOIStage["accent"], string> = {
@@ -175,4 +177,5 @@ export const STAGE_GRADIENT: Record<DOIStage["accent"], string> = {
   warning: "from-rag-amber to-amber-500",
   danger: "from-rag-red to-red-700",
   success: "from-rag-green to-emerald-600",
+  info: "from-indigo-500 to-indigo-700",
 };

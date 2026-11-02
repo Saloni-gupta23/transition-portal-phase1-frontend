@@ -9,6 +9,7 @@ export function useOnHoldTransitions() {
   const [transitions, setTransitions] = useState<ApiTransition[]>([]);
   const [loading, setLoading] = useState(true);
   const [activating, setActivating] = useState<number | null>(null);
+  const [cancelling, setCancelling] = useState<number | null>(null);
   const [archiving, setArchiving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,7 +34,7 @@ export function useOnHoldTransitions() {
       setActivating(id);
       setError(null);
       try {
-        await transitionService.changeStatus(id, "Yet to Start");
+        await transitionService.changeStatus(id, "Yet to Start", "Hold");
         // Clear the gantt RAG so the dot resets to white (not yellow anymore)
         await transitionService.setGanttRag(id, null);
         setTransitions((prev) => prev.filter((t) => t.id !== id));
@@ -48,6 +49,29 @@ export function useOnHoldTransitions() {
         await load();
       } finally {
         setActivating(null);
+      }
+    },
+    [load],
+  );
+
+  const cancel = useCallback(
+    async (id: number) => {
+      setCancelling(id);
+      setError(null);
+      try {
+        await transitionService.changeStatus(id, "Cancelled", "Hold");
+        await transitionService.setGanttRag(id, "red");
+        setTransitions((prev) => prev.filter((t) => t.id !== id));
+      } catch (e) {
+        console.error("Failed to cancel on-hold transition", e);
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Failed to cancel on-hold transition.",
+        );
+        await load();
+      } finally {
+        setCancelling(null);
       }
     },
     [load],
@@ -74,9 +98,11 @@ export function useOnHoldTransitions() {
     loading,
     error,
     activating,
+    cancelling,
     archiving,
     reload: load,
     activate,
+    cancel,
     archive,
   };
 }

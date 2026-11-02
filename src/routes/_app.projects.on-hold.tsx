@@ -1,8 +1,8 @@
 // routes/_app.projects.on-hold.tsx
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { useAuth, canEdit } from "@/lib/auth";
+import { useAuth, canEdit, canUpdateTransition } from "@/lib/auth";
 import { useOnHoldTransitions } from "@/hooks/useOnHoldTransitions";
 import { OnHoldTable } from "@/components/on-hold/OnHoldTable";
 
@@ -12,13 +12,28 @@ export const Route = createFileRoute("/_app/projects/on-hold")({
 
 function OnHoldPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (user?.role === "VIEWER") navigate({ to: "/projects", replace: true });
+  }, [user, navigate]);
   const canActivate = canEdit(user?.role);
+  const canUpdate = canUpdateTransition(user?.role);
+  const canCancel = !!user && user.role !== "VIEWER";
   const canArchive = user?.role === "TRANSITION_OWNER";
 
   const [search, setSearch] = useState("");
 
-  const { transitions, loading, activating, archiving, activate, archive } =
-    useOnHoldTransitions();
+  const {
+    transitions,
+    loading,
+    activating,
+    cancelling,
+    archiving,
+    error,
+    activate,
+    cancel,
+    archive,
+  } = useOnHoldTransitions();
 
   const filtered = transitions.filter((t) => {
     if (!search.trim()) return true;
@@ -50,6 +65,12 @@ function OnHoldPage() {
         </div>
       </div>
 
+      {error && (
+        <div className="mx-4 mt-4 rounded-lg border border-rag-red/30 bg-rag-red/10 px-4 py-2 text-sm text-rag-red md:mx-6">
+          {error}
+        </div>
+      )}
+
       {/* Table */}
       {loading ? (
         <div className="flex items-center justify-center py-24">
@@ -65,11 +86,15 @@ function OnHoldPage() {
       ) : (
         <OnHoldTable
           transitions={filtered}
+          canEdit={canUpdate}
           canArchive={canArchive}
           canActivate={canActivate}
+          canCancel={canCancel}
           activating={activating}
+          cancelling={cancelling}
           archiving={archiving}
           onActivate={activate}
+          onCancel={cancel}
           onArchive={archive}
         />
       )}

@@ -6,6 +6,8 @@ import type { GanttBar, GanttCol, GanttRow, GroupedStage } from "./types";
 import type { RagStatus } from "./RagStatusCell";
 import { rollupRagValues } from "@/lib/doiStatusRollup";
 
+const BAR_COLOR = "#d1d5db";
+
 // ── Date helpers ─────────────────────────────────────────────────────────────
 
 export function clean(date: string | null | undefined): string | null {
@@ -157,8 +159,6 @@ function pickRagStatus(workflows: ApiDOIWorkflow[]): RagStatus {
   ) as RagStatus;
 }
 
-const BAR_COLOR = "#d1d5db";
-
 // ── Row builder ──────────────────────────────────────────────────────────────
 
 export function buildGanttRows(
@@ -185,7 +185,6 @@ export function buildGanttRows(
     const isCurrent = stageDef.stage === currentDOI;
     const isComplete = stageDef.stage < currentDOI;
     const stageBar = barFromDates(apiStage.start_date, apiStage.end_date);
-
     const makeRow = (
       label: string,
       workflows: ApiDOIWorkflow[],

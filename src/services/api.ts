@@ -21,7 +21,7 @@ const isBrowser = typeof window !== "undefined";
 const getToken = (): string | null => {
   if (!isBrowser) return null;
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
@@ -40,6 +40,9 @@ export const setUnauthorizedHandler = (fn: (() => void) | null) => {
 function handleUnauthorized() {
   if (!isBrowser) return;
   try {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem("pc.session.userId");
+    sessionStorage.removeItem("pc.user");
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem("pc.session.userId");
     localStorage.removeItem("pc.user");

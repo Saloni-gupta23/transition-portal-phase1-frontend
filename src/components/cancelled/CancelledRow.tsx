@@ -3,19 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { Archive, BarChart2, Loader2, PlayCircle } from "lucide-react";
 import { DOI_STAGES } from "@/data/doiData";
 import type { ApiTransition } from "@/services/transitionService";
+import { formatDMYOrDash } from "@/lib/dateFormat";
 
 const TD =
   "border-r border-border px-3 py-2.5 text-[13px] text-foreground align-middle";
 const TD_CTR =
   "border-r border-border px-3 py-2.5 text-[13px] text-foreground align-middle text-center";
 
-export function formatDate(value?: string | null): string {
-  if (!value) return "—";
-  const raw = value.includes("T") ? value.split("T")[0] : value;
-  const parts = raw.split("-");
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0].slice(2)}`;
-  return raw;
-}
+export const formatDate = formatDMYOrDash;
 
 function DoiBadge({ active, done }: { active: boolean; done: boolean }) {
   return (
@@ -34,17 +29,29 @@ function DoiBadge({ active, done }: { active: boolean; done: boolean }) {
   );
 }
 
-function Cell({ value, id }: { value?: string | number | null; id: string }) {
+function Cell({
+  value,
+  id,
+  canUpdate,
+}: {
+  value?: string | number | null;
+  id: string;
+  canUpdate: boolean;
+}) {
   return (
     <td className={TD}>
-      <Link
-        to="/projects/$id/update"
-        params={{ id }}
-        className="block max-w-[160px] truncate hover:text-brand transition-colors cursor-pointer"
-        title={String(value ?? "")}
-      >
-        {value || "—"}
-      </Link>
+      {canUpdate ? (
+        <Link
+          to="/projects/$id/update"
+          params={{ id }}
+          className="block max-w-[160px] truncate hover:text-brand transition-colors cursor-pointer"
+          title={String(value ?? "")}
+        >
+          {value || "—"}
+        </Link>
+      ) : (
+        <span className="block max-w-[160px] truncate">{value || "—"}</span>
+      )}
     </td>
   );
 }
@@ -52,6 +59,7 @@ function Cell({ value, id }: { value?: string | number | null; id: string }) {
 interface CancelledRowProps {
   transition: ApiTransition;
   index: number;
+  canUpdate: boolean;
   canArchive: boolean;
   canActivate: boolean;
   activating: number | null;
@@ -63,6 +71,7 @@ interface CancelledRowProps {
 export function CancelledRow({
   transition: t,
   index,
+  canUpdate,
   canArchive,
   canActivate,
   activating,
@@ -74,17 +83,17 @@ export function CancelledRow({
   const id = String(t.id);
 
   return (
-    <tr className="border-b border-border bg-red-50/30 align-middle transition-colors hover:bg-red-50/50">
+    <tr className="border-b border-border bg-red-100/60 align-middle transition-colors hover:bg-red-100/80">
       <td className={`${TD_CTR} font-medium text-muted-foreground`}>
         {index + 1}
       </td>
-      <Cell value={t.ssc_type} id={id} />
-      <Cell value={t.unit} id={id} />
-      <Cell value={t.vertical} id={id} />
-      <Cell value={t.service_area} id={id} />
-      <Cell value={t.job_position} id={id} />
-      <Cell value={t.owner_name} id={id} />
-      <Cell value={t.responsible_hq_name} id={id} />
+      <Cell value={t.ssc_type} id={id} canUpdate={canUpdate} />
+      <Cell value={t.unit} id={id} canUpdate={canUpdate} />
+      <Cell value={t.vertical} id={id} canUpdate={canUpdate} />
+      <Cell value={t.service_area} id={id} canUpdate={canUpdate} />
+      <Cell value={t.job_position} id={id} canUpdate={canUpdate} />
+      <Cell value={t.owner_name} id={id} canUpdate={canUpdate} />
+      <Cell value={t.responsible_hq_name} id={id} canUpdate={canUpdate} />
       <td className={TD_CTR}>
         {t.required_fte != null && t.required_fte !== 0 ? t.required_fte : "—"}
       </td>
@@ -96,12 +105,19 @@ export function CancelledRow({
           key={s.key}
           className="border-r border-border px-1.5 py-2.5 text-center"
         >
-          <Link to="/projects/$id/update" params={{ id }}>
+          {canUpdate ? (
+            <Link to="/projects/$id/update" params={{ id }}>
+              <DoiBadge
+                active={currentDOI === s.stage}
+                done={currentDOI > s.stage}
+              />
+            </Link>
+          ) : (
             <DoiBadge
               active={currentDOI === s.stage}
               done={currentDOI > s.stage}
             />
-          </Link>
+          )}
         </td>
       ))}
       {/* Status — always red for cancelled */}

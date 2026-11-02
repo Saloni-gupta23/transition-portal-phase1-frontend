@@ -14,7 +14,7 @@ import { DOI_COLUMNS } from "@/components/projects/projects.constants";
 import { DOI_STAGES } from "@/data/doiData";
 import { getStagePageData, type DOIStagePageData } from "@/data/doiStageData";
 import type { SSCType } from "@/data/mock";
-import { useAuth } from "@/lib/auth";
+import { canUpdateTransition, useAuth } from "@/lib/auth";
 import { transitionService } from "@/services/transitionService";
 
 type RagValue = "green" | "amber" | "red" | null;
@@ -48,8 +48,9 @@ function ProjectsPage() {
   const sscType = routeSSCType ?? "ALL";
 
   const canArchive = user?.role === "TRANSITION_OWNER";
-  const canCancel =
-    user?.role === "TRANSITION_OWNER" || user?.role === "SSC_HEAD";
+  // Pausing/cancelling is an update — everyone who can update can do it.
+  const canCancel = canUpdateTransition(user?.role);
+  const canUpdate = canUpdateTransition(user?.role);
   const isViewer = user?.role === "VIEWER";
 
   // Scoped SSC leads — backend already filters by scope, just lock the UI label
@@ -83,12 +84,34 @@ function ProjectsPage() {
   // Pass "ALL" so we don't double-filter and block all results.
   const effectiveSscType = lockedSSC ? "ALL" : sscType;
 
-  const { transitions, projects, loading, reload } = useTransitions({
+  const {
+    transitions: allTransitions,
+    projects: allProjects,
+    loading,
+    reload,
+    updateTransitionStatus,
+  } = useTransitions({
     sscType: effectiveSscType,
     status,
     query,
     sort,
   });
+
+  // Paused and cancelled transitions live on their own pages, not here.
+  const transitions = useMemo(
+    () =>
+      allTransitions.filter(
+        (t) => t.overall_status !== "Hold" && t.overall_status !== "Cancelled",
+      ),
+    [allTransitions],
+  );
+  const projects = useMemo(
+    () =>
+      allProjects.filter(
+        (p) => p.overallStatus !== "Hold" && p.overallStatus !== "Cancelled",
+      ),
+    [allProjects],
+  );
 
   const {
     doiStagesCache,
@@ -158,17 +181,43 @@ function ProjectsPage() {
   );
 
   const handleCancel = useCallback(
-    async (projectId: string) => {
+    async (projectId: string, previousStatus: string) => {
       try {
-        await transitionService.changeStatus(Number(projectId), "Cancelled");
+        await transitionService.changeStatus(
+          Number(projectId),
+          "Cancelled",
+          previousStatus,
+        );
         await transitionService.setGanttRag(Number(projectId), "red");
         setTransitionRagMap((prev) => ({ ...prev, [projectId]: "red" }));
+        updateTransitionStatus(Number(projectId), "Cancelled", "red");
         await reload();
       } catch (e) {
         console.error("Failed to cancel", e);
+        await reload();
       }
     },
-    [reload],
+    [reload, updateTransitionStatus],
+  );
+
+  const handlePutOnHold = useCallback(
+    async (projectId: string, previousStatus: string) => {
+      try {
+        await transitionService.changeStatus(
+          Number(projectId),
+          "Hold",
+          previousStatus,
+        );
+        await transitionService.setGanttRag(Number(projectId), "amber");
+        setTransitionRagMap((prev) => ({ ...prev, [projectId]: "amber" }));
+        updateTransitionStatus(Number(projectId), "Hold", "amber");
+        await reload();
+      } catch (e) {
+        console.error("Failed to put transition on hold", e);
+        await reload();
+      }
+    },
+    [reload, updateTransitionStatus],
   );
 
   // The inline cell editor that used to live here has been removed. It was
@@ -203,7 +252,10 @@ function ProjectsPage() {
 
   return (
     <div>
-      <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-card">
+      {/* No overflow-hidden here: the toolbar's Sort/Export dropdowns hang below
+          the toolbar and were clipped by the card on short tables. Corner
+          clipping is applied to the table wrapper instead. */}
+      <div className="rounded-[24px] border border-border bg-card shadow-card">
         <ProjectsToolbar
           query={query}
           onQueryChange={setQuery}
@@ -229,31 +281,35 @@ function ProjectsPage() {
             <p className="mt-1 text-xs">Try a different search or filter.</p>
           </div>
         ) : (
-          <ProjectsTable
-            projects={projects}
-            expandedStage={expandedStage}
-            expandedIndex={expandedIndex}
-            activeStage={activeStage}
-            activeStageData={activeStageData}
-            activeStageTitle={activeStageTitle}
-            setExpandedStage={setExpandedStage}
-            canArchive={canArchive}
-            canCancel={canCancel}
-            isViewer={isViewer}
-            onArchive={handleArchiveRequest}
-            onCancel={handleCancel}
-            isWorkPackageChecked={isWorkPackageChecked}
-            getWorkflowDates={getWorkflowDates}
-            getWorkflowTickColor={getWorkflowTickColor}
-            getDoiBadgeColor={getDoiBadgeColor}
-            getTransitionRagStatus={getTransitionRagStatus}
-            onToggleWorkPackage={toggleWorkPackage}
-            onWorkflowDatesUpdated={handleWorkflowDatesUpdated}
-            onSetWorkflowTickColor={setWorkflowTickColor}
-            onSetDoiBadgeColor={setDoiBadgeColor}
-            onSetTransitionRag={handleSetTransitionRag}
-            rowKeySeed={doiRefresh}
-          />
+          <div className="overflow-hidden rounded-b-[24px]">
+            <ProjectsTable
+              projects={projects}
+              expandedStage={expandedStage}
+              expandedIndex={expandedIndex}
+              activeStage={activeStage}
+              activeStageData={activeStageData}
+              activeStageTitle={activeStageTitle}
+              setExpandedStage={setExpandedStage}
+              canArchive={canArchive}
+              canCancel={canCancel}
+              canUpdate={canUpdate}
+              isViewer={isViewer}
+              onArchive={handleArchiveRequest}
+              onCancel={handleCancel}
+              onHold={handlePutOnHold}
+              isWorkPackageChecked={isWorkPackageChecked}
+              getWorkflowDates={getWorkflowDates}
+              getWorkflowTickColor={getWorkflowTickColor}
+              getDoiBadgeColor={getDoiBadgeColor}
+              getTransitionRagStatus={getTransitionRagStatus}
+              onToggleWorkPackage={toggleWorkPackage}
+              onWorkflowDatesUpdated={handleWorkflowDatesUpdated}
+              onSetWorkflowTickColor={setWorkflowTickColor}
+              onSetDoiBadgeColor={setDoiBadgeColor}
+              onSetTransitionRag={handleSetTransitionRag}
+              rowKeySeed={doiRefresh}
+            />
+          </div>
         )}
       </div>
       <ArchiveConfirmDialog

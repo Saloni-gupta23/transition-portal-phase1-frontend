@@ -29,26 +29,10 @@ function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // ── Redirect if already signed in (also handles cross-tab sign-in) ────────
-  // AuthProvider validates the stored token against /auth/me on mount, so this
-  // only needs to react to `user`. It used to hard-navigate with
-  // window.location.href on any token being present, throwing away the SPA and
-  // trusting a token it had not checked.
+  // Redirect only after the current tab's session has been validated.
   useEffect(() => {
     if (user) navigate({ to: "/projects" });
   }, [user, navigate]);
-
-  useEffect(() => {
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === "pc.token" && e.newValue) {
-        // Another tab signed in. A reload is the simplest way to pick up the
-        // new session in this tab's auth context.
-        window.location.reload();
-      }
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_app")({
     // it is still valid. AuthProvider verifies it against /auth/me and clears
     // the session on 401, which is what AppLayoutWrapper below waits for.
     if (typeof window !== "undefined") {
-      const token = localStorage.getItem("pc.token");
+      const token = sessionStorage.getItem("pc.token");
       if (!token) throw redirect({ to: "/login" });
     }
   },

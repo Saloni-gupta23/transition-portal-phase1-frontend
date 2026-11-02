@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { ApiDOIWorkflow } from "@/services/doiService";
+import { DateInput } from "@/components/DateInput";
 
 function fmtDate(d: string | null | undefined): string {
   if (!d) return "";
@@ -92,8 +93,7 @@ export function WorkflowDateCell({
           <span className="text-[10px] font-medium text-muted-foreground w-7 shrink-0">
             Start
           </span>
-          <input
-            type="date"
+          <DateInput
             value={localStart}
             disabled={saving}
             onChange={(e) => {
@@ -110,8 +110,7 @@ export function WorkflowDateCell({
           <span className="text-[10px] font-medium text-muted-foreground w-7 shrink-0">
             End
           </span>
-          <input
-            type="date"
+          <DateInput
             value={localEnd}
             min={localStart || undefined}
             disabled={saving}

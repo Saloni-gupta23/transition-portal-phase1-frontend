@@ -41,6 +41,7 @@ export function useUpdateTransition(transitionId: string) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [currentDoi, setCurrentDoi] = useState(1);
 
   // DOI status as loaded from the server, so on save we only push the stages
   // the user actually re-coloured (a blind re-push would flatten any per-row
@@ -63,6 +64,7 @@ export function useUpdateTransition(transitionId: string) {
         ]);
 
         setOptions(opts);
+        setCurrentDoi(transition.current_doi ?? 1);
         setUsers(userList);
 
         // Build DOI plan from existing stage data
@@ -252,6 +254,7 @@ export function useUpdateTransition(transitionId: string) {
 
   return {
     form,
+    currentDoi,
     set,
     options,
     users,

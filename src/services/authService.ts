@@ -32,7 +32,7 @@ const safeStorage = {
   get(key: string): string | null {
     if (typeof window === "undefined") return null;
     try {
-      return localStorage.getItem(key);
+      return sessionStorage.getItem(key);
     } catch {
       return null;
     }
@@ -40,7 +40,7 @@ const safeStorage = {
   set(key: string, value: string) {
     if (typeof window === "undefined") return;
     try {
-      localStorage.setItem(key, value);
+      sessionStorage.setItem(key, value);
     } catch {
       /* quota / private mode — session just won't persist */
     }
@@ -48,23 +48,86 @@ const safeStorage = {
   remove(key: string) {
     if (typeof window === "undefined") return;
     try {
-      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
     } catch {
       /* nothing to do */
     }
   },
 };
 
+function clearLegacySession() {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_ID_KEY);
+    localStorage.removeItem(USER_KEY);
+  } catch {
+    /* legacy storage may be unavailable */
+  }
+}
+
 function persistSession(token: string, user: AuthUser) {
   safeStorage.set(TOKEN_KEY, token);
   safeStorage.set(USER_ID_KEY, String(user.id));
   safeStorage.set(USER_KEY, JSON.stringify(user));
+  clearLegacySession();
 }
 
 function clearSession() {
   safeStorage.remove(TOKEN_KEY);
   safeStorage.remove(USER_ID_KEY);
   safeStorage.remove(USER_KEY);
+  clearLegacySession();
+}
+
+// Sessions live in sessionStorage, which is per-tab (and copied into duplicated
+// tabs), so other tabs can't see a logout. Broadcast it instead.
+const LOGOUT_CHANNEL = "pc.auth";
+
+function broadcastLogout() {
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const ch = new BroadcastChannel(LOGOUT_CHANNEL);
+    ch.postMessage("logout");
+    ch.close();
+  } catch {
+    /* best effort */
+  }
+}
+
+function broadcastLogin(token: string, user: AuthUser) {
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const ch = new BroadcastChannel(LOGOUT_CHANNEL);
+    ch.postMessage({ type: "login", token, user });
+    ch.close();
+  } catch {
+    /* best effort */
+  }
+}
+
+/** Adopt a session started in another tab (used by tabs still on /login). */
+function adoptSession(token: string, user: AuthUser) {
+  persistSession(token, user);
+}
+
+export function onAuthBroadcast(handlers: {
+  onLogout: () => void;
+  onLogin: (user: AuthUser) => void;
+}): () => void {
+  if (typeof BroadcastChannel === "undefined") return () => {};
+  const ch = new BroadcastChannel(LOGOUT_CHANNEL);
+  ch.onmessage = (e) => {
+    if (e.data === "logout") {
+      handlers.onLogout();
+    } else if (e.data?.type === "login" && e.data.token && e.data.user) {
+      // Only tabs without a session of their own follow a login elsewhere.
+      if (safeStorage.get(TOKEN_KEY)) return;
+      adoptSession(e.data.token, e.data.user);
+      handlers.onLogin(e.data.user as AuthUser);
+    }
+  };
+  return () => ch.close();
 }
 
 export const authService = {
@@ -77,6 +140,7 @@ export const authService = {
       throw new Error(res?.message || "Login failed.");
     }
     persistSession(res.data.token, res.data.user);
+    broadcastLogin(res.data.token, res.data.user);
     return res;
   },
 
@@ -87,6 +151,7 @@ export const authService = {
       // A failed logout call must not strand the user in a logged-in shell.
     } finally {
       clearSession();
+      broadcastLogout();
     }
   },
 

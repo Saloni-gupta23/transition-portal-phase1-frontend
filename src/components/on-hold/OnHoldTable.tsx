@@ -10,21 +10,29 @@ const TH_CTR =
 
 interface OnHoldTableProps {
   transitions: ApiTransition[];
+  canEdit: boolean;
   canArchive: boolean;
   canActivate: boolean;
+  canCancel: boolean;
   activating: number | null;
+  cancelling: number | null;
   archiving: number | null;
   onActivate: (id: number) => void;
+  onCancel: (id: number) => void;
   onArchive: (id: number) => void;
 }
 
 export function OnHoldTable({
   transitions,
+  canEdit,
   canArchive,
   canActivate,
+  canCancel,
   activating,
+  cancelling,
   archiving,
   onActivate,
+  onCancel,
   onArchive,
 }: OnHoldTableProps) {
   return (
@@ -62,6 +70,7 @@ export function OnHoldTable({
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
 
             {canActivate && <th className={`${TH_CTR} w-[90px]`}>Activate</th>}
+            {canCancel && <th className={`${TH_CTR} w-[90px]`}>Cancel</th>}
             {canArchive && (
               <th className="w-[54px] border-l border-white/10 px-3 py-2.5 text-center text-[10px] font-bold uppercase tracking-[0.06em]">
                 Arc.
@@ -76,11 +85,15 @@ export function OnHoldTable({
               key={t.id}
               transition={t}
               index={index}
+              canEdit={canEdit}
               canArchive={canArchive}
               canActivate={canActivate}
+              canCancel={canCancel}
               activating={activating}
+              cancelling={cancelling}
               archiving={archiving}
               onActivate={onActivate}
+              onCancel={onCancel}
               onArchive={onArchive}
             />
           ))}

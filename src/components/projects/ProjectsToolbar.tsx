@@ -104,6 +104,7 @@ export function ProjectsToolbar({
 }: ProjectsToolbarProps) {
   const { user } = useAuth();
   const scopeFilter = visibleSSCFilter(user?.role);
+  const isViewer = user?.role === "VIEWER";
 
   const [sortOpen, setSortOpen] = useState(false);
   const [greenDOIOpen, setGreenDOIOpen] = useState(false);
@@ -262,8 +263,6 @@ export function ProjectsToolbar({
             <option value="ALL">All statuses</option>
             <option value="Yet to Start">Yet to Start</option>
             <option value="In Process">In Process</option>
-            <option value="Hold">Hold</option>
-            <option value="Cancelled">Cancelled</option>
             <option value="Completed">Completed</option>
           </select>
 
@@ -435,14 +434,16 @@ export function ProjectsToolbar({
                     <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     <span>Active transitions</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleExportArchived}
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted/60 transition-colors"
-                  >
-                    <Archive className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span>Archived transitions</span>
-                  </button>
+                  {!isViewer && (
+                    <button
+                      type="button"
+                      onClick={handleExportArchived}
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted/60 transition-colors"
+                    >
+                      <Archive className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <span>Archived transitions</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

@@ -153,5 +153,41 @@ export function useTransitions({
   );
   const projects = useMemo(() => sorted.map(mapTransition), [sorted]);
 
-  return { transitions: sorted, projects, loading, error, reload: load };
+  const updateTransitionStatus = useCallback(
+    (id: number, overallStatus: string, ragStatus: string | null) => {
+      // Prevent an in-flight list request started before the update from
+      // replacing this newer status with stale data.
+      requestSeq.current += 1;
+      setTransitions((current) => {
+        if (status !== "ALL" && status !== overallStatus) {
+          return current.filter((transition) => transition.id !== id);
+        }
+        return current.map((transition) =>
+          transition.id === id
+            ? {
+                ...transition,
+                overall_status: overallStatus,
+                rag_status: ragStatus,
+                gantt_rag_status:
+                  ragStatus === "green" ||
+                  ragStatus === "amber" ||
+                  ragStatus === "red"
+                    ? ragStatus
+                    : null,
+              }
+            : transition,
+        );
+      });
+    },
+    [status],
+  );
+
+  return {
+    transitions: sorted,
+    projects,
+    loading,
+    error,
+    reload: load,
+    updateTransitionStatus,
+  };
 }

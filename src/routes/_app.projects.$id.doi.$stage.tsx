@@ -11,7 +11,7 @@ import {
   transitionService,
   type ApiTransition,
 } from "@/services/transitionService";
-import { useAuth, canEdit } from "@/lib/auth";
+import { useAuth, canUpdateTransition } from "@/lib/auth";
 
 export const Route = createFileRoute("/_app/projects/$id/doi/$stage")({
   component: DOIStagePage,
@@ -31,7 +31,7 @@ function DOIStagePage() {
   const { id, stage } = Route.useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const editable = canEdit(user?.role);
+  const editable = canUpdateTransition(user?.role);
   const [transition, setTransition] = useState<ApiTransition | null>(null);
   const [doiStages, setDoiStages] = useState<ApiDOIStage[]>([]);
   const [loading, setLoading] = useState(true);

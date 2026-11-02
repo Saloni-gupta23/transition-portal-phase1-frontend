@@ -1,8 +1,8 @@
 // routes/_app.projects.cancelled.tsx
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { useAuth, canEdit } from "@/lib/auth";
+import { useAuth, canEdit, canUpdateTransition } from "@/lib/auth";
 import { useCancelledTransitions } from "@/hooks/useCancelledTransitions";
 import { CancelledTable } from "@/components/cancelled/CancelledTable";
 
@@ -12,7 +12,12 @@ export const Route = createFileRoute("/_app/projects/cancelled")({
 
 function CancelledPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (user?.role === "VIEWER") navigate({ to: "/projects", replace: true });
+  }, [user, navigate]);
   const canActivate = canEdit(user?.role);
+  const canUpdate = canUpdateTransition(user?.role);
   const canArchive = user?.role === "TRANSITION_OWNER";
   const [search, setSearch] = useState("");
 
@@ -61,6 +66,7 @@ function CancelledPage() {
       ) : (
         <CancelledTable
           transitions={filtered}
+          canUpdate={canUpdate}
           canArchive={canArchive}
           canActivate={canActivate}
           activating={activating}

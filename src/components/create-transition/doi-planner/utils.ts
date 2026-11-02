@@ -2,6 +2,7 @@ import { DOI_STAGES } from "@/data/doiData";
 import { getStagePageData } from "@/data/doiStageData";
 import { isEndBeforeStart } from "@/lib/dateRange";
 import type { DOIPlan } from "./types";
+import { formatDMY } from "@/lib/dateFormat";
 
 /** Stage start = first workflow's start date */
 export function deriveStageStart(
@@ -66,7 +67,7 @@ export function validateDOIPlan(plan: DOIPlan): DOIDateError[] {
           stageKey: stage.key,
           stageLabel,
           workflowLabel: workflow.label,
-          message: `End date (${wf.endDate}) is before the start date (${wf.startDate}).`,
+          message: `End date (${formatDMY(wf.endDate)}) is before the start date (${formatDMY(wf.startDate)}).`,
         });
       }
     }
@@ -77,7 +78,7 @@ export function validateDOIPlan(plan: DOIPlan): DOIDateError[] {
       errors.push({
         stageKey: stage.key,
         stageLabel,
-        message: `Stage end date (${end}) is before the stage start date (${start}). The stage starts on the first workflow's start date.`,
+        message: `Stage end date (${formatDMY(end)}) is before the stage start date (${formatDMY(start)}). The stage starts on the first workflow's start date.`,
       });
     }
   }

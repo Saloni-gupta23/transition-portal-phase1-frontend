@@ -96,6 +96,12 @@ export function DOIPlanner({
       checked: {},
       workflowDates: {},
     };
+    const wfd = current.workflowDates?.[workflowId];
+    if (
+      !(current.checked ?? {})[workflowId] &&
+      !(wfd?.startDate && wfd?.endDate)
+    )
+      return;
     onChange({
       ...plan,
       [stageKey]: {

@@ -6,6 +6,7 @@ import { fmtDate } from "./utils";
 
 interface ProjectInfoGridProps {
   transition: ApiTransition;
+  canUpdate: boolean;
   project: {
     unit: string;
     vertical: string;
@@ -21,7 +22,11 @@ interface ProjectInfoGridProps {
   };
 }
 
-export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
+export function ProjectInfoGrid({
+  transition,
+  canUpdate,
+  project,
+}: ProjectInfoGridProps) {
   const id = String(transition.id);
 
   const fields: [string, string][] = [
@@ -83,23 +88,43 @@ export function ProjectInfoGrid({ transition, project }: ProjectInfoGridProps) {
           }}
         >
           {fields.map(([label, value]) => (
-            <Link
+            <div
               key={label}
-              to="/projects/$id/update"
-              params={{ id }}
-              title="Click to update this transition"
-              className="bg-card p-4 transition-colors hover:bg-muted/40"
+              className={
+                canUpdate
+                  ? "bg-card p-4 transition-colors hover:bg-muted/40"
+                  : "bg-card p-4"
+              }
             >
-              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                {label}
-              </div>
-              <div className="mt-1 break-words text-sm font-semibold text-foreground">
-                {value || "—"}
-              </div>
-            </Link>
+              {canUpdate ? (
+                <Link
+                  to="/projects/$id/update"
+                  params={{ id }}
+                  title="Click to update this transition"
+                  className="block"
+                >
+                  <InfoField label={label} value={value} />
+                </Link>
+              ) : (
+                <InfoField label={label} value={value} />
+              )}
+            </div>
           ))}
         </div>
       </div>
     </Card>
+  );
+}
+
+function InfoField({ label, value }: { label: string; value: string }) {
+  return (
+    <>
+      <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-1 break-words text-sm font-semibold text-foreground">
+        {value || "—"}
+      </div>
+    </>
   );
 }

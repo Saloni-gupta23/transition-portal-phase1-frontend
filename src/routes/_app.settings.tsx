@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { Card, CardHeader, Button } from "@/components/ui-kit";
 import { PageHeader } from "@/components/app-layout/AppLayout";
-import { CheckCircle2, AlertCircle, LogOut } from "lucide-react";
+import { CheckCircle2, AlertCircle, Eye, EyeOff, LogOut } from "lucide-react";
 import { ROLE_LABEL } from "@/data/mock";
 
 export const Route = createFileRoute("/_app/settings")({
@@ -19,6 +19,8 @@ function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -88,6 +90,17 @@ function SettingsPage() {
       <PageHeader
         title="Settings"
         subtitle="Manage your account and security preferences"
+        actions={
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={handleLogout}
+            disabled={logoutLoading}
+          >
+            <LogOut className="h-4 w-4" />
+            {logoutLoading ? "Signing out…" : "Sign Out"}
+          </Button>
+        }
       />
 
       {user?.mustResetPassword && (
@@ -173,27 +186,84 @@ function SettingsPage() {
               <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 New Password <span className="text-rag-red">*</span>
               </label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                placeholder="Min. 8 characters"
-                className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
-              />
+              <div className="relative">
+                <input
+                  type={showNewPassword ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  placeholder="Min. 8 characters"
+                  className="h-9 w-full rounded-md border border-border bg-surface px-3 pr-10 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((shown) => !shown)}
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                  aria-label={
+                    showNewPassword ? "Hide new password" : "Show new password"
+                  }
+                  aria-pressed={showNewPassword}
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
             <div>
               <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Confirm Password <span className="text-rag-red">*</span>
               </label>
-              <input
-                type="password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                required
-                placeholder="Repeat new password"
-                className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
-              />
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  required
+                  placeholder="Repeat new password"
+                  className="h-9 w-full rounded-md border border-border bg-surface px-3 pr-10 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((shown) => !shown)}
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                  aria-label={
+                    showConfirmPassword
+                      ? "Hide confirm password"
+                      : "Show confirm password"
+                  }
+                  aria-pressed={showConfirmPassword}
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {confirm.length > 0 && (
+                <p
+                  className={`mt-1.5 flex items-center gap-1.5 text-xs font-medium ${
+                    newPassword === confirm
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-rag-red"
+                  }`}
+                  role="status"
+                >
+                  {newPassword === confirm ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Passwords match
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="h-3.5 w-3.5" /> Passwords do not
+                      match
+                    </>
+                  )}
+                </p>
+              )}
             </div>
 
             {error && (
@@ -214,30 +284,6 @@ function SettingsPage() {
           </form>
         </Card>
       </div>
-
-      {/* Sign Out */}
-      <Card>
-        <CardHeader title="Session" subtitle="Manage your active session" />
-        <div className="flex items-center justify-between px-5 pb-5">
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              Sign out of your account
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              You will be redirected to the login page.
-            </p>
-          </div>
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={handleLogout}
-            disabled={logoutLoading}
-          >
-            <LogOut className="h-4 w-4" />
-            {logoutLoading ? "Signing out…" : "Sign Out"}
-          </Button>
-        </div>
-      </Card>
     </div>
   );
 }

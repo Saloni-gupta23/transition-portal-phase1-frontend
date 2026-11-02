@@ -18,7 +18,7 @@ import {
   type ApiTransition,
 } from "@/services/transitionService";
 import { doiService, type ApiDOIStage } from "@/services/doiService";
-import { useAuth } from "@/lib/auth";
+import { canUpdateTransition, useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/_app/projects/$id")({
   component: ProjectDetail,
@@ -27,9 +27,12 @@ export const Route = createFileRoute("/_app/projects/$id")({
 function ProjectDetail() {
   const { id } = Route.useParams();
   const { user } = useAuth();
+  const canUpdate = canUpdateTransition(user?.role);
 
-  // Key Dates box is only visible to TRANSITION_OWNER
-  const isTransitionOwner = user?.role === "TRANSITION_OWNER";
+  // Key Dates box: Transition Manager and SSC India Head only.
+  // (Log cards use `canUpdate` — every role except the Stakeholder viewer.)
+  const isTransitionOwner =
+    user?.role === "TRANSITION_OWNER" || user?.role === "SSC_HEAD";
 
   const [transition, setTransition] = useState<ApiTransition | null>(null);
   const [doiStages, setDoiStages] = useState<ApiDOIStage[]>([]);
@@ -115,7 +118,11 @@ function ProjectDetail() {
       </div>
 
       {/* Info grid */}
-      <ProjectInfoGrid transition={transition} project={project} />
+      <ProjectInfoGrid
+        transition={transition}
+        project={project}
+        canUpdate={canUpdate}
+      />
 
       {/* Gantt / DOI panel */}
       <DOIPanel project={project} doiStages={doiStages} onRefresh={load} />
@@ -126,7 +133,7 @@ function ProjectDetail() {
           title="Results since last update"
           accentDot="bg-rag-green"
           logs={parseLogs(transition.results_text)}
-          canAddEdit={isTransitionOwner}
+          canAddEdit={canUpdate}
           authorName={authorName}
           onSave={(logs) => saveLogs("results_text", logs)}
         />
@@ -134,7 +141,7 @@ function ProjectDetail() {
           title="Next steps until next update"
           accentDot="bg-teal"
           logs={parseLogs(transition.next_steps_text)}
-          canAddEdit={isTransitionOwner}
+          canAddEdit={canUpdate}
           authorName={authorName}
           onSave={(logs) => saveLogs("next_steps_text", logs)}
         />
@@ -142,7 +149,7 @@ function ProjectDetail() {
           title="Critical open points & decisions"
           accentDot="bg-rag-red"
           logs={parseLogs(transition.critical_points_text)}
-          canAddEdit={isTransitionOwner}
+          canAddEdit={canUpdate}
           authorName={authorName}
           onSave={(logs) => saveLogs("critical_points_text", logs)}
         />

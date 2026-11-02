@@ -7,6 +7,7 @@ import {
   type DropdownOptions,
 } from "@/services/transitionService";
 import { CustomSelect } from "@/components/CustomSelect";
+import { DateInput } from "@/components/DateInput";
 
 const DROPDOWN_FIELDS: Record<string, keyof DropdownOptions | "statuses"> = {
   unit: "units",
@@ -105,9 +106,8 @@ export function DashboardCellEditor({
           ) : isDate ? (
             <div className="relative">
               <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <DateInput
                 ref={dateInputRef}
-                type="date"
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-10 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"

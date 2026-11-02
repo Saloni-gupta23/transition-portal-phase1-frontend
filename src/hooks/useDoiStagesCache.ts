@@ -239,6 +239,9 @@ export function useDoiStagesCache() {
       const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
       const currentlyChecked = wf?.is_completed ?? false;
 
+      // Can't tick a workflow whose dates aren't both filled in.
+      if (!currentlyChecked && !(wf?.start_date && wf?.end_date)) return;
+
       mutate((prev) =>
         patchWorkflow(prev, apiId, stageKey, wpId, {
           is_completed: !currentlyChecked,

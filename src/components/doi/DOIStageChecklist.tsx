@@ -5,6 +5,7 @@ import { Card, CardHeader } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { CheckCircle2 } from "lucide-react";
 import type { ApiDOIWorkflow } from "@/services/doiService";
+import { DateInput } from "@/components/DateInput";
 
 interface WorkPackage {
   id: number;
@@ -199,8 +200,7 @@ function WorkflowRow({
 
       {/* Start Date */}
       <td className="border-r border-border px-4 py-3">
-        <input
-          type="date"
+        <DateInput
           value={localStart}
           disabled={!editable || saving}
           onChange={(e) => {
@@ -218,8 +218,7 @@ function WorkflowRow({
 
       {/* End Date */}
       <td className="border-r border-border px-4 py-3">
-        <input
-          type="date"
+        <DateInput
           value={localEnd}
           min={localStart || undefined}
           disabled={!editable || !localStart || saving}
@@ -239,14 +238,20 @@ function WorkflowRow({
         <div className="flex items-center justify-center">
           <button
             type="button"
-            disabled={!editable}
+            disabled={!editable || (!checked && !(localStart && localEnd))}
+            title={
+              !checked && !(localStart && localEnd)
+                ? "Fill in the start and end dates first"
+                : undefined
+            }
             onClick={onToggle}
             className={cn(
               "flex h-6 w-6 items-center justify-center rounded border-2 transition-all duration-150",
               checked
                 ? "border-rag-green bg-rag-green text-white"
                 : "border-border bg-card hover:border-brand",
-              !editable && "cursor-not-allowed opacity-60",
+              (!editable || (!checked && !(localStart && localEnd))) &&
+                "cursor-not-allowed opacity-60",
             )}
           >
             {checked && (

@@ -5,6 +5,8 @@ import { Card } from "@/components/ui-kit";
 import { STAGE_SOFT_COLORS } from "@/data/doiData";
 import { cn } from "@/lib/utils";
 import { STAGE_ICONS } from "@/components/doi/doiStage.constants";
+import { DateInput } from "@/components/DateInput";
+import { formatDMY } from "@/lib/dateFormat";
 
 interface DOIStageHeaderProps {
   stageKey: string;
@@ -132,8 +134,7 @@ export function DOIStageHeader({
             </label>
             <div className="relative">
               <Calendar className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="date"
+              <DateInput
                 value={startDate}
                 onChange={(e) => onStartDateChange(e.target.value)}
                 disabled={!editable}
@@ -148,8 +149,7 @@ export function DOIStageHeader({
             </label>
             <div className="relative">
               <Calendar className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="date"
+              <DateInput
                 value={endDate}
                 min={startDate || undefined}
                 onChange={(e) => onEndDateChange(e.target.value)}
@@ -163,16 +163,9 @@ export function DOIStageHeader({
             <div className="flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
               <Calendar className="h-3 w-3 text-brand" />
               <span>
-                {new Date(startDate).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                })}
+                {formatDMY(startDate)}
                 {" → "}
-                {new Date(endDate).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
+                {formatDMY(endDate)}
               </span>
             </div>
           )}

@@ -5,7 +5,7 @@ import { DOIStageModal } from "@/components/doi/DOIStageModal";
 import { doiService, type ApiDOIStage } from "@/services/doiService";
 import type { RagStatus } from "@/components/doi-gantt/RagStatusCell";
 import type { Project } from "@/data/mock";
-import { useAuth, canEdit } from "@/lib/auth";
+import { useAuth, canUpdateTransition } from "@/lib/auth";
 import {
   completionForColor,
   deriveBadgeFromRagStatus,
@@ -45,7 +45,7 @@ interface DOIPanelProps {
 
 export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
   const { user } = useAuth();
-  const editable = canEdit(user?.role);
+  const editable = canUpdateTransition(user?.role);
 
   const [localStages, setLocalStages] = useState<ApiDOIStage[]>(doiStages);
   const [selectedStageKey, setSelectedStageKey] = useState<string | null>(null);

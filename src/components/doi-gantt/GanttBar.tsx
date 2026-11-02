@@ -5,8 +5,8 @@ import {
   GOLIVE_BLACK,
   type MilestoneType,
 } from "./MilestoneIcons";
+import { formatDMYOrDash } from "@/lib/dateFormat";
 
-const BAR_COLOR = "#d1d5db";
 const ROW_H = 34;
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
@@ -16,10 +16,7 @@ function daysInMonth(year: number, month: number): number {
 }
 
 function formatTooltipDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return "—";
-  const clean = dateStr.split("T")[0];
-  const [y, m, d] = clean.split("-");
-  return `${d}/${m}/${y}`;
+  return formatDMYOrDash(dateStr);
 }
 
 /**
@@ -63,6 +60,7 @@ interface GanttBarCellProps {
   firstInRange: number;
   lastInRange: number;
   milestoneType: MilestoneType;
+  color: string;
   isLastCol: boolean;
   startDate?: string | null;
   endDate?: string | null;
@@ -73,6 +71,7 @@ export function GanttBarCell({
   firstInRange,
   lastInRange,
   milestoneType,
+  color,
   isLastCol,
   startDate,
   endDate,
@@ -110,9 +109,6 @@ export function GanttBarCell({
     return 0;
   })();
 
-  // Monitoring bar color — same as regular bar
-  const barColor = BAR_COLOR;
-
   return (
     <td
       className="relative bg-card p-0"
@@ -137,7 +133,7 @@ export function GanttBarCell({
             left: leftPx,
             right: rightPx,
             borderRadius,
-            backgroundColor: barColor,
+            backgroundColor: color,
           }}
         />
       )}
@@ -151,7 +147,7 @@ export function GanttBarCell({
       )}
 
       {/* Monitoring arrow extending from last cell */}
-      {showMonitoringArrow && <BarMonitoringArrow />}
+      {showMonitoringArrow && <BarMonitoringArrow color={color} />}
 
       {/* Hover tooltip — shows on any cell in range */}
       {inRange && hovered && startDate && (
@@ -207,7 +203,7 @@ function BarTriangle({
 
 // ── Monitoring arrow ──────────────────────────────────────────────────────────
 
-function BarMonitoringArrow() {
+function BarMonitoringArrow({ color }: { color: string }) {
   return (
     <div
       style={{
@@ -227,7 +223,7 @@ function BarMonitoringArrow() {
           height: 0,
           borderTop: "9px solid transparent",
           borderBottom: "9px solid transparent",
-          borderLeft: `13px solid ${BAR_COLOR}`,
+          borderLeft: `13px solid ${color}`,
           flexShrink: 0,
         }}
       />

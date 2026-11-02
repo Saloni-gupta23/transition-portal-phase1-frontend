@@ -146,6 +146,15 @@ interface ApiResponse<T> {
   data: T;
 }
 
+export const TRANSITIONS_CHANGED_EVENT = "transitions:changed";
+
+/** Tells the sidebar counters (and anything else listening) to refetch. */
+function notifyTransitionsChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(TRANSITIONS_CHANGED_EVENT));
+  }
+}
+
 export const transitionService = {
   getDropdownOptions: async (): Promise<DropdownOptions> => {
     const res = await api.get<ApiResponse<DropdownOptions>>(
@@ -189,6 +198,7 @@ export const transitionService = {
       "/transitions",
       payload,
     );
+    notifyTransitionsChanged();
     return res.data;
   },
 
@@ -197,6 +207,7 @@ export const transitionService = {
     payload: UpdateTransitionPayload,
   ): Promise<void> => {
     await api.put(`/transitions/${id}`, payload);
+    notifyTransitionsChanged();
   },
 
   setGanttRag: async (
@@ -208,15 +219,30 @@ export const transitionService = {
     });
   },
 
-  changeStatus: async (id: number | string, status: string): Promise<void> => {
+  changeStatus: async (
+    id: number | string,
+    status: string,
+    previousStatus?: string,
+  ): Promise<void> => {
     await api.patch(`/transitions/${id}/status`, { status });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        previousStatus
+          ? new CustomEvent(TRANSITIONS_CHANGED_EVENT, {
+              detail: { previousStatus, status },
+            })
+          : new Event(TRANSITIONS_CHANGED_EVENT),
+      );
+    }
   },
 
   archive: async (id: number | string): Promise<void> => {
     await api.patch(`/transitions/${id}/archive`, {});
+    notifyTransitionsChanged();
   },
 
   restore: async (id: number | string): Promise<void> => {
     await api.patch(`/transitions/${id}/restore`, {});
+    notifyTransitionsChanged();
   },
 };

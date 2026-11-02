@@ -10,12 +10,12 @@ import type {
   WorkPackageProgress,
 } from "@/data/mock";
 import type { LogEntry } from "./types";
+import { formatDMYOrDash, formatDateObjDMY } from "@/lib/dateFormat";
 
 // ── Date helpers ─────────────────────────────────────────────
 
 export function fmtDate(value?: string | null): string {
-  if (!value) return "—";
-  return value.includes("T") ? value.split("T")[0] : value;
+  return formatDMYOrDash(value);
 }
 
 /** Same normalisation, but empty string instead of an em dash. */
@@ -85,11 +85,7 @@ export function serializeLogs(logs: LogEntry[]): string {
 
 export function formatLogDate(iso: string): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return formatDateObjDMY(new Date(iso));
 }
 
 // ── Transition mapper ────────────────────────────────────────

@@ -398,7 +398,7 @@
 // so Hold transitions are now included in the sidebar SSC counts
 
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, useEffect, type ReactNode } from "react";
+import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Plus,
@@ -417,7 +417,10 @@ import { PhoenixLogo } from "../PhoenixLogo";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
 import { ROLE_LABEL, type SSCType } from "@/data/mock";
 import type { Role } from "@/lib/auth";
-import { transitionService } from "@/services/transitionService";
+import {
+  TRANSITIONS_CHANGED_EVENT,
+  transitionService,
+} from "@/services/transitionService";
 import { APP_VERSION, APP_NAME } from "../version/version";
 
 interface NavItem {
@@ -439,7 +442,7 @@ const NAV: NavItem[] = [
   },
   {
     to: "/projects/on-hold",
-    label: "On Hold Transitions",
+    label: "Paused Transitions",
     icon: PauseCircle,
     roles: [
       "TRANSITION_OWNER",
@@ -486,7 +489,7 @@ function usePageLabel() {
   const location = useRouterState({ select: (s) => s.location });
   const path = location.pathname;
   if (path === "/projects" || path === "/projects/") return "Dashboard";
-  if (path === "/projects/on-hold") return "On Hold Transitions";
+  if (path === "/projects/on-hold") return "Paused Transitions";
   if (path === "/projects/cancelled") return "Cancelled Transitions";
   if (path.startsWith("/projects/new")) return "Create Transition";
   if (path.includes("/doi/")) return "Gantt chart";
@@ -508,8 +511,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
     CSSC: 0,
     ITSSC: 0,
   });
+  const isViewer = user?.role === "VIEWER";
   const [onHoldCount, setOnHoldCount] = useState(0);
   const [cancelledCount, setCancelledCount] = useState(0);
+  const countRequestSeq = useRef(0);
   const [searchQuery, setSearchQuery] = useState("");
   const pageLabel = usePageLabel();
   const sscOptions = useMemo(
@@ -522,43 +527,95 @@ export function AppLayout({ children }: { children: ReactNode }) {
   // plus Hold plus Cancelled) on every mount, duplicating what the dashboard
   // had already fetched, with two empty catch blocks swallowing the errors.
   useEffect(() => {
+    // While a forced password reset is pending the API answers 403, which used
+    // to leave the counters at 0 after the reset; load once it clears.
+    if (user?.mustResetPassword) return;
     let cancelled = false;
 
     const loadCounts = async () => {
+      const requestSeq = ++countRequestSeq.current;
       try {
-        const all = await transitionService.getAll();
-        if (cancelled) return;
+        const [all, onHold, cancelledTransitions] = await Promise.all([
+          transitionService.getAll(),
+          transitionService.getAll({ status: "Hold" }),
+          transitionService.getAll({ status: "Cancelled" }),
+        ]);
+        if (cancelled || requestSeq !== countRequestSeq.current) return;
 
         const next: Record<SSCType, number> = { TSSC: 0, CSSC: 0, ITSSC: 0 };
-        let hold = 0;
-        let cancelledCnt = 0;
 
         for (const t of all) {
+          // Paused/cancelled transitions have their own counters.
+          if (t.overall_status === "Hold" || t.overall_status === "Cancelled")
+            continue;
           const ssc = t.ssc_type as SSCType;
           if (ssc in next) next[ssc] += 1;
-          if (t.overall_status === "Hold") hold += 1;
-          if (t.overall_status === "Cancelled") cancelledCnt += 1;
         }
 
         // A scoped lead only ever receives their own SSC from the API, so the
         // other buckets stay at zero without extra filtering here.
         setSscCounts(next);
-        setOnHoldCount(hold);
-        setCancelledCount(cancelledCnt);
+        setOnHoldCount(onHold.length);
+        setCancelledCount(cancelledTransitions.length);
       } catch (e) {
         console.error("Failed to load SSC counts", e);
       }
     };
 
+    const handleTransitionsChanged = (event: Event) => {
+      if (event instanceof CustomEvent) {
+        const detail = event.detail as
+          | { previousStatus?: string; status?: string }
+          | undefined;
+        if (detail?.previousStatus && detail.status) {
+          countRequestSeq.current += 1;
+          if (detail.previousStatus !== "Hold" && detail.status === "Hold") {
+            setOnHoldCount((count) => count + 1);
+          } else if (
+            detail.previousStatus === "Hold" &&
+            detail.status !== "Hold"
+          ) {
+            setOnHoldCount((count) => Math.max(0, count - 1));
+          }
+          if (
+            detail.previousStatus !== "Cancelled" &&
+            detail.status === "Cancelled"
+          ) {
+            setCancelledCount((count) => count + 1);
+          } else if (
+            detail.previousStatus === "Cancelled" &&
+            detail.status !== "Cancelled"
+          ) {
+            setCancelledCount((count) => Math.max(0, count - 1));
+          }
+        }
+      }
+      void loadCounts();
+    };
+
     loadCounts();
+    window.addEventListener(
+      TRANSITIONS_CHANGED_EVENT,
+      handleTransitionsChanged,
+    );
     return () => {
       cancelled = true;
+      window.removeEventListener(
+        TRANSITIONS_CHANGED_EVENT,
+        handleTransitionsChanged,
+      );
     };
-  }, [visibleFilter]);
+  }, [visibleFilter, user?.mustResetPassword]);
 
   const items = NAV.filter(
-    (n) => !n.roles || (user && n.roles.includes(user.role)),
+    (n) =>
+      (!n.roles || (user && n.roles.includes(user.role))) &&
+      !(
+        isViewer &&
+        (n.to === "/projects/on-hold" || n.to === "/projects/cancelled")
+      ),
   );
+  const totalCount = sscOptions.reduce((sum, o) => sum + sscCounts[o], 0);
 
   const handleLogout = async () => {
     await logout();
@@ -626,6 +683,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   />
                   {!collapsed && (
                     <span className="flex-1 truncate">{it.label}</span>
+                  )}
+
+                  {/* Dashboard total badge */}
+                  {!collapsed && isDashboard && (
+                    <span
+                      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${active ? "bg-brand text-white" : "bg-muted text-foreground/70"}`}
+                    >
+                      {totalCount}
+                    </span>
                   )}
 
                   {/* On Hold badge */}
