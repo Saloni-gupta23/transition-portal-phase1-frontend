@@ -49,7 +49,7 @@ function OnHoldPage() {
   });
 
   return (
-    <div className="overflow-hidden rounded-[24px] border border-border bg-card shadow-card">
+    <div className="overflow-clip rounded-[24px] border border-border bg-card shadow-card">
       {/* Toolbar — matches active dashboard style */}
       <div className="border-b border-border px-4 py-3 md:px-6">
         <div className="flex items-center gap-3">

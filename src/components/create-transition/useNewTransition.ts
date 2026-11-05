@@ -69,7 +69,7 @@ export function useNewTransition() {
           form.requiredFTE !== "" ? Number(form.requiredFTE) : undefined,
         capacity_type: form.capacityType || undefined,
         planned_start_date: form.plannedStart || undefined,
-        planned_end_date: form.plannedEnd || undefined,
+        go_live_planned_date: form.goLivePlanned || undefined,
         overall_status: form.overallStatus || "Yet to Start",
         // fte_release_date / start_date_as_per_release /
         // agreement_date_to_hire_by_hq were collected by DetailsStep but never
@@ -85,6 +85,9 @@ export function useNewTransition() {
         responsible_tssc_user_id: form.responsibleSSCUserId
           ? Number(form.responsibleSSCUserId)
           : undefined,
+        responsible_ssc_name: form.responsibleSSCUserId
+          ? undefined
+          : form.responsibleSSCName.trim() || undefined,
         responsible_hq_name: form.responsibleHQ || undefined,
         doiPlan:
           Object.keys(form.doiPlan).length > 0 ? form.doiPlan : undefined,

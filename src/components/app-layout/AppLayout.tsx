@@ -446,6 +446,7 @@ const NAV: NavItem[] = [
     icon: PauseCircle,
     roles: [
       "TRANSITION_OWNER",
+      "TRANSITION_SUPPORT",
       "SSC_HEAD",
       "TSSC_LEAD",
       "ITSSC_LEAD",
@@ -461,6 +462,7 @@ const NAV: NavItem[] = [
     icon: XCircle,
     roles: [
       "TRANSITION_OWNER",
+      "TRANSITION_SUPPORT",
       "SSC_HEAD",
       "TSSC_LEAD",
       "ITSSC_LEAD",

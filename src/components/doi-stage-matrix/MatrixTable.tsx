@@ -196,14 +196,6 @@ export function MatrixTable({
                     {editable ? (
                       <Checkbox
                         checked={wfd?.is_completed ?? false}
-                        disabled={
-                          !wfd.is_completed && !(wfd.start_date && wfd.end_date)
-                        }
-                        title={
-                          !wfd.is_completed && !(wfd.start_date && wfd.end_date)
-                            ? "Fill in the start and end dates first"
-                            : undefined
-                        }
                         onCheckedChange={() =>
                           onWfField(
                             wf.workflow_seq,

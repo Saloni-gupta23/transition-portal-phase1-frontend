@@ -23,7 +23,7 @@ export interface ApiTransition {
   overall_status: string;
   rag_status: string | null;
   planned_start_date: string | null;
-  planned_end_date: string | null;
+  go_live_planned_date: string | null;
   // ── Capacity / hiring fields ──────────────────────────────────────────────
   fte_release_date: string | null;
   start_date_as_per_release: string | null;
@@ -36,10 +36,18 @@ export interface ApiTransition {
   capacity_type: string | null;
   current_doi: number;
   responsible_tssc_user_id: number | null;
+  responsible_ssc_name: string | null;
   responsible_hq_name: string | null;
   results_text: string | null;
   next_steps_text: string | null;
   critical_points_text: string | null;
+  // ── Official tracking sheet columns ───────────────────────────────────────
+  ref_id: string | null;
+  uniq_id: string | null;
+  go_live_actual_date: string | null;
+  re: string | null;
+  transition_year: string | null;
+  // ──────────────────────────────────────────────────────────────────────────
   owner_name: string | null;
   support_name?: string | null;
   gantt_rag_status: RagValue;
@@ -99,7 +107,7 @@ interface TransitionWritableFields {
   required_fte?: number | null;
   capacity_type?: string | null;
   planned_start_date?: string | null;
-  planned_end_date?: string | null;
+  go_live_planned_date?: string | null;
   fte_release_date?: string | null;
   start_date_as_per_release?: string | null;
   agreement_date_to_hire_by_hq?: string | null;
@@ -110,6 +118,12 @@ interface TransitionWritableFields {
   rag_status?: string | null;
   responsible_hq_name?: string | null;
   responsible_tssc_user_id?: number | null;
+  responsible_ssc_name?: string | null;
+  ref_id?: string | null;
+  uniq_id?: string | null;
+  go_live_actual_date?: string | null;
+  re?: string | null;
+  transition_year?: string | null;
 }
 
 export interface DoiPlanStage {
@@ -130,6 +144,30 @@ export interface UpdateTransitionPayload extends TransitionWritableFields {
   critical_points_text?: string;
   current_doi?: number;
   gantt_rag_status?: RagValue;
+}
+
+/** One spreadsheet row, already normalised by lib/transitionImport. */
+export interface ImportTransitionRow extends UpdateTransitionPayload {
+  /** Sheet row number, echoed back in the result so errors can be located. */
+  row: number;
+  /** "Responsible SSC" as written in the sheet; kept as text if no user matches. */
+  owner_name?: string;
+  /** Stage dates and ticked workflows from a legacy tracking sheet. */
+  doiPlan?: Record<string, DoiPlanStage>;
+}
+
+export interface ImportTransitionsResult {
+  imported: { row: number; id: number }[];
+  failed: { row: number; errors: string[] }[];
+  warnings: { row: number; message: string }[];
+  /** Row repeated a Uniq ID and overwrote `existing` (a transition code). */
+  replaced: { row: number; id: number; existing: string }[];
+}
+
+/** What the sheet has columns for, so a replace can tell blank from absent. */
+export interface ImportSheetColumns {
+  fields: string[];
+  doi: boolean;
 }
 
 export interface TransitionFilters {
@@ -199,6 +237,32 @@ export const transitionService = {
       payload,
     );
     notifyTransitionsChanged();
+    return res.data;
+  },
+
+  /**
+   * At most 200 rows per call — callers batch larger sheets. With `dryRun`
+   * nothing is written; the result says which rows would replace an existing
+   * transition. Nothing from earlier batches is saved in that case either, so
+   * `seenUniqIds` passes on the Uniq IDs they carried.
+   */
+  importRows: async (
+    rows: ImportTransitionRow[],
+    {
+      dryRun = false,
+      seenUniqIds = [],
+      sheetColumns,
+    }: {
+      dryRun?: boolean;
+      seenUniqIds?: string[];
+      sheetColumns?: ImportSheetColumns;
+    } = {},
+  ): Promise<ImportTransitionsResult> => {
+    const res = await api.post<ApiResponse<ImportTransitionsResult>>(
+      "/transitions/import",
+      { rows, dryRun, seenUniqIds, sheetColumns },
+    );
+    if (!dryRun) notifyTransitionsChanged();
     return res.data;
   },
 

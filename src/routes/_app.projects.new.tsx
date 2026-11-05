@@ -176,7 +176,7 @@ function NewProject() {
               plan={form.doiPlan}
               onChange={(plan) => set("doiPlan", plan)}
               projectStart={form.plannedStart}
-              projectEnd={form.plannedEnd}
+              projectGoLive={form.goLivePlanned}
               onDateErrorsChange={setDoiDateErrors}
             />
           )}

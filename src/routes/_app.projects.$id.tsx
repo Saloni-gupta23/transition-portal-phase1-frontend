@@ -131,7 +131,6 @@ function ProjectDetail() {
       <div className="grid gap-4 lg:grid-cols-3">
         <LogCard
           title="Results since last update"
-          accentDot="bg-rag-green"
           logs={parseLogs(transition.results_text)}
           canAddEdit={canUpdate}
           authorName={authorName}
@@ -139,7 +138,6 @@ function ProjectDetail() {
         />
         <LogCard
           title="Next steps until next update"
-          accentDot="bg-teal"
           logs={parseLogs(transition.next_steps_text)}
           canAddEdit={canUpdate}
           authorName={authorName}
@@ -147,7 +145,6 @@ function ProjectDetail() {
         />
         <LogCard
           title="Critical open points & decisions"
-          accentDot="bg-rag-red"
           logs={parseLogs(transition.critical_points_text)}
           canAddEdit={canUpdate}
           authorName={authorName}
@@ -158,10 +155,11 @@ function ProjectDetail() {
       {/* Team — visible to all roles */}
       {/* Key Dates — TRANSITION_OWNER only */}
       <TeamAndDates
+        sscType={transition.ssc_type}
         responsibleSSC={project.responsibleSSC}
         responsibleHQ={project.responsibleHQ}
         plannedStart={project.plannedStart}
-        plannedEnd={project.plannedEnd}
+        goLivePlanned={project.goLivePlanned}
         showKeyDates={isTransitionOwner}
       />
     </div>

@@ -150,6 +150,12 @@ export const DOI_STAGE_PAGES: DOIStagePageData[] = [
         description:
           "The Global TSSC Head has formally released approval to begin recruitment.",
       },
+      {
+        id: 7,
+        label: "Job description available.",
+        description:
+          "The job description for the position has been written and is available.",
+      },
     ],
     nextRoute: "execution",
     prevRoute: "budget",

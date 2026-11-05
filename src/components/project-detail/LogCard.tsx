@@ -3,13 +3,11 @@
 import { useState } from "react";
 import { CheckCircle2, Loader2, Pencil, Plus, Save, X } from "lucide-react";
 import { Button, Card } from "@/components/ui-kit";
-import { cn } from "@/lib/utils";
 import type { LogEntry } from "./types";
 import { formatLogDate } from "./utils";
 
 interface LogCardProps {
   title: string;
-  accentDot: string;
   logs: LogEntry[];
   canAddEdit: boolean;
   authorName: string;
@@ -18,7 +16,6 @@ interface LogCardProps {
 
 export function LogCard({
   title,
-  accentDot,
   logs,
   canAddEdit,
   authorName,
@@ -74,12 +71,7 @@ export function LogCard({
     <Card className="flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span
-            className={cn("h-2.5 w-2.5 shrink-0 rounded-full", accentDot)}
-          />
-          <h3 className="text-sm font-semibold">{title}</h3>
-        </div>
+        <h3 className="text-sm font-semibold">{title}</h3>
         <div className="flex items-center gap-1.5">
           {savedAnim && (
             <span className="flex animate-fade-in items-center gap-1 text-xs text-rag-green">

@@ -11,7 +11,7 @@ export interface UpdateTransitionForm {
   requiredFTE: string;
   capacityType: string;
   plannedStart: string;
-  plannedEnd: string;
+  goLivePlanned: string;
   overallStatus: string;
   fteReleaseDate: string;
   startDateAsPerRelease: string;
@@ -22,6 +22,7 @@ export interface UpdateTransitionForm {
   responsibleSSCUserId: string;
   responsibleSSCName: string;
   responsibleHQ: string;
+  goLiveActualDate: string;
   doiPlan: DOIPlan;
 }
 
@@ -34,7 +35,7 @@ export const EMPTY_UPDATE_FORM: UpdateTransitionForm = {
   requiredFTE: "",
   capacityType: "",
   plannedStart: "",
-  plannedEnd: "",
+  goLivePlanned: "",
   overallStatus: "",
   fteReleaseDate: "",
   startDateAsPerRelease: "",
@@ -45,5 +46,6 @@ export const EMPTY_UPDATE_FORM: UpdateTransitionForm = {
   responsibleSSCUserId: "",
   responsibleSSCName: "",
   responsibleHQ: "",
+  goLiveActualDate: "",
   doiPlan: {},
 };

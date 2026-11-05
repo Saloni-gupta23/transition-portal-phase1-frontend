@@ -1,20 +1,23 @@
 // components/project-detail/TeamAndDates.tsx
 import { Card, CardHeader } from "@/components/ui-kit";
+import { responsibleSscLabel } from "@/lib/utils";
 import { makeInitials, fmtDate } from "./utils";
 
 interface TeamAndDatesProps {
+  sscType: string;
   responsibleSSC: string;
   responsibleHQ: string;
   plannedStart: string;
-  plannedEnd: string;
+  goLivePlanned: string;
   showKeyDates?: boolean; // if false, only Team card is shown
 }
 
 export function TeamAndDates({
+  sscType,
   responsibleSSC,
   responsibleHQ,
   plannedStart,
-  plannedEnd,
+  goLivePlanned,
   showKeyDates = true,
 }: TeamAndDatesProps) {
   return (
@@ -24,7 +27,7 @@ export function TeamAndDates({
         <CardHeader title="Team" />
         <div className="grid gap-3 p-5 sm:grid-cols-2">
           <Person
-            label="Transition Manager"
+            label={responsibleSscLabel(sscType)}
             name={responsibleSSC}
             initials={makeInitials(responsibleSSC)}
           />
@@ -42,7 +45,7 @@ export function TeamAndDates({
           <CardHeader title="Key Dates" />
           <div className="grid gap-3 p-5 sm:grid-cols-2">
             <DateBox label="Planned Start" date={fmtDate(plannedStart)} />
-            <DateBox label="Planned End" date={fmtDate(plannedEnd)} />
+            <DateBox label="Go live Planned date" date={fmtDate(goLivePlanned)} />
           </div>
         </Card>
       )}

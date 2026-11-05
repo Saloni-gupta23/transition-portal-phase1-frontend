@@ -11,9 +11,21 @@
 // whenever the API sends service areas for its verticals. Adding a drill-down
 // for CSSC needs a backend change only.
 
+import { optionKey } from "@/lib/utils";
 import type { DropdownOptions } from "@/services/transitionService";
 
 type Options = DropdownOptions | null | undefined;
+
+/** Map lookup by SSC / vertical name, ignoring case and spacing. */
+function lookup(
+  map: Record<string, string[]> | undefined,
+  key: string,
+): string[] | undefined {
+  if (!map) return undefined;
+  const wanted = optionKey(key);
+  const hit = Object.keys(map).find((k) => optionKey(k) === wanted);
+  return hit === undefined ? undefined : map[hit];
+}
 
 /**
  * The combined drill-down map. Falls back to the TSSC-only map so a frontend
@@ -27,7 +39,7 @@ function drilldown(options: Options): Record<string, string[]> | undefined {
 /** Verticals available for the selected SSC type. */
 export function getVerticalOptions(options: Options, ssc: string): string[] {
   if (!ssc) return [];
-  return options?.verticalsBySSC?.[ssc] ?? [];
+  return lookup(options?.verticalsBySSC, ssc) ?? [];
 }
 
 /**
@@ -38,7 +50,7 @@ export function usesVerticalDrilldown(options: Options, ssc: string): boolean {
   if (!ssc) return false;
   const map = drilldown(options);
   if (!map) return false;
-  return getVerticalOptions(options, ssc).some((v) => !!map[v]?.length);
+  return getVerticalOptions(options, ssc).some((v) => !!lookup(map, v)?.length);
 }
 
 /**
@@ -56,9 +68,9 @@ export function getServiceAreaOptions(
   if (!ssc) return [];
   if (usesVerticalDrilldown(options, ssc)) {
     if (!vertical) return [];
-    return drilldown(options)?.[vertical] ?? [];
+    return lookup(drilldown(options), vertical) ?? [];
   }
-  return options?.serviceAreasBySSC?.[ssc] ?? [];
+  return lookup(options?.serviceAreasBySSC, ssc) ?? [];
 }
 
 /** Service Area stays disabled until the fields it depends on are filled in. */

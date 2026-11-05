@@ -23,7 +23,7 @@ function mapProject(t: ApiTransition) {
     apiId: t.id,
     currentDOI: t.current_doi ?? 1,
     plannedStart: t.planned_start_date ?? "",
-    plannedEnd: t.planned_end_date ?? "",
+    goLivePlanned: t.go_live_planned_date ?? "",
   };
 }
 

@@ -8,6 +8,7 @@ import {
 import { DOI_STAGES } from "@/data/doiData";
 import type { Project } from "@/data/mock";
 import type { getStagePageData } from "@/data/doiStageData";
+import { StickyScrollX } from "@/components/StickyScrollX";
 
 type RagValue = "green" | "amber" | "red" | null;
 
@@ -18,8 +19,9 @@ const TH_CTR =
 
 // No. | Unit | SSC | Vertical | Service Area | Job Position | Resp. SSC | Resp. HQ |
 // FTE | Capacity | Planned Start | FTE Release | Start (per Release) |
-// Agreement Date to Hire | FTE Joining | Candidate Name | Hiring Inline w/ HQ
-const LEADING_COLUMN_COUNT = 17;
+// Agreement Date to Hire | FTE Joining | Candidate Name | Hiring Inline w/ HQ |
+// Go live Planned date
+const LEADING_COLUMN_COUNT = 18;
 
 const DOI_DATE_HEADER_BG = "#0d8f9b";
 const DOI_WF_HEADER_BG = "#e6f4f5";
@@ -55,6 +57,7 @@ interface ProjectsTableProps {
     wpId: number,
   ) => RagValue;
   getDoiBadgeColor: (projectId: string, stageKey: string) => RagValue;
+  getDoiInProgress: (projectId: string, fallback: number) => number;
   getTransitionRagStatus: (projectId: string) => RagValue;
   onToggleWorkPackage: (
     projectId: string,
@@ -106,6 +109,7 @@ export function ProjectsTable({
   getWorkflowDates,
   getWorkflowTickColor,
   getDoiBadgeColor,
+  getDoiInProgress,
   getTransitionRagStatus,
   onToggleWorkPackage,
   onWorkflowDatesUpdated,
@@ -115,7 +119,7 @@ export function ProjectsTable({
   rowKeySeed,
 }: ProjectsTableProps) {
   return (
-    <div className="overflow-x-auto">
+    <StickyScrollX>
       <table
         className="w-full border-collapse"
         style={{
@@ -151,6 +155,7 @@ export function ProjectsTable({
                 Hiring Inline w/ HQ
               </span>
             </th>
+            <th className={`${TH_CTR} w-[140px]`}>Go live Planned date</th>
 
             {DOI_COLUMNS.map((stage, index) => {
               const open = expandedStage === stage.key;
@@ -226,6 +231,7 @@ export function ProjectsTable({
               );
             })}
 
+            <th className={`${TH_CTR} w-[100px]`}>DOI in Progress</th>
             <th className={`${TH_CTR} w-[64px]`}>Status</th>
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
             {canCancel && <th className={`${TH_CTR} w-[72px]`}>Cancel</th>}
@@ -240,9 +246,8 @@ export function ProjectsTable({
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
-                // 16 fixed leading columns (No. … Hiring Inline w/ HQ), plus the
-                // DOI badge columns that sit before the expanded group. This was
-                // 17, which pushed the banner one cell to the right.
+                // The fixed leading columns (No. … Go live Planned date), plus
+                // the DOI badge columns that sit before the expanded group.
                 colSpan={LEADING_COLUMN_COUNT + expandedIndex}
                 className="px-3 py-1.5 text-[11px] text-muted-foreground"
               />
@@ -261,7 +266,7 @@ export function ProjectsTable({
                 colSpan={
                   DOI_COLUMNS.length -
                   expandedIndex +
-                  (canCancel ? 4 : 2) +
+                  (canCancel ? 5 : 3) +
                   (isViewer ? 0 : 1)
                 }
                 className="px-3 py-1.5 text-[11px] text-muted-foreground"
@@ -294,6 +299,7 @@ export function ProjectsTable({
               getWorkflowDates={getWorkflowDates}
               getWorkflowTickColor={getWorkflowTickColor}
               getDoiBadgeColor={getDoiBadgeColor}
+              getDoiInProgress={getDoiInProgress}
               getTransitionRagStatus={getTransitionRagStatus}
               onToggleWorkPackage={onToggleWorkPackage}
               onWorkflowDatesUpdated={onWorkflowDatesUpdated}
@@ -304,6 +310,6 @@ export function ProjectsTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </StickyScrollX>
   );
 }

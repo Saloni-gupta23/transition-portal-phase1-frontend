@@ -72,7 +72,7 @@ export interface Project {
   currentDOI: number;
   rag: RAG;
   plannedStart: string;
-  plannedEnd: string;
+  goLivePlanned: string;
   // ── Capacity / hiring fields ────────────────────────────────────────────
   fteReleaseDate: string;
   startDateAsPerRelease: string;

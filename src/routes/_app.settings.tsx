@@ -87,21 +87,24 @@ function SettingsPage() {
 
   return (
     <div className="animate-fade-in space-y-6">
-      <PageHeader
-        title="Settings"
-        subtitle="Manage your account and security preferences"
-        actions={
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={handleLogout}
-            disabled={logoutLoading}
-          >
-            <LogOut className="h-4 w-4" />
-            {logoutLoading ? "Signing out…" : "Sign Out"}
-          </Button>
-        }
-      />
+      {/* PageHeader carries its own mb-6; zero it so space-y-6 sets the gap. */}
+      <div className="[&>div]:mb-0">
+        <PageHeader
+          title="Settings"
+          subtitle="Manage your account and security preferences"
+          actions={
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleLogout}
+              disabled={logoutLoading}
+            >
+              <LogOut className="h-4 w-4" />
+              {logoutLoading ? "Signing out…" : "Sign Out"}
+            </Button>
+          }
+        />
+      </div>
 
       {user?.mustResetPassword && (
         <div className="flex items-start gap-3 rounded-xl border border-rag-amber/30 bg-rag-amber/10 px-4 py-3 text-sm text-yellow-700 dark:text-yellow-400">
@@ -121,12 +124,14 @@ function SettingsPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Account Info */}
-        <Card>
+        <Card className="flex flex-col">
           <CardHeader
             title="Account Info"
             subtitle="Your profile and role details"
           />
-          <div className="divide-y divide-border px-5 pb-2">
+          {/* flex-1 rows share the card's height (it matches the taller
+              Change Password card), so there is no empty gap at the bottom. */}
+          <div className="flex flex-1 flex-col divide-y divide-border px-5 py-2">
             {[
               ["Full Name", user?.name ?? "—"],
               ["Email", user?.email ?? "—"],
@@ -140,7 +145,7 @@ function SettingsPage() {
             ].map(([label, value]) => (
               <div
                 key={label}
-                className="flex items-start justify-between py-3"
+                className="flex flex-1 items-center justify-between gap-4 py-3"
               >
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   {label}
@@ -165,7 +170,7 @@ function SettingsPage() {
             title="Change Password"
             subtitle="Set a new password for your account"
           />
-          <form onSubmit={handleReset} className="space-y-4 px-5 pb-5">
+          <form onSubmit={handleReset} className="space-y-4 px-5 py-5">
             {/* The API now requires proof of possession — a stolen token used
                 to be enough to take over the account. */}
             <div>

@@ -29,6 +29,8 @@ export async function buildWorkbook(transitions: ApiTransition[]) {
   const masterRows = transitions.map((t, i) => ({
     "S. No": i + 1,
     "Transition Code": t.transition_code ?? "",
+    "Ref ID": t.ref_id ?? "",
+    "Uniq ID": t.uniq_id ?? "",
     Unit: t.unit ?? "",
     Vertical: t.vertical ?? "",
     "Service Area": t.service_area ?? "",
@@ -47,13 +49,16 @@ export async function buildWorkbook(transitions: ApiTransition[]) {
     "Candidate Name": t.candidate_name ?? "",
     "Hiring Inline with HQ Requirement":
       t.hiring_inline_with_hq_requirement ?? "",
-    "Planned End": fmtDate(t.planned_end_date),
+    "Go live Planned date": fmtDate(t.go_live_planned_date),
+    "Go-live actual Date": fmtDate(t.go_live_actual_date),
     "Overall Status": t.overall_status ?? "",
     "RAG Status": t.rag_status ?? "",
-    "Current DOI Stage": t.current_doi ?? 1,
+    "DOI in Progress": `DOI-${t.current_doi ?? 1}`,
     "Results since last update": t.results_text ?? "",
     "Next Steps": t.next_steps_text ?? "",
     "Critical Points": t.critical_points_text ?? "",
+    Re: t.re ?? "",
+    Year: t.transition_year ?? "",
     "Last Updated": fmtDate(t.updated_at),
   }));
 

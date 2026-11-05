@@ -58,7 +58,7 @@ const BLANK_OPTION = {
 
 interface StatusDotProps {
   status: Project["overallStatus"];
-  plannedEnd?: string;
+  goLivePlanned?: string;
   ragStatus?: RagValue;
   editable?: boolean;
   onSetRag?: (val: RagValue, newStatus: string | null) => void;
@@ -66,7 +66,7 @@ interface StatusDotProps {
 
 export function StatusDot({
   status,
-  plannedEnd,
+  goLivePlanned,
   ragStatus,
   editable = false,
   onSetRag,
@@ -105,10 +105,10 @@ export function StatusDot({
   };
 
   const isOverdue = (() => {
-    if (status !== "In Process" || !plannedEnd) return false;
+    if (status !== "In Process" || !goLivePlanned) return false;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const [y, m, d] = plannedEnd.split("T")[0].split("-").map(Number);
+    const [y, m, d] = goLivePlanned.split("T")[0].split("-").map(Number);
     if (!y || !m || !d) return false;
     // Built from parts: `new Date("YYYY-MM-DD")` is UTC midnight, which reads
     // back as the previous day for viewers west of UTC.
@@ -127,7 +127,7 @@ export function StatusDot({
   // Two automatic exceptions remain, because blank would actively misrepresent
   // them: Cancelled / Hold are set through the Overall Status dropdown on the
   // update form, which does not touch gantt_rag_status, and an In Process
-  // transition past its planned end is a real alert rather than an opinion.
+  // transition past its Go live Planned date is a real alert rather than an opinion.
   const dotStyle = (() => {
     if (ragStatus) {
       const opt = RAG_OPTIONS.find((o) => o.value === ragStatus);
@@ -144,7 +144,7 @@ export function StatusDot({
     : dotStyle === BLANK_STYLE
       ? `${status} — status not set`
       : isOverdue
-        ? `${status} — past planned end date`
+        ? `${status} — past Go live Planned date`
         : status;
 
   const dot = (

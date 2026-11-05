@@ -137,7 +137,7 @@ export function mapToProject(
     currentDOI: t.current_doi ?? 1,
     rag: (t.rag_status ?? "Green") as RAG,
     plannedStart: fmtDateRaw(t.planned_start_date),
-    plannedEnd: fmtDateRaw(t.planned_end_date),
+    goLivePlanned: fmtDateRaw(t.go_live_planned_date),
     // ── Capacity / hiring fields ────────────────────────────────────────
     fteReleaseDate: fmtDateRaw(t.fte_release_date),
     startDateAsPerRelease: fmtDateRaw(t.start_date_as_per_release),

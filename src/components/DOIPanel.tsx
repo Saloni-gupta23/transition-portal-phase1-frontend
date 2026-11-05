@@ -6,36 +6,7 @@ import { doiService, type ApiDOIStage } from "@/services/doiService";
 import type { RagStatus } from "@/components/doi-gantt/RagStatusCell";
 import type { Project } from "@/data/mock";
 import { useAuth, canUpdateTransition } from "@/lib/auth";
-import {
-  completionForColor,
-  deriveBadgeFromRagStatus,
-  type RagValue,
-} from "@/lib/doiStatusRollup";
-
-import { deriveBadgeFromTickColors } from "@/lib/doiStatusRollup";
-
-/**
- * Badge colour to apply when a Gantt milestone is set or cleared.
- *
- * This used to return a flat "green" for any milestone type, which overrode
- * the rollup — a stage with red workflows still showed a green DOI badge, and
- * the same component's handleSetRagStatus used the rollup, so the two paths
- * disagreed. Clearing the milestone still clears the badge; setting one derives
- * the badge from the stage's actual tick colours, falling back to green only
- * when nothing has been coloured yet.
- */
-function milestoneToBadgeColor(
-  type: "milestone" | "golive" | "monitoring" | null,
-  stage: ApiDOIStage | undefined,
-): RagValue {
-  if (!type) return null;
-  if (!stage) return "green";
-  const derived = deriveBadgeFromTickColors(
-    stage.workflows,
-    stage.workflows.map((w) => w.workflow_seq),
-  );
-  return derived ?? "green";
-}
+import { completionForColor, deriveStageBadge } from "@/lib/doiStatusRollup";
 
 interface DOIPanelProps {
   project: Project;
@@ -178,14 +149,12 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
     await doiService.submitStage(Number(project.apiId), selectedStageKey);
   }, [project.apiId, selectedStageKey]);
 
-  // ── Gantt milestone set → also sync badge_color on doi_stage ─────────────
+  // ── Gantt milestone set by hand ───────────────────────────────────────────
   //
-  // When the user sets a milestone triangle on the Gantt chart,
-  // we write milestone_type to doi_workflows AND badge_color to doi_stages.
-  // This keeps the dashboard DOI tick in sync with the Gantt automatically.
-  //
-  // milestone type set  → badge_color = "green"
-  // milestone cleared   → badge_color = null
+  // "Milestone completed" is also set automatically by the server once all of
+  // a row's workflows are ticked and green (backend utils/doiStatus.js); this
+  // is the manual path, mainly for Go Live on DOI-4's last row and DOI-5. It
+  // no longer touches the DOI badge, which follows the workflows only.
   const handleSetMilestone = useCallback(
     async (
       stageKey: string,
@@ -194,9 +163,6 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
     ) => {
       if (!editable) return;
 
-      const stage = localStages.find((s) => s.stage_key === stageKey);
-      const badgeColor = milestoneToBadgeColor(type, stage);
-
       // Optimistic update
       setLocalStages((prev) =>
         prev.map((s) =>
@@ -204,7 +170,6 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
             ? s
             : {
                 ...s,
-                badge_color: badgeColor,
                 workflows: s.workflows.map((wf) =>
                   wf.workflow_seq !== workflowSeq
                     ? wf
@@ -215,28 +180,19 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
       );
 
       try {
-        // Save milestone_type on workflow (Gantt triangle)
         await doiService.setMilestone(
           Number(project.apiId),
           stageKey,
           workflowSeq,
           type,
         );
-
-        // Save badge_color on stage (dashboard DOI tick)
-        await doiService.setBadgeColor(
-          Number(project.apiId),
-          stageKey,
-          badgeColor,
-        );
-
         await syncRefresh();
       } catch (e) {
         console.error("Milestone set failed", e);
         await syncRefresh();
       }
     },
-    [editable, localStages, project.apiId, syncRefresh],
+    [editable, project.apiId, syncRefresh],
   );
 
   // ── Gantt STATUS circle set → sync back to the dashboard ─────────────────
@@ -247,10 +203,10 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
   //   2. tick_color   (the dashboard workflow tick circle)
   //   3. is_completed (the DOI page checkbox) — green ticks, blank unticks,
   //      amber/red leave it alone
-  // and then badge_color on the stage (the DOI-1 … DOI-5 circle on the
-  // dashboard), rolled up from the STATUS of every row in the stage: any red →
-  // red, any amber → amber, all green → green, all cleared → cleared. This is
-  // the mirror of the dashboard → Gantt direction.
+  // The server then derives badge_color on the stage (the DOI-1 … DOI-5 circle
+  // on the dashboard: green once every workflow is ticked and green) and the
+  // Gantt "milestone completed" markers; the badge is shown optimistically
+  // with the same rule and both are picked up by the refresh.
   //
   // A row can cover several workflows (DOI-1/2/3 are one row for the whole
   // stage, DOI-4 groups 4+5 and 6+7). This used to write only the row's first
@@ -272,25 +228,13 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
               ...(complete === null ? {} : { is_completed: complete }),
             };
 
-      // Roll the stage's Gantt rows up into the DOI status
-      const stage = localStages.find((s) => s.stage_key === stageKey);
-      const newBadgeColor = deriveBadgeFromRagStatus(
-        (stage?.workflows ?? []).map(applyRag),
-      );
-      const badgeChanged =
-        newBadgeColor !== ((stage?.badge_color as RagValue) ?? null);
-
       // Optimistic update — rag_status, tick_color and the DOI badge
       setLocalStages((prev) =>
-        prev.map((s) =>
-          s.stage_key !== stageKey
-            ? s
-            : {
-                ...s,
-                ...(badgeChanged ? { badge_color: newBadgeColor } : {}),
-                workflows: s.workflows.map(applyRag),
-              },
-        ),
+        prev.map((s) => {
+          if (s.stage_key !== stageKey) return s;
+          const workflows = s.workflows.map(applyRag);
+          return { ...s, workflows, badge_color: deriveStageBadge(workflows) };
+        }),
       );
 
       try {
@@ -327,25 +271,14 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
           }
         }
 
-        // Save the rolled-up DOI status (dashboard DOI-1 … DOI-5 circle).
-        // No rag cascade here — it would overwrite the very rows we derived
-        // this colour from.
-        if (badgeChanged) {
-          await doiService.setBadgeColor(
-            Number(project.apiId),
-            stageKey,
-            newBadgeColor,
-            false,
-          );
-        }
-
+        // Badge and milestones are server-derived; the refresh picks them up.
         await syncRefresh();
       } catch (e) {
         console.error("RAG status set failed", e);
         await syncRefresh();
       }
     },
-    [editable, localStages, project.apiId, syncRefresh],
+    [editable, project.apiId, syncRefresh],
   );
 
   return (

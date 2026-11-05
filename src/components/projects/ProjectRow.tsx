@@ -53,6 +53,7 @@ interface ProjectRowProps {
     wpId: number,
   ) => RagValue;
   getDoiBadgeColor: (projectId: string, stageKey: string) => RagValue;
+  getDoiInProgress: (projectId: string, fallback: number) => number;
   getTransitionRagStatus: (projectId: string) => RagValue;
   onToggleWorkPackage: (
     projectId: string,
@@ -104,6 +105,7 @@ export function ProjectRow({
   getWorkflowDates,
   getWorkflowTickColor,
   getDoiBadgeColor,
+  getDoiInProgress,
   getTransitionRagStatus,
   onToggleWorkPackage,
   onWorkflowDatesUpdated,
@@ -111,7 +113,7 @@ export function ProjectRow({
   onSetDoiBadgeColor,
   onSetTransitionRag,
 }: ProjectRowProps) {
-  const plannedEnd = project.plannedEnd;
+  const goLivePlanned = project.goLivePlanned;
   const ragStatus = getTransitionRagStatus(project.id);
   const isCancelled = project.overallStatus === "Cancelled";
   const isOnHold = project.overallStatus === "Hold";
@@ -243,6 +245,12 @@ export function ProjectRow({
         className={TD_CTR}
         isViewer={!canUpdate}
       />
+      <ClickCell
+        value={formatDate(project.goLivePlanned) ?? "—"}
+        projectId={project.id}
+        className={TD_CTR}
+        isViewer={!canUpdate}
+      />
       {/* ─────────────────────────────────────────────────────────── */}
 
       {/* ── DOI columns ── */}
@@ -306,14 +314,6 @@ export function ProjectRow({
                           activeStage.key,
                           wp.id,
                         )}
-                        hasDates={(() => {
-                          const d = getWorkflowDates(
-                            project.id,
-                            activeStage.key,
-                            wp.id,
-                          );
-                          return !!d.startDate && !!d.endDate;
-                        })()}
                         tickColor={getWorkflowTickColor(
                           project.id,
                           activeStage.key,
@@ -349,10 +349,9 @@ export function ProjectRow({
                 stageWorkflows.every((wf) =>
                   isWorkPackageChecked(project.id, stage.key, wf.id),
                 );
-              if (!allTicked) return null;
               return (
                 <DoiBadgeCell
-                  checked={true}
+                  checked={allTicked}
                   badgeColor={getDoiBadgeColor(project.id, stage.key)}
                   editable={!isViewer && canUpdate}
                   onSetColor={(color) =>
@@ -365,11 +364,16 @@ export function ProjectRow({
         ];
       })}
 
+      {/* DOI in Progress */}
+      <td className={`${TD_CTR} whitespace-nowrap font-semibold`}>
+        DOI-{getDoiInProgress(project.id, project.currentDOI)}
+      </td>
+
       {/* Status dot */}
       <td className="border-r border-border px-3 py-3.5 text-center align-middle">
         <StatusDot
           status={project.overallStatus}
-          plannedEnd={plannedEnd}
+          goLivePlanned={goLivePlanned}
           ragStatus={ragStatus}
           editable={!isViewer && canUpdate}
           onSetRag={(color, newStatus) =>

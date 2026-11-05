@@ -22,9 +22,9 @@ export type EditableField =
   | "requiredFTE"
   | "capacityType"
   | "plannedStart"
-  // Was "hypercareEnd", which mapped to planned_end_date — the label and the
+  // Was "hypercareEnd", which mapped to go_live_planned_date — the label and the
   // column it wrote to did not agree.
-  | "plannedEnd";
+  | "goLivePlanned";
 
 export type EditState = {
   projectId: string;

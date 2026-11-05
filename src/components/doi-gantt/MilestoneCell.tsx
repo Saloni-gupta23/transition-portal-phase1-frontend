@@ -12,37 +12,34 @@ import {
 interface MilestoneCellProps {
   milestoneType: MilestoneType;
   stageKey: string;
+  /** DOI-5 and DOI-4's last work package — the only rows offering Go Live. */
+  allowGoLive: boolean;
   onSet?: (type: MilestoneType) => void;
   editable: boolean;
 }
 
+// "Milestone completed" is set automatically once all of a row's workflows are
+// ticked and green (backend utils/doiStatus.js); these cells also let it be
+// set by hand, and Go Live on the rows that allow it.
 export function MilestoneCell({
   milestoneType,
   stageKey,
+  allowGoLive,
   onSet,
   editable,
 }: MilestoneCellProps) {
-  if (stageKey === "monitoring") {
+  if (allowGoLive) {
     return (
-      <MonitoringCell
+      <GoLiveMilestoneCell
         milestoneType={milestoneType}
+        withMonitoring={stageKey === "monitoring"}
         onSet={onSet}
         editable={editable}
       />
     );
   }
 
-  if (stageKey === "execution") {
-    return (
-      <ExecutionMilestoneCell
-        milestoneType={milestoneType}
-        onSet={onSet}
-        editable={editable}
-      />
-    );
-  }
-
-  // DOI-1, 2, 3 — simple teal milestone toggle
+  // DOI-1, 2, 3 and DOI-4 rows before the last — simple teal milestone toggle
   return (
     <SimpleMilestoneCell
       milestoneType={milestoneType}
@@ -52,36 +49,7 @@ export function MilestoneCell({
   );
 }
 
-// ── DOI-5 monitoring cell ─────────────────────────────────────────────────────
-
-function MonitoringCell({
-  milestoneType,
-  onSet,
-  editable,
-}: Pick<MilestoneCellProps, "milestoneType" | "onSet" | "editable">) {
-  const isActive = milestoneType === "monitoring";
-
-  return (
-    <div className="flex items-center justify-center w-full">
-      {editable ? (
-        <button
-          type="button"
-          title={isActive ? "Clear monitoring" : "Set monitoring"}
-          onClick={() => onSet?.(isActive ? null : "monitoring")}
-          className="flex items-center justify-center rounded p-0.5 transition-colors hover:bg-muted"
-        >
-          <MonitoringArrow active={isActive} />
-        </button>
-      ) : isActive ? (
-        <MonitoringArrow active />
-      ) : (
-        <span className="text-muted-foreground/30 text-[10px]">—</span>
-      )}
-    </div>
-  );
-}
-
-// ── DOI-1, 2, 3 simple teal milestone toggle ──────────────────────────────────
+// ── Simple teal milestone toggle ──────────────────────────────────────────────
 
 function SimpleMilestoneCell({
   milestoneType,
@@ -114,13 +82,16 @@ function SimpleMilestoneCell({
   );
 }
 
-// ── DOI-4 execution cell with popup ──────────────────────────────────────────
+// ── DOI-4 last work package / DOI-5: Milestone or Go Live popup ──────────────
 
-function ExecutionMilestoneCell({
+function GoLiveMilestoneCell({
   milestoneType,
+  withMonitoring,
   onSet,
   editable,
-}: Pick<MilestoneCellProps, "milestoneType" | "onSet" | "editable">) {
+}: Pick<MilestoneCellProps, "milestoneType" | "onSet" | "editable"> & {
+  withMonitoring: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -134,7 +105,7 @@ function ExecutionMilestoneCell({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const handleSelect = (type: "milestone" | "golive" | null) => {
+  const handleSelect = (type: MilestoneType) => {
     onSet?.(type);
     setOpen(false);
   };
@@ -144,6 +115,8 @@ function ExecutionMilestoneCell({
       <TriangleIcon color={MILESTONE_TEAL} title="Milestone Completed" />
     ) : milestoneType === "golive" ? (
       <TriangleIcon color={GOLIVE_BLACK} title="Go Live" />
+    ) : milestoneType === "monitoring" ? (
+      <MonitoringArrow active />
     ) : (
       <CheckboxEmpty />
     );
@@ -164,7 +137,11 @@ function ExecutionMilestoneCell({
       )}
 
       {open && (
-        <MilestonePopup milestoneType={milestoneType} onSelect={handleSelect} />
+        <MilestonePopup
+          milestoneType={milestoneType}
+          withMonitoring={withMonitoring}
+          onSelect={handleSelect}
+        />
       )}
     </div>
   );
@@ -174,10 +151,12 @@ function ExecutionMilestoneCell({
 
 function MilestonePopup({
   milestoneType,
+  withMonitoring,
   onSelect,
 }: {
   milestoneType: MilestoneType;
-  onSelect: (type: "milestone" | "golive" | null) => void;
+  withMonitoring: boolean;
+  onSelect: (type: MilestoneType) => void;
 }) {
   return (
     <div
@@ -203,6 +182,16 @@ function MilestonePopup({
         <TriangleIcon color={GOLIVE_BLACK} title="" />
         <span>Go Live</span>
       </button>
+      {withMonitoring && (
+        <button
+          type="button"
+          onClick={() => onSelect("monitoring")}
+          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium hover:bg-muted transition-colors text-left"
+        >
+          <MonitoringArrow active />
+          <span>Monitoring</span>
+        </button>
+      )}
       {milestoneType && (
         <button
           type="button"

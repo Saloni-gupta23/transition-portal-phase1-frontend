@@ -105,6 +105,7 @@ export const DOI_STAGES: DOIStage[] = [
         id: 6,
         label: "Release of recruitment is completed (by Global TSSC Head).",
       },
+      { id: 7, label: "Job description available." },
     ],
     nextStage: "execution",
     prevStage: "budget",

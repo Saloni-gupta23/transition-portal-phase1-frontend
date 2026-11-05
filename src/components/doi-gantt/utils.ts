@@ -189,6 +189,7 @@ export function buildGanttRows(
       label: string,
       workflows: ApiDOIWorkflow[],
       striped = false,
+      allowGoLive = false,
     ): GanttRow => {
       const anyDated = workflows.some((wf) => wf.start_date);
       const bar = barFromWorkflows(workflows) ?? stageBar ?? null;
@@ -210,6 +211,7 @@ export function buildGanttRows(
         barEndDate,
         ragStatus,
         milestoneType,
+        allowGoLive,
         onSetMilestone: onSetMilestone
           ? (type) => onSetMilestone(apiStage.stage_key, firstWfSeq, type)
           : undefined,
@@ -225,15 +227,22 @@ export function buildGanttRows(
         makeRow(stageDef.subtitle || stageDef.title, apiStage.workflows),
       );
     } else if (apiStage.stage_key === "execution") {
-      for (const group of EXECUTION_GANTT_ROWS) {
+      EXECUTION_GANTT_ROWS.forEach((group, i) => {
         const grouped = apiStage.workflows.filter((wf) =>
           group.seqs.includes(wf.workflow_seq),
         );
-        rows.push(makeRow(group.label, grouped, group.striped));
-      }
+        // Go Live only on the last work package (backend utils/doiStatus.js).
+        const isLast = i === EXECUTION_GANTT_ROWS.length - 1;
+        rows.push(makeRow(group.label, grouped, group.striped, isLast));
+      });
     } else if (apiStage.stage_key === "monitoring") {
       rows.push(
-        makeRow("Tracking service effectivity improvement", apiStage.workflows),
+        makeRow(
+          "Tracking service effectivity improvement",
+          apiStage.workflows,
+          false,
+          true,
+        ),
       );
     }
   }

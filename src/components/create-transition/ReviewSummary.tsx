@@ -4,7 +4,7 @@ import { DOI_STAGES, STAGE_SOFT_COLORS, STAGE_GRADIENT } from "@/data/doiData";
 import { getStagePageData } from "@/data/doiStageData";
 import type { NewTransitionForm } from "@/routes/_app.projects.new";
 import type { DropdownOptions, ApiUser } from "@/services/transitionService";
-import { cn } from "@/lib/utils";
+import { cn, responsibleSscLabel } from "@/lib/utils";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { formatDMY } from "@/lib/dateFormat";
 
@@ -54,7 +54,7 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
   const sscUserName = form.responsibleSSCUserId
     ? (users.find((u) => u.id === Number(form.responsibleSSCUserId))
         ?.full_name ?? "—")
-    : "—";
+    : form.responsibleSSCName || "—";
 
   return (
     <div className="space-y-4">
@@ -87,12 +87,12 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
         <Row label="Capacity Type" value={form.capacityType} />
         <Row label="Required FTE" value={form.requiredFTE} />
         <Row label="Planned Start" value={form.plannedStart} />
-        <Row label="Planned End" value={form.plannedEnd} />
+        <Row label="Go live Planned date" value={form.goLivePlanned} />
         <Row label="Overall Status" value={form.overallStatus} />
       </SectionCard>
 
       <SectionCard title="Team">
-        <Row label="Responsible SSC" value={sscUserName} />
+        <Row label={responsibleSscLabel(form.sscType)} value={sscUserName} />
         <Row label="Responsible HQ" value={form.responsibleHQ} />
       </SectionCard>
 

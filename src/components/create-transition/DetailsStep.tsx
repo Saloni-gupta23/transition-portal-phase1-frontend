@@ -11,6 +11,7 @@ import {
 } from "@/lib/serviceAreaOptions";
 import type { NewTransitionForm } from "./types";
 import { DateInput } from "@/components/DateInput";
+import { responsibleSscLabel } from "@/lib/utils";
 
 const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none " +
@@ -68,6 +69,12 @@ export interface DetailsStepErrors {
   responsibleHQ?: string;
 }
 
+/** required_fte is DECIMAL(4,2) and summed as a number, so words can't go in. */
+function isValidFte(value: string) {
+  const fte = Number(value);
+  return Number.isFinite(fte) && fte >= 0 && fte <= 99.99;
+}
+
 export function validateDetailsStep(
   form: NewTransitionForm,
 ): DetailsStepErrors {
@@ -75,16 +82,12 @@ export function validateDetailsStep(
   if (!form.sscType) errors.sscType = "Function is required.";
   if (!form.capacityType) errors.capacityType = "Capacity type is required.";
   if (!form.requiredFTE) errors.requiredFTE = "Required FTE is required.";
+  else if (!isValidFte(form.requiredFTE))
+    errors.requiredFTE = "Required FTE must be a number from 0 to 99.99.";
   if (!form.overallStatus) errors.overallStatus = "Overall status is required.";
-  // Must be a real user id, not just a name.
-  //
-  // `responsible_tssc_user_id` is a foreign key to users — there is no column
-  // for a free-text owner. Accepting `responsibleSSCName` on its own let a
-  // typed-in name pass validation and then be dropped from the payload, so the
-  // form reported success and saved a transition with no owner at all.
-  if (!form.responsibleSSCUserId)
-    errors.responsibleSSC =
-      "Select a responsible SSC India owner from the list.";
+  // A listed user, or a typed-in name saved as `responsible_ssc_name`.
+  if (!form.responsibleSSCUserId && !form.responsibleSSCName?.trim())
+    errors.responsibleSSC = "Select or enter a responsible SSC owner.";
   if (!form.responsibleHQ?.trim())
     errors.responsibleHQ = "Responsible HQ is required.";
   return errors;
@@ -152,6 +155,7 @@ export function DetailsStep({
               }}
               options={options?.sscTypes ?? []}
               placeholder="Select function"
+              allowOther
             />
             <FieldError message={errors.sscType} />
           </div>
@@ -224,6 +228,7 @@ export function DetailsStep({
               onChange={(v) => set("requiredFTE", v)}
               options={["0.5", "1"]}
               placeholder="Select FTE"
+              allowOther
             />
             <FieldError message={errors.requiredFTE} />
           </div>
@@ -235,20 +240,20 @@ export function DetailsStep({
               onKeyDown={blockKeyboard}
               onChange={(e) => {
                 set("plannedStart", e.target.value);
-                if (form.plannedEnd && e.target.value > form.plannedEnd) {
-                  set("plannedEnd", "");
+                if (form.goLivePlanned && e.target.value > form.goLivePlanned) {
+                  set("goLivePlanned", "");
                 }
               }}
             />
           </div>
           <div>
-            <Label>Planned End Date</Label>
+            <Label>Go live Planned date</Label>
             <DateInput
               className={INPUT}
-              value={form.plannedEnd}
+              value={form.goLivePlanned}
               min={form.plannedStart || undefined}
               onKeyDown={blockKeyboard}
-              onChange={(e) => set("plannedEnd", e.target.value)}
+              onChange={(e) => set("goLivePlanned", e.target.value)}
             />
           </div>
           <div>
@@ -263,6 +268,7 @@ export function DetailsStep({
                 options?.creatableStatuses ?? options?.overallStatuses ?? []
               }
               placeholder="Select status"
+              allowOther
             />
             <FieldError message={errors.overallStatus} />
           </div>
@@ -274,7 +280,7 @@ export function DetailsStep({
         <SectionTitle>Team Assignment</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label required>Responsible SSC India</Label>
+            <Label required>{responsibleSscLabel(form.sscType)}</Label>
             <CustomSelect
               value={
                 form.responsibleSSCUserId
@@ -295,6 +301,7 @@ export function DetailsStep({
               }}
               options={users.map((u) => u.full_name)}
               placeholder="Select member"
+              allowOther
               searchable
             />
             <FieldError message={errors.responsibleSSC} />

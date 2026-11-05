@@ -121,6 +121,7 @@ function ProjectsPage() {
     getWorkflowDates,
     getWorkflowTickColor,
     getDoiBadgeColor,
+    getDoiInProgress,
     toggleWorkPackage,
     handleWorkflowDatesUpdated,
     setWorkflowTickColor,
@@ -270,6 +271,7 @@ function ProjectsPage() {
           lockedSSC={lockedSSC}
           projects={projects}
           doiStagesCache={doiStagesCache}
+          onImported={reload}
         />
         {loading ? (
           <div className="flex items-center justify-center py-24">
@@ -281,7 +283,8 @@ function ProjectsPage() {
             <p className="mt-1 text-xs">Try a different search or filter.</p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-b-[24px]">
+          // overflow-clip, not hidden: hidden would stop StickyScrollX pinning.
+          <div className="overflow-clip rounded-b-[24px]">
             <ProjectsTable
               projects={projects}
               expandedStage={expandedStage}
@@ -301,6 +304,7 @@ function ProjectsPage() {
               getWorkflowDates={getWorkflowDates}
               getWorkflowTickColor={getWorkflowTickColor}
               getDoiBadgeColor={getDoiBadgeColor}
+              getDoiInProgress={getDoiInProgress}
               getTransitionRagStatus={getTransitionRagStatus}
               onToggleWorkPackage={toggleWorkPackage}
               onWorkflowDatesUpdated={handleWorkflowDatesUpdated}

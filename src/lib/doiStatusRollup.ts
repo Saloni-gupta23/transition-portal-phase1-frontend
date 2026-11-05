@@ -1,11 +1,10 @@
 // lib/doiStatusRollup.ts
 //
-// Shared rules for rolling a set of RAG values up into a single DOI status
-// (doi_stages.badge_color). Used in both sync directions so the dashboard and
-// the Gantt chart can never disagree about what a mixed stage should show:
-//
-//   dashboard workflow ticks → DOI badge   (rolls up tick_color)
-//   Gantt STATUS circles     → DOI badge   (rolls up rag_status)
+// Shared rules for rolling RAG values up. The DOI badge (doi_stages.badge_color)
+// and Gantt milestones are derived server-side after every workflow change
+// (backend utils/doiStatus.js); deriveStageBadge mirrors that rule for
+// optimistic display. rollupRagValues still drives a multi-workflow Gantt
+// row's STATUS circle and DOI-4 row groups.
 
 import type { ApiDOIStage } from "@/services/doiService";
 
@@ -50,6 +49,38 @@ export function completionForColor(color: RagValue): boolean | null {
   if (color === "green") return true;
   if (color === null) return false;
   return null;
+}
+
+type Workflow = ApiDOIStage["workflows"][number];
+
+/** Ticked AND green — what counts towards a DOI / Gantt milestone. */
+export function isWorkflowAchieved(wf: Workflow): boolean {
+  return Boolean(wf.is_completed) && wf.tick_color === "green";
+}
+
+/**
+ * The DOI-1 … DOI-5 badge: green only once every workflow of the stage is
+ * ticked and green; otherwise red if any is red, amber if any is amber, else
+ * blank. The server derives the stored badge with the same rule
+ * (backend utils/doiStatus.js); this is for optimistic display.
+ */
+export function deriveStageBadge(workflows: Workflow[]): RagValue {
+  if (workflows.length && workflows.every(isWorkflowAchieved)) return "green";
+  if (workflows.some((w) => w.tick_color === "red")) return "red";
+  if (workflows.some((w) => w.tick_color === "amber")) return "amber";
+  return null;
+}
+
+/**
+ * DOI in Progress: the first stage with an unticked workflow, or the last stage
+ * once everything is ticked. The server stores the same thing in
+ * transitions.current_doi (backend utils/doiStatus.js); this keeps the
+ * dashboard live as ticks change without reloading the transition list.
+ */
+export function deriveDoiInProgress(stages: ApiDOIStage[]): number {
+  const ordered = [...stages].sort((a, b) => a.stage_no - b.stage_no);
+  const open = ordered.find((s) => s.workflows.some((w) => !w.is_completed));
+  return open?.stage_no ?? ordered[ordered.length - 1]?.stage_no ?? 1;
 }
 
 /**

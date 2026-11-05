@@ -1,7 +1,13 @@
 // routes/_app.projects.$id_.update.tsx
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Loader2, AlertCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Loader2,
+  AlertCircle,
+  GanttChartSquare,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, CardHeader } from "@/components/ui-kit";
 import {
@@ -11,6 +17,7 @@ import {
 import { CustomSelect } from "@/components/CustomSelect";
 import { JobPositionInput } from "@/components/projects/JobPositionInput";
 import { useUpdateTransition } from "@/components/update-transition/useUpdateTransition";
+import { GanttPreviewDialog } from "@/components/update-transition/GanttPreviewDialog";
 import {
   getServiceAreaOptions,
   getVerticalOptions,
@@ -23,6 +30,7 @@ import {
 import type { NewTransitionForm } from "@/components/create-transition/types";
 import { canUpdateTransition, useAuth } from "@/lib/auth";
 import { DateInput } from "@/components/DateInput";
+import { responsibleSscLabel } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$id_/update")({
   component: UpdateTransitionPage,
@@ -111,6 +119,7 @@ function UpdateTransitionPage() {
   // DOI date ranges the API would reject. The planner lists them inline; this
   // copy is what blocks the Update button.
   const [doiDateErrors, setDoiDateErrors] = useState<DOIDateError[]>([]);
+  const [ganttOpen, setGanttOpen] = useState(false);
 
   const ssc = form.sscType as "TSSC" | "CSSC" | "ITSSC" | "";
 
@@ -177,18 +186,29 @@ function UpdateTransitionPage() {
           <ArrowLeft className="h-4 w-4" />
           Back to Dashboard
         </Link>
-        <Button onClick={handleSubmit} disabled={submitting}>
-          {submitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Updating…
-            </>
-          ) : (
-            <>
-              <Check className="h-4 w-4" /> Update
-            </>
-          )}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setGanttOpen(true)}>
+            <GanttChartSquare className="h-4 w-4" /> View Gantt chart
+          </Button>
+          <Button onClick={handleSubmit} disabled={submitting}>
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" /> Updating…
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4" /> Update
+              </>
+            )}
+          </Button>
+        </div>
       </div>
+
+      <GanttPreviewDialog
+        transitionId={id}
+        open={ganttOpen}
+        onOpenChange={setGanttOpen}
+      />
 
       {/* Validation banner */}
       {hasErrors && (
@@ -244,6 +264,7 @@ function UpdateTransitionPage() {
               }}
               options={options?.sscTypes ?? []}
               placeholder="Select function"
+              allowOther
             />
             <FieldError message={errors.sscType} />
           </div>
@@ -316,6 +337,7 @@ function UpdateTransitionPage() {
               onChange={(v) => set("requiredFTE", v)}
               options={["0.5", "1"]}
               placeholder="Select FTE"
+              allowOther
             />
             <FieldError message={errors.requiredFTE} />
           </div>
@@ -327,19 +349,19 @@ function UpdateTransitionPage() {
               onKeyDown={blockKeyboard}
               onChange={(e) => {
                 set("plannedStart", e.target.value);
-                if (form.plannedEnd && e.target.value > form.plannedEnd)
-                  set("plannedEnd", "");
+                if (form.goLivePlanned && e.target.value > form.goLivePlanned)
+                  set("goLivePlanned", "");
               }}
             />
           </div>
           <div>
-            <Label>Planned End Date</Label>
+            <Label>Go live Planned date</Label>
             <DateInput
               className={INPUT}
-              value={form.plannedEnd}
+              value={form.goLivePlanned}
               min={form.plannedStart || undefined}
               onKeyDown={blockKeyboard}
-              onChange={(e) => set("plannedEnd", e.target.value)}
+              onChange={(e) => set("goLivePlanned", e.target.value)}
             />
           </div>
           <div>
@@ -349,8 +371,18 @@ function UpdateTransitionPage() {
               onChange={(v) => set("overallStatus", v)}
               options={options?.overallStatuses ?? []}
               placeholder="Select status"
+              allowOther
             />
             <FieldError message={errors.overallStatus} />
+          </div>
+          <div>
+            <Label>Go-live Actual Date</Label>
+            <DateInput
+              className={INPUT}
+              value={form.goLiveActualDate}
+              onKeyDown={blockKeyboard}
+              onChange={(e) => set("goLiveActualDate", e.target.value)}
+            />
           </div>
           {showHiringFields && (
             <>
@@ -379,6 +411,7 @@ function UpdateTransitionPage() {
                   onChange={(v) => set("agreementDateToHireByHQ", v)}
                   options={YES_NO_OPTIONS}
                   placeholder="Select"
+                  allowOther
                 />
               </div>
               <div>
@@ -407,6 +440,7 @@ function UpdateTransitionPage() {
                   onChange={(v) => set("hiringInlineWithHQRequirement", v)}
                   options={YES_NO_OPTIONS}
                   placeholder="Select"
+                  allowOther
                 />
               </div>
             </>
@@ -419,7 +453,7 @@ function UpdateTransitionPage() {
         <CardHeader title="Team Assignment" />
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <div>
-            <Label required>Responsible SSC India</Label>
+            <Label required>{responsibleSscLabel(form.sscType)}</Label>
             <CustomSelect
               value={
                 form.responsibleSSCUserId
@@ -440,6 +474,7 @@ function UpdateTransitionPage() {
               }}
               options={users.map((u) => u.full_name)}
               placeholder="Select member"
+              allowOther
               searchable
             />
             <FieldError message={errors.responsibleSSC} />
@@ -469,7 +504,7 @@ function UpdateTransitionPage() {
             plan={form.doiPlan}
             onChange={(plan) => set("doiPlan", plan)}
             projectStart={form.plannedStart}
-            projectEnd={form.plannedEnd}
+            projectGoLive={form.goLivePlanned}
             showStatus
             onDateErrorsChange={setDoiDateErrors}
           />

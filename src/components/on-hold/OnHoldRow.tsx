@@ -119,7 +119,7 @@ export function OnHoldRow({
         editable={canEdit}
       />
       <Cell
-        value={formatDate(t.planned_end_date)}
+        value={formatDate(t.go_live_planned_date)}
         id={id}
         center
         editable={canEdit}
@@ -144,6 +144,11 @@ export function OnHoldRow({
           </td>
         );
       })}
+
+      {/* DOI in Progress */}
+      <td className={`${TD_CTR} whitespace-nowrap font-semibold`}>
+        DOI-{currentDOI}
+      </td>
 
       {/* Status — always yellow circle for on-hold */}
       <td className={TD_CTR}>

@@ -1,6 +1,7 @@
 // components/project-detail/ProjectInfoGrid.tsx
 import { Link } from "@tanstack/react-router";
 import { Card } from "@/components/ui-kit";
+import { responsibleSscLabel } from "@/lib/utils";
 import type { ApiTransition } from "@/services/transitionService";
 import { fmtDate } from "./utils";
 
@@ -17,7 +18,7 @@ interface ProjectInfoGridProps {
     requiredFTE: number;
     capacityType: string;
     plannedStart: string;
-    plannedEnd: string;
+    goLivePlanned: string;
     overallStatus: string;
   };
 }
@@ -31,11 +32,13 @@ export function ProjectInfoGrid({
 
   const fields: [string, string][] = [
     ["Transition Code", transition.transition_code ?? "—"],
+    ["Ref ID", transition.ref_id ?? "—"],
+    ["Uniq ID", transition.uniq_id ?? "—"],
     ["Unit", project.unit],
     ["Vertical", project.vertical],
     ["Service Area", project.serviceArea],
     ["Job Position", project.jobPosition],
-    ["Responsible SSC", project.responsibleSSC],
+    [responsibleSscLabel(transition.ssc_type), project.responsibleSSC],
     ["Responsible HQ", project.responsibleHQ],
     ["Required FTE", String(project.requiredFTE || "—")],
     ["New Capacity / Relocation from HQ", project.capacityType],
@@ -55,7 +58,10 @@ export function ProjectInfoGrid({
       "Hiring Inline with HQ Req.",
       transition.hiring_inline_with_hq_requirement ?? "—",
     ],
+    ["Go-live Actual Date", fmtDate(transition.go_live_actual_date)],
     ["Status", project.overallStatus],
+    ["Re", transition.re ?? "—"],
+    ["Year", transition.transition_year ?? "—"],
   ];
 
   return (
@@ -64,9 +70,11 @@ export function ProjectInfoGrid({
         <div
           className="grid gap-px bg-border"
           style={{
-            // 17 columns — one per field, all on a single scrollable row
+            // 22 columns — one per field, all on a single scrollable row
             gridTemplateColumns: [
               "120px", // Transition Code
+              "120px", // Ref ID
+              "120px", // Uniq ID
               "110px", // Unit
               "130px", // Vertical
               "180px", // Service Area
@@ -82,7 +90,10 @@ export function ProjectInfoGrid({
               "140px", // FTE Joining Date
               "150px", // Candidate Name
               "170px", // Hiring Inline with HQ Req.
+              "160px", // Go-live Actual Date
               "130px", // Status
+              "130px", // Re
+              "100px", // Year
             ].join(" "),
             minWidth: "max-content",
           }}

@@ -2,6 +2,7 @@
 import { DOI_STAGES } from "@/data/doiData";
 import type { ApiTransition } from "@/services/transitionService";
 import { CancelledRow } from "./CancelledRow";
+import { StickyScrollX } from "@/components/StickyScrollX";
 
 const TH =
   "border-r border-white/10 px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-[0.06em] whitespace-nowrap";
@@ -30,7 +31,7 @@ export function CancelledTable({
   onArchive,
 }: CancelledTableProps) {
   return (
-    <div className="overflow-x-auto">
+    <StickyScrollX>
       <table
         className="w-full border-collapse"
         style={{
@@ -52,12 +53,13 @@ export function CancelledTable({
             <th className={`${TH_CTR} w-[48px]`}>FTE</th>
             <th className={`${TH}    w-[100px]`}>Capacity</th>
             <th className={`${TH_CTR} w-[84px]`}>Start</th>
-            <th className={`${TH_CTR} w-[84px]`}>End</th>
+            <th className={`${TH_CTR} w-[140px]`}>Go live Planned date</th>
             {DOI_STAGES.map((s) => (
               <th key={s.key} className={`${TH_CTR} w-[76px]`}>
                 DOI-{s.stage}
               </th>
             ))}
+            <th className={`${TH_CTR} w-[100px]`}>DOI in Progress</th>
             <th className={`${TH_CTR} w-[80px]`}>Status</th>
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
             {canActivate && <th className={`${TH_CTR} w-[90px]`}>Activate</th>}
@@ -85,6 +87,6 @@ export function CancelledTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </StickyScrollX>
   );
 }

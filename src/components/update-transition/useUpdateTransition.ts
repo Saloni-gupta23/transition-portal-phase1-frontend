@@ -116,7 +116,7 @@ export function useUpdateTransition(transitionId: string) {
               : "",
           capacityType: transition.capacity_type ?? "",
           plannedStart: fmtDate(transition.planned_start_date),
-          plannedEnd: fmtDate(transition.planned_end_date),
+          goLivePlanned: fmtDate(transition.go_live_planned_date),
           overallStatus: transition.overall_status ?? "",
           fteReleaseDate: fmtDate(transition.fte_release_date),
           startDateAsPerRelease: fmtDate(transition.start_date_as_per_release),
@@ -130,8 +130,9 @@ export function useUpdateTransition(transitionId: string) {
             transition.responsible_tssc_user_id != null
               ? String(transition.responsible_tssc_user_id)
               : "",
-          responsibleSSCName: sscUser?.full_name ?? "",
+          responsibleSSCName: sscUser?.full_name ?? transition.owner_name ?? "",
           responsibleHQ: transition.responsible_hq_name ?? "",
+          goLiveActualDate: fmtDate(transition.go_live_actual_date),
           doiPlan,
         });
       } catch (e) {
@@ -168,7 +169,7 @@ export function useUpdateTransition(transitionId: string) {
           form.requiredFTE.trim() !== "" ? Number(form.requiredFTE) : null,
         capacity_type: orNull(form.capacityType),
         planned_start_date: orNull(form.plannedStart),
-        planned_end_date: orNull(form.plannedEnd),
+        go_live_planned_date: orNull(form.goLivePlanned),
         overall_status: form.overallStatus || undefined,
         fte_release_date: orNull(form.fteReleaseDate),
         start_date_as_per_release: orNull(form.startDateAsPerRelease),
@@ -181,7 +182,12 @@ export function useUpdateTransition(transitionId: string) {
         responsible_tssc_user_id: form.responsibleSSCUserId
           ? Number(form.responsibleSSCUserId)
           : null,
+        // A chosen user replaces any typed or imported name.
+        responsible_ssc_name: form.responsibleSSCUserId
+          ? null
+          : orNull(form.responsibleSSCName),
         responsible_hq_name: orNull(form.responsibleHQ),
+        go_live_actual_date: orNull(form.goLiveActualDate),
       });
 
       // Update DOI stages + workflows

@@ -18,6 +18,7 @@ import type { ApiDOIStage } from "@/services/doiService";
 import { transitionService } from "@/services/transitionService";
 import { buildWorkbook } from "@/components/ExportButton";
 import { GreenDOIPanel } from "@/components/projects/GreenDOIPanel";
+import { ImportButton } from "@/components/projects/ImportButton";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/data/mock";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
@@ -87,6 +88,8 @@ interface ProjectsToolbarProps {
   lockedSSC?: string | null;
   projects: Project[];
   doiStagesCache: Record<number, ApiDOIStage[]>;
+  /** Refetch after an Excel import adds transitions. */
+  onImported: () => void;
 }
 
 export function ProjectsToolbar({
@@ -101,6 +104,7 @@ export function ProjectsToolbar({
   lockedSSC,
   projects,
   doiStagesCache,
+  onImported,
 }: ProjectsToolbarProps) {
   const { user } = useAuth();
   const scopeFilter = visibleSSCFilter(user?.role);
@@ -390,6 +394,14 @@ export function ProjectsToolbar({
               </div>
             )}
           </div>
+
+          {/* Import — every role except stakeholders (backend enforces too) */}
+          {!isViewer && (
+            <ImportButton
+              lockedSSC={lockedSSC ?? null}
+              onImported={onImported}
+            />
+          )}
 
           {/* Export — single button with dropdown */}
           <div ref={exportRef} className="relative">

@@ -33,7 +33,6 @@ export function WorkflowRow({
   onEndChange,
   onToggle,
 }: WorkflowRowProps) {
-  const datesComplete = !!wfDates.startDate && !!wfDates.endDate;
   // The API rejects an inverted range with "end_date cannot be before
   // start_date", which used to surface only in the console. Flag it here, at
   // the field, the moment either date makes the range invalid.
@@ -106,15 +105,12 @@ export function WorkflowRow({
         <div className="flex items-center justify-center">
           <button
             type="button"
-            disabled={!datesComplete}
             onClick={onToggle}
             className={cn(
               "flex h-5 w-5 items-center justify-center rounded border-2 transition-all",
               checked
                 ? "border-rag-green bg-rag-green text-white"
-                : !datesComplete
-                  ? "border-border bg-card opacity-40 cursor-not-allowed"
-                  : "border-border bg-card hover:border-brand",
+                : "border-border bg-card hover:border-brand",
             )}
           >
             {checked && (

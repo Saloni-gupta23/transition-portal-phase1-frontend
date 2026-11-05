@@ -11,7 +11,7 @@ export interface NewTransitionForm {
   requiredFTE: string;
   capacityType: string;
   plannedStart: string;
-  plannedEnd: string;
+  goLivePlanned: string;
   overallStatus: string;
   fteReleaseDate: string;
   startDateAsPerRelease: string;
@@ -34,7 +34,7 @@ export const EMPTY_FORM: NewTransitionForm = {
   requiredFTE: "",
   capacityType: "",
   plannedStart: "",
-  plannedEnd: "",
+  goLivePlanned: "",
   overallStatus: "",
   fteReleaseDate: "",
   startDateAsPerRelease: "",

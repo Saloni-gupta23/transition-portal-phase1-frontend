@@ -160,6 +160,7 @@ export function GanttBodyRow({
         <MilestoneCell
           milestoneType={milestoneType}
           stageKey={stageDef.key}
+          allowGoLive={row.allowGoLive}
           onSet={row.onSetMilestone}
           editable={!!row.onSetMilestone}
         />

@@ -29,7 +29,7 @@ export function mapTransition(t: ApiTransition): Project {
     currentDOI: t.current_doi ?? 1,
     rag: (t.rag_status ?? "Green") as RAG,
     plannedStart: dateOnly(t.planned_start_date),
-    plannedEnd: dateOnly(t.planned_end_date),
+    goLivePlanned: dateOnly(t.go_live_planned_date),
     // ── Capacity / hiring fields ──────────────────────────────────────────
     fteReleaseDate: dateOnly(t.fte_release_date),
     startDateAsPerRelease: dateOnly(t.start_date_as_per_release),

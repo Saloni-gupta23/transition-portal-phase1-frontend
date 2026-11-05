@@ -28,12 +28,9 @@ export function buildInitialDraft(
   };
 }
 
-/**
- * Stage is "complete" when every workflow has:
- *   start_date + end_date + is_completed = true
- */
+/** Stage is "complete" when every workflow is ticked; dates are optional. */
 export function isDraftComplete(draft: StageDraft): boolean {
   const wfs = Object.values(draft.workflows);
   if (wfs.length === 0) return false;
-  return wfs.every((wf) => !!wf.start_date && !!wf.end_date && wf.is_completed);
+  return wfs.every((wf) => wf.is_completed);
 }

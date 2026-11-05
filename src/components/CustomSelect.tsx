@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, optionKey } from "@/lib/utils";
 
 interface CustomSelectProps {
   value: string;
@@ -33,22 +33,22 @@ export function CustomSelect({
   const searchRef = useRef<HTMLInputElement>(null);
   const otherRef = useRef<HTMLInputElement>(null);
 
-  // Detect if current value is a custom "other" value
-  const isOtherValue = !!value && !options.includes(value);
+  // The listed option this value is, whatever its case or spacing.
+  const findOption = (text: string) =>
+    options.find((o) => optionKey(o) === optionKey(text));
+  const matchedOption = value ? findOption(value) : undefined;
+  const isOtherValue = !!value && !matchedOption;
 
-  // Runs whenever value/options change, not just on mount. On the update page
-  // both arrive asynchronously, so the mount-only version always saw an empty
-  // value and a saved custom entry rendered as a plain value with the Other
-  // input closed — re-saving then wiped it.
+  // A custom value simply shows in the box; the input below only opens when
+  // "Other" is picked. Closes when the form clears the value (changing Function
+  // clears Vertical), but not while it has focus: backspacing to empty must
+  // not close it.
   useEffect(() => {
-    if (isOtherValue) {
-      setShowOtherInput(true);
-      setOtherText(value);
-    } else if (!value) {
+    if (!value && document.activeElement !== otherRef.current) {
       setShowOtherInput(false);
       setOtherText("");
     }
-  }, [isOtherValue, value]);
+  }, [value]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -78,6 +78,7 @@ export function CustomSelect({
 
   const handleSelect = (option: string) => {
     if (option === "__other__") {
+      setOtherText(isOtherValue ? value : "");
       setShowOtherInput(true);
       setOpen(false);
       setSearch("");
@@ -90,13 +91,33 @@ export function CustomSelect({
     setSearch("");
   };
 
-  const handleOtherConfirm = () => {
-    if (otherText.trim()) onChange(otherText.trim());
+  // Typed text reaches the form on every keystroke, so pressing Update without
+  // confirming still saves it. The tick (or Enter) just puts it in the box,
+  // using the listed spelling if it turns out to be one of the options.
+  const confirmOther = () => {
+    const trimmed = otherText.trim();
+    if (trimmed) {
+      const next = findOption(trimmed) ?? trimmed;
+      if (next !== value) onChange(next);
+    }
+    setShowOtherInput(false);
+    setOtherText("");
+  };
+
+  const handleOtherBlur = () => {
+    const trimmed = otherText.trim();
+    if (!trimmed) {
+      setShowOtherInput(false);
+      setOtherText("");
+    } else if (trimmed !== otherText) {
+      setOtherText(trimmed);
+      onChange(trimmed);
+    }
   };
 
   const displayValue = showOtherInput
     ? otherText || "Enter custom value…"
-    : value || placeholder;
+    : (matchedOption ?? value) || placeholder;
 
   const hasValue = !!value;
 
@@ -139,19 +160,28 @@ export function CustomSelect({
             ref={otherRef}
             type="text"
             value={otherText}
-            onChange={(e) => setOtherText(e.target.value)}
+            onChange={(e) => {
+              setOtherText(e.target.value);
+              onChange(e.target.value);
+            }}
+            onBlur={handleOtherBlur}
             onKeyDown={(e) => {
-              if (e.key === "Enter") handleOtherConfirm();
+              if (e.key === "Enter") {
+                e.preventDefault();
+                confirmOther();
+              }
             }}
             placeholder="Type custom value…"
             className="h-8 flex-1 rounded-md border border-brand bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
           />
           <button
             type="button"
-            onClick={handleOtherConfirm}
-            className="h-8 rounded-md bg-brand px-3 text-xs font-semibold text-white hover:opacity-90"
+            title="Confirm"
+            aria-label="Confirm value"
+            onClick={confirmOther}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand text-white hover:opacity-90"
           >
-            OK
+            <Check className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -208,7 +238,7 @@ export function CustomSelect({
               </div>
             ) : (
               filtered.map((option) => {
-                const selected = value === option && !showOtherInput;
+                const selected = matchedOption === option && !showOtherInput;
                 return (
                   <button
                     key={option}
@@ -237,7 +267,7 @@ export function CustomSelect({
                   onClick={() => handleSelect("__other__")}
                   className={cn(
                     "flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors",
-                    showOtherInput
+                    showOtherInput || isOtherValue
                       ? "bg-brand-soft text-brand-deep"
                       : "text-muted-foreground hover:bg-muted/60",
                   )}
@@ -245,7 +275,9 @@ export function CustomSelect({
                   <span className="flex-1 text-left italic">
                     Other (enter manually)
                   </span>
-                  {showOtherInput && <Check className="h-3.5 w-3.5 shrink-0" />}
+                  {(showOtherInput || isOtherValue) && (
+                    <Check className="h-3.5 w-3.5 shrink-0" />
+                  )}
                 </button>
               </>
             )}

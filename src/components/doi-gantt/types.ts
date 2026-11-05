@@ -22,6 +22,8 @@ export interface GanttRow {
   onSetRagStatus?: (status: RagStatus) => void;
   /** milestone_type from DB */
   milestoneType: "milestone" | "golive" | "monitoring" | null;
+  /** Go Live may be set here: DOI-5, and DOI-4's last work package only. */
+  allowGoLive: boolean;
   /** Called when user sets/clears milestone */
   onSetMilestone?: (type: "milestone" | "golive" | "monitoring" | null) => void;
 }

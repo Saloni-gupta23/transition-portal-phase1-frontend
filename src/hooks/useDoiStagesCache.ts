@@ -3,22 +3,20 @@ import { doiService, type ApiDOIStage } from "@/services/doiService";
 import {
   completionForColor,
   deriveBadgeFromTickColors,
+  deriveDoiInProgress,
+  deriveStageBadge,
   type RagValue,
 } from "@/lib/doiStatusRollup";
 
-type MilestoneType = "milestone" | "golive" | "monitoring" | null;
 type Workflow = ApiDOIStage["workflows"][number];
 
 type Cache = Record<number, ApiDOIStage[]>;
 
-// ─── Gantt milestone type per stage ──────────────────────────────────────────
-const STAGE_MILESTONE_TYPE: Record<string, MilestoneType> = {
-  "strategic-planning": "milestone",
-  budget: "milestone",
-  "operative-planning": "milestone",
-  execution: "golive",
-  monitoring: "monitoring",
-};
+// The DOI badge and Gantt milestones are derived by the server after every
+// workflow write (backend utils/doiStatus.js). The writers below patch the
+// badge optimistically with the same rule and then refetch the stage, rather
+// than writing badge / milestone themselves — that used to mark DOI-4 "Go Live"
+// on its first workflow and turn the badge green on the first green workflow.
 
 // ─── DOI-4 Gantt row groupings (workflow_seq → Gantt row index) ───────────────
 // Mirrors EXECUTION_GANTT_ROWS in components/doi-gantt/constants.ts.
@@ -88,8 +86,18 @@ function patchStage(
   };
 }
 
-const deriveBadgeColor = deriveBadgeFromTickColors;
 const deriveGroupRagStatus = deriveBadgeFromTickColors;
+
+/** Stage workflows after `patches`, for deriving the optimistic badge. */
+function applyPatches(
+  workflows: Workflow[],
+  patches: Array<{ seq: number; patch: Partial<Workflow> }>,
+): Workflow[] {
+  return workflows.map((w) => {
+    const found = patches.filter((p) => p.seq === w.workflow_seq);
+    return found.reduce((acc, p) => ({ ...acc, ...p.patch }), w);
+  });
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -228,6 +236,15 @@ export function useDoiStagesCache() {
     [cache], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  /** `fallback` (the stored current_doi) covers rows still loading their stages. */
+  const getDoiInProgress = useCallback(
+    (projectId: string, fallback: number): number => {
+      const stages = cacheRef.current[Number(projectId)];
+      return stages?.length ? deriveDoiInProgress(stages) : fallback;
+    },
+    [cache], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   // ── Writers ──────────────────────────────────────────────────────────────
 
   const toggleWorkPackage = useCallback(
@@ -238,15 +255,18 @@ export function useDoiStagesCache() {
       );
       const wf = stage?.workflows.find((w) => w.workflow_seq === wpId);
       const currentlyChecked = wf?.is_completed ?? false;
+      const patch = { is_completed: !currentlyChecked };
 
-      // Can't tick a workflow whose dates aren't both filled in.
-      if (!currentlyChecked && !(wf?.start_date && wf?.end_date)) return;
-
-      mutate((prev) =>
-        patchWorkflow(prev, apiId, stageKey, wpId, {
-          is_completed: !currentlyChecked,
-        }),
-      );
+      mutate((prev) => {
+        const next = patchWorkflow(prev, apiId, stageKey, wpId, patch);
+        return stage
+          ? patchStage(next, apiId, stageKey, {
+              badge_color: deriveStageBadge(
+                applyPatches(stage.workflows, [{ seq: wpId, patch }]),
+              ),
+            })
+          : next;
+      });
       setDoiRefresh((v) => v + 1);
 
       try {
@@ -256,6 +276,8 @@ export function useDoiStagesCache() {
           wpId,
           !currentlyChecked,
         );
+        // Picks up the server-derived badge and Gantt milestones.
+        await refetch(apiId);
       } catch (e) {
         console.error("Failed to toggle workflow", e);
         mutate((prev) =>
@@ -266,7 +288,7 @@ export function useDoiStagesCache() {
         setDoiRefresh((v) => v + 1);
       }
     },
-    [mutate],
+    [mutate, refetch],
   );
 
   const handleWorkflowDatesUpdated = useCallback(
@@ -293,8 +315,8 @@ export function useDoiStagesCache() {
    *   2. is_completed on the same workflow — green ticks it, blank unticks it,
    *      amber/red leave it as it was (see completionForColor)
    *   3. for DOI-4, rag_status across the shared Gantt row group
-   *   4. the stage badge_color, re-derived from all tick colours
-   *   5. milestone_type on WF-1 when the badge changed
+   * The stage badge and Gantt milestones are then derived by the server; the
+   * badge is patched optimistically and everything is refetched.
    */
   const setWorkflowTickColor = useCallback(
     async (
@@ -334,15 +356,8 @@ export function useDoiStagesCache() {
         }
       }
 
-      const allSeqs = stage.workflows.map((w) => w.workflow_seq);
-      const newBadgeColor = deriveBadgeColor(updatedWorkflows, allSeqs);
-      const badgeChanged =
-        newBadgeColor !== ((stage.badge_color as RagValue) ?? null);
-
-      const milestoneType: MilestoneType = newBadgeColor
-        ? (STAGE_MILESTONE_TYPE[stageKey] ?? "milestone")
-        : null;
-
+      // setRagStatus writes tick_color too (DOIWorkflow.setStatus), so the
+      // group peers' tick colours move with their rag_status.
       const allPatches: Array<{ seq: number; patch: Partial<Workflow> }> = [
         {
           seq: wpId,
@@ -354,27 +369,24 @@ export function useDoiStagesCache() {
         },
         ...groupSyncs.map(({ seq, ragStatus }) => ({
           seq,
-          patch: { rag_status: ragStatus } as Partial<Workflow>,
+          patch: {
+            rag_status: ragStatus,
+            tick_color: ragStatus,
+          } as Partial<Workflow>,
         })),
-        ...(badgeChanged
-          ? [
-              {
-                seq: 1,
-                patch: { milestone_type: milestoneType } as Partial<Workflow>,
-              },
-            ]
-          : []),
       ];
+      const newBadgeColor = deriveStageBadge(
+        applyPatches(stage.workflows, allPatches),
+      );
 
-      mutate((prev) => {
-        let next = patchWorkflowMany(prev, apiId, stageKey, allPatches);
-        if (badgeChanged) {
-          next = patchStage(next, apiId, stageKey, {
-            badge_color: newBadgeColor,
-          });
-        }
-        return next;
-      });
+      mutate((prev) =>
+        patchStage(
+          patchWorkflowMany(prev, apiId, stageKey, allPatches),
+          apiId,
+          stageKey,
+          { badge_color: newBadgeColor },
+        ),
+      );
       setDoiRefresh((v) => v + 1);
 
       try {
@@ -391,10 +403,8 @@ export function useDoiStagesCache() {
           ),
         );
 
-        if (badgeChanged) {
-          await doiService.setBadgeColor(apiId, stageKey, newBadgeColor, false);
-          await doiService.setMilestone(apiId, stageKey, 1, milestoneType);
-        }
+        // Server-derived badge and Gantt milestones.
+        await refetch(apiId);
       } catch (err) {
         console.error("setWorkflowTickColor failed:", err);
         // Roll back locally first so the UI is never left showing a value the
@@ -408,36 +418,33 @@ export function useDoiStagesCache() {
   );
 
   /**
-   * The DOI-1 … DOI-5 badge on the dashboard. Setting it mirrors the colour
-   * onto rag_status of every workflow in the stage (the Gantt STATUS column).
+   * The DOI-1 … DOI-5 badge on the dashboard. Setting it applies the colour to
+   * every workflow in the stage (rag_status + tick_color; green ticks them all,
+   * blank unticks them), and the server re-derives the badge and Gantt
+   * milestones from that.
    */
   const setDoiBadgeColor = useCallback(
     async (projectId: string, stageKey: string, color: RagValue) => {
       const apiId = Number(projectId);
       const previous = cacheRef.current[apiId];
-      const milestoneType: MilestoneType = color
-        ? (STAGE_MILESTONE_TYPE[stageKey] ?? "milestone")
-        : null;
+      const complete = completionForColor(color);
 
       mutate((prev) => {
-        let next = patchStage(prev, apiId, stageKey, { badge_color: color });
+        const next = patchStage(prev, apiId, stageKey, { badge_color: color });
         // tick_color as well as rag_status: the API cascades both, and patching
         // only rag_status here left the dashboard's own tick circles showing
         // their old colour until the next refetch.
-        next = patchAllWorkflows(next, apiId, stageKey, {
+        return patchAllWorkflows(next, apiId, stageKey, {
           rag_status: color,
           tick_color: color,
+          ...(complete === null ? {} : { is_completed: complete }),
         });
-        next = patchWorkflow(next, apiId, stageKey, 1, {
-          milestone_type: milestoneType,
-        });
-        return next;
       });
       setDoiRefresh((v) => v + 1);
 
       try {
         await doiService.setBadgeColor(apiId, stageKey, color, true);
-        await doiService.setMilestone(apiId, stageKey, 1, milestoneType);
+        await refetch(apiId);
       } catch (err) {
         console.error("setDoiBadgeColor failed:", err);
         if (previous) mutate((prev) => ({ ...prev, [apiId]: previous }));
@@ -458,6 +465,7 @@ export function useDoiStagesCache() {
     getWorkflowDates,
     getWorkflowTickColor,
     getDoiBadgeColor,
+    getDoiInProgress,
     toggleWorkPackage,
     handleWorkflowDatesUpdated,
     setWorkflowTickColor,
