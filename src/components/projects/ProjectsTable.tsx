@@ -82,11 +82,8 @@ interface ProjectsTableProps {
     stageKey: string,
     color: RagValue,
   ) => void;
-  onSetTransitionRag: (
-    projectId: string,
-    color: RagValue,
-    newStatus: string | null,
-  ) => void;
+  onYearChange: (projectId: string, year: string) => void;
+  onSetTransitionRag: (projectId: string, color: RagValue) => void;
   rowKeySeed: number;
 }
 
@@ -115,6 +112,7 @@ export function ProjectsTable({
   onWorkflowDatesUpdated,
   onSetWorkflowTickColor,
   onSetDoiBadgeColor,
+  onYearChange,
   onSetTransitionRag,
   rowKeySeed,
 }: ProjectsTableProps) {
@@ -232,6 +230,7 @@ export function ProjectsTable({
             })}
 
             <th className={`${TH_CTR} w-[100px]`}>DOI in Progress</th>
+            <th className={`${TH_CTR} w-[90px]`}>Year</th>
             <th className={`${TH_CTR} w-[64px]`}>Status</th>
             <th className={`${TH_CTR} w-[64px]`}>Gantt</th>
             {canCancel && <th className={`${TH_CTR} w-[72px]`}>Cancel</th>}
@@ -266,7 +265,7 @@ export function ProjectsTable({
                 colSpan={
                   DOI_COLUMNS.length -
                   expandedIndex +
-                  (canCancel ? 5 : 3) +
+                  (canCancel ? 6 : 4) +
                   (isViewer ? 0 : 1)
                 }
                 className="px-3 py-1.5 text-[11px] text-muted-foreground"
@@ -305,6 +304,7 @@ export function ProjectsTable({
               onWorkflowDatesUpdated={onWorkflowDatesUpdated}
               onSetWorkflowTickColor={onSetWorkflowTickColor}
               onSetDoiBadgeColor={onSetDoiBadgeColor}
+              onYearChange={onYearChange}
               onSetTransitionRag={onSetTransitionRag}
             />
           ))}

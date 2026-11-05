@@ -88,7 +88,8 @@ export function ReviewSummary({ form, users }: ReviewSummaryProps) {
         <Row label="Required FTE" value={form.requiredFTE} />
         <Row label="Planned Start" value={form.plannedStart} />
         <Row label="Go live Planned date" value={form.goLivePlanned} />
-        <Row label="Overall Status" value={form.overallStatus} />
+        <Row label="Running Status" value={form.overallStatus} />
+        <Row label="Candidate Name" value={form.candidateName} />
       </SectionCard>
 
       <SectionCard title="Team">

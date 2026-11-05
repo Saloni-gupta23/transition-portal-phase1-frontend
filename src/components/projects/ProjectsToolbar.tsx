@@ -199,12 +199,11 @@ export function ProjectsToolbar({
   return (
     <div className="border-b border-border px-4 py-3 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Search */}
         <div className="relative w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
+            onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Search projects"
             className="h-10 w-full rounded-2xl border border-border bg-background pl-11 pr-4 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
           />

@@ -141,6 +141,14 @@ export function buildCols(doiStages: ApiDOIStage[]): {
 function pickMilestoneType(
   workflows: ApiDOIWorkflow[],
 ): ApiDOIWorkflow["milestone_type"] {
+  // Explicit Go Live / Monitoring markers take precedence over the automatic
+  // "milestone completed" marker generated when a workflow turns green.
+  const explicitMarker = workflows.find(
+    (wf) =>
+      wf.milestone_type === "golive" || wf.milestone_type === "monitoring",
+  );
+  if (explicitMarker) return explicitMarker.milestone_type;
+
   for (const wf of workflows) {
     if (wf.milestone_type) return wf.milestone_type;
   }
@@ -195,7 +203,9 @@ export function buildGanttRows(
       const bar = barFromWorkflows(workflows) ?? stageBar ?? null;
       const milestoneType = pickMilestoneType(workflows);
       const ragStatus = pickRagStatus(workflows);
-      const firstWfSeq = workflows[0]?.workflow_seq ?? 1;
+      const milestoneWfSeq =
+        (allowGoLive ? workflows[workflows.length - 1] : workflows[0])
+          ?.workflow_seq ?? 1;
       const wfSeqs = workflows.map((wf) => wf.workflow_seq);
       const barStartDate =
         pickStartDate(workflows) ?? apiStage.start_date ?? null;
@@ -213,7 +223,7 @@ export function buildGanttRows(
         milestoneType,
         allowGoLive,
         onSetMilestone: onSetMilestone
-          ? (type) => onSetMilestone(apiStage.stage_key, firstWfSeq, type)
+          ? (type) => onSetMilestone(apiStage.stage_key, milestoneWfSeq, type)
           : undefined,
         onSetRagStatus:
           onSetRagStatus && wfSeqs.length

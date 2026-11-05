@@ -365,12 +365,12 @@ function UpdateTransitionPage() {
             />
           </div>
           <div>
-            <Label required>Overall Status</Label>
+            <Label required>Running Status</Label>
             <CustomSelect
               value={form.overallStatus}
-              onChange={(v) => set("overallStatus", v)}
+              onChange={(value) => set("overallStatus", value)}
               options={options?.overallStatuses ?? []}
-              placeholder="Select status"
+              placeholder="Select running status"
               allowOther
             />
             <FieldError message={errors.overallStatus} />

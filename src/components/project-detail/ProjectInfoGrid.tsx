@@ -32,8 +32,6 @@ export function ProjectInfoGrid({
 
   const fields: [string, string][] = [
     ["Transition Code", transition.transition_code ?? "—"],
-    ["Ref ID", transition.ref_id ?? "—"],
-    ["Uniq ID", transition.uniq_id ?? "—"],
     ["Unit", project.unit],
     ["Vertical", project.vertical],
     ["Service Area", project.serviceArea],
@@ -59,7 +57,7 @@ export function ProjectInfoGrid({
       transition.hiring_inline_with_hq_requirement ?? "—",
     ],
     ["Go-live Actual Date", fmtDate(transition.go_live_actual_date)],
-    ["Status", project.overallStatus],
+    ["Running Status", project.overallStatus],
     ["Re", transition.re ?? "—"],
     ["Year", transition.transition_year ?? "—"],
   ];
@@ -70,11 +68,9 @@ export function ProjectInfoGrid({
         <div
           className="grid gap-px bg-border"
           style={{
-            // 22 columns — one per field, all on a single scrollable row
+            // 20 columns — one per field, all on a single scrollable row
             gridTemplateColumns: [
               "120px", // Transition Code
-              "120px", // Ref ID
-              "120px", // Uniq ID
               "110px", // Unit
               "130px", // Vertical
               "180px", // Service Area

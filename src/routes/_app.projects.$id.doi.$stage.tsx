@@ -65,6 +65,7 @@ function DOIStagePage() {
     () => (transition ? mapProject(transition) : null),
     [transition],
   );
+  const transitionCode = transition?.transition_code || "—";
 
   const selectedApiStage = useMemo(
     () => doiStages.find((s) => s.stage_key === stage),
@@ -166,7 +167,7 @@ function DOIStagePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Gantt chart" subtitle={`Transition #${id}`} />
+      <PageHeader title="Gantt chart" subtitle={transitionCode} />
 
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link to="/projects" className="hover:text-foreground">
@@ -178,7 +179,7 @@ function DOIStagePage() {
           params={{ id }}
           className="hover:text-foreground"
         >
-          Transition #{id}
+          {transitionCode}
         </Link>
         <span>/</span>
         <button

@@ -248,8 +248,15 @@ export function useUpdateTransition(transitionId: string) {
         }
       }
 
-      // Go back to dashboard after successful update
-      nav({ to: "/projects" });
+      // Return to the list that matches the saved running status. This keeps
+      // edits to paused/cancelled transitions in their respective lists.
+      if (form.overallStatus === "Hold") {
+        nav({ to: "/projects/on-hold" });
+      } else if (form.overallStatus === "Cancelled") {
+        nav({ to: "/projects/cancelled" });
+      } else {
+        nav({ to: "/projects" });
+      }
     } catch (err: unknown) {
       setSubmitError(
         err instanceof Error ? err.message : "Failed to update transition.",

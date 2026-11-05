@@ -613,9 +613,7 @@ function parseRow(
     data.go_live_planned_date < data.planned_start_date
   ) {
     delete data.go_live_planned_date;
-    warnings.push(
-      "Go live Planned date is before Planned Start; Go live Planned date left blank.",
-    );
+    warnings.push("Go live Planned date is before Planned Start; Go live Planned date left blank.");
   }
 
   return { data, errors, warnings };

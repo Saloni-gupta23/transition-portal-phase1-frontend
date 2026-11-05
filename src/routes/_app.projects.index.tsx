@@ -166,19 +166,48 @@ function ProjectsPage() {
   );
 
   const handleSetTransitionRag = useCallback(
-    async (projectId: string, color: RagValue, newStatus: string | null) => {
+    async (projectId: string, color: RagValue) => {
       setTransitionRagMap((prev) => ({ ...prev, [projectId]: color }));
       try {
         await transitionService.setGanttRag(Number(projectId), color);
-        if (newStatus) {
-          await transitionService.changeStatus(Number(projectId), newStatus);
-          await reload();
-        }
+        await reload();
       } catch (e) {
         console.error("Failed to set RAG/status", e);
+        await reload();
       }
     },
     [reload],
+  );
+
+  const handleYearChange = useCallback(
+    async (projectId: string, year: string) => {
+      const plannedStart = projects.find(
+        (project) => project.id === projectId,
+      )?.plannedStart;
+
+      let plannedStartDate: string | null = null;
+      if (year) {
+        const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(plannedStart ?? "");
+        const month = dateParts ? Number(dateParts[2]) : 1;
+        const day = dateParts ? Number(dateParts[3]) : 1;
+        const lastDayOfMonth = new Date(Number(year), month, 0).getDate();
+        plannedStartDate = `${year}-${String(month).padStart(2, "0")}-${String(
+          Math.min(day, lastDayOfMonth),
+        ).padStart(2, "0")}`;
+      }
+
+      try {
+        await transitionService.update(Number(projectId), {
+          planned_start_date: plannedStartDate,
+        });
+        await reload();
+      } catch (e) {
+        console.error("Failed to update planned start year", e);
+        window.alert("Failed to update year. Please try again.");
+        await reload();
+      }
+    },
+    [projects, reload],
   );
 
   const handleCancel = useCallback(
@@ -310,6 +339,7 @@ function ProjectsPage() {
               onWorkflowDatesUpdated={handleWorkflowDatesUpdated}
               onSetWorkflowTickColor={setWorkflowTickColor}
               onSetDoiBadgeColor={setDoiBadgeColor}
+              onYearChange={handleYearChange}
               onSetTransitionRag={handleSetTransitionRag}
               rowKeySeed={doiRefresh}
             />

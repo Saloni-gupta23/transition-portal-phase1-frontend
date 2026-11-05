@@ -84,7 +84,8 @@ export function validateDetailsStep(
   if (!form.requiredFTE) errors.requiredFTE = "Required FTE is required.";
   else if (!isValidFte(form.requiredFTE))
     errors.requiredFTE = "Required FTE must be a number from 0 to 99.99.";
-  if (!form.overallStatus) errors.overallStatus = "Overall status is required.";
+  if (!form.overallStatus.trim())
+    errors.overallStatus = "Running status is required.";
   // A listed user, or a typed-in name saved as `responsible_ssc_name`.
   if (!form.responsibleSSCUserId && !form.responsibleSSCName?.trim())
     errors.responsibleSSC = "Select or enter a responsible SSC owner.";
@@ -257,20 +258,27 @@ export function DetailsStep({
             />
           </div>
           <div>
-            <Label required>Overall Status</Label>
+            <Label required>Running Status</Label>
             <CustomSelect
               value={form.overallStatus}
-              onChange={(v) => set("overallStatus", v)}
-              // Creation is limited to the pre-cutover statuses; the full
-              // list (Cut Over / Inactive / Cancelled) is only reachable from
-              // the update form and the dashboard status dot.
+              onChange={(value) => set("overallStatus", value)}
               options={
                 options?.creatableStatuses ?? options?.overallStatuses ?? []
               }
-              placeholder="Select status"
+              placeholder="Select running status"
               allowOther
             />
             <FieldError message={errors.overallStatus} />
+          </div>
+          <div>
+            <Label>Candidate Name</Label>
+            <input
+              type="text"
+              value={form.candidateName}
+              onChange={(event) => set("candidateName", event.target.value)}
+              placeholder="Enter candidate name"
+              className={INPUT}
+            />
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 // components/doi-gantt/MilestoneCell.tsx
 import { useState, useRef, useEffect } from "react";
+import { Check } from "lucide-react";
 import {
   TriangleIcon,
   CheckboxEmpty,
@@ -169,27 +170,39 @@ function MilestonePopup({
       <button
         type="button"
         onClick={() => onSelect("milestone")}
+        aria-pressed={milestoneType === "milestone"}
         className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium hover:bg-muted transition-colors text-left"
       >
         <TriangleIcon color={MILESTONE_TEAL} title="" />
         <span>Milestone Completed</span>
+        {milestoneType === "milestone" && (
+          <Check className="ml-auto h-3.5 w-3.5" />
+        )}
       </button>
       <button
         type="button"
         onClick={() => onSelect("golive")}
+        aria-pressed={milestoneType === "golive"}
         className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium hover:bg-muted transition-colors text-left"
       >
         <TriangleIcon color={GOLIVE_BLACK} title="" />
         <span>Go Live</span>
+        {milestoneType === "golive" && (
+          <Check className="ml-auto h-3.5 w-3.5" />
+        )}
       </button>
       {withMonitoring && (
         <button
           type="button"
           onClick={() => onSelect("monitoring")}
+          aria-pressed={milestoneType === "monitoring"}
           className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] font-medium hover:bg-muted transition-colors text-left"
         >
           <MonitoringArrow active />
-          <span>Monitoring</span>
+          <span>Monitoring ongoing</span>
+          {milestoneType === "monitoring" && (
+            <Check className="ml-auto h-3.5 w-3.5" />
+          )}
         </button>
       )}
       {milestoneType && (

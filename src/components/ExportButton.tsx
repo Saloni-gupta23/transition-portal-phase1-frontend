@@ -51,7 +51,7 @@ export async function buildWorkbook(transitions: ApiTransition[]) {
       t.hiring_inline_with_hq_requirement ?? "",
     "Go live Planned date": fmtDate(t.go_live_planned_date),
     "Go-live actual Date": fmtDate(t.go_live_actual_date),
-    "Overall Status": t.overall_status ?? "",
+    "Running Status": t.overall_status ?? "",
     "RAG Status": t.rag_status ?? "",
     "DOI in Progress": `DOI-${t.current_doi ?? 1}`,
     "Results since last update": t.results_text ?? "",

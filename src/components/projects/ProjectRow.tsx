@@ -78,11 +78,8 @@ interface ProjectRowProps {
     stageKey: string,
     color: RagValue,
   ) => void;
-  onSetTransitionRag: (
-    projectId: string,
-    color: RagValue,
-    newStatus: string | null,
-  ) => void;
+  onYearChange: (projectId: string, year: string) => void;
+  onSetTransitionRag: (projectId: string, color: RagValue) => void;
 }
 
 export function ProjectRow({
@@ -111,9 +108,17 @@ export function ProjectRow({
   onWorkflowDatesUpdated,
   onSetWorkflowTickColor,
   onSetDoiBadgeColor,
+  onYearChange,
   onSetTransitionRag,
 }: ProjectRowProps) {
   const goLivePlanned = project.goLivePlanned;
+  const plannedStartYear = /^\d{4}(?=-)/.exec(project.plannedStart)?.[0] ?? "";
+  const yearOptions = Array.from({ length: 7 }, (_, index) =>
+    String(2026 - index),
+  );
+  if (plannedStartYear && !yearOptions.includes(plannedStartYear)) {
+    yearOptions.unshift(plannedStartYear);
+  }
   const ragStatus = getTransitionRagStatus(project.id);
   const isCancelled = project.overallStatus === "Cancelled";
   const isOnHold = project.overallStatus === "Hold";
@@ -369,16 +374,30 @@ export function ProjectRow({
         DOI-{getDoiInProgress(project.id, project.currentDOI)}
       </td>
 
+      {/* Transition year */}
+      <td className={TD_CTR} onClick={(event) => event.stopPropagation()}>
+        <select
+          aria-label={`Year from planned start for transition ${project.transitionCode || project.id}`}
+          value={plannedStartYear}
+          onChange={(event) => onYearChange(project.id, event.target.value)}
+          disabled={!canUpdate}
+          className="rounded border border-border bg-background px-2 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          <option value="">—</option>
+          {yearOptions.map((year) => (
+            <option key={year} value={year}>
+              {year}
+            </option>
+          ))}
+        </select>
+      </td>
+
       {/* Status dot */}
       <td className="border-r border-border px-3 py-3.5 text-center align-middle">
         <StatusDot
-          status={project.overallStatus}
-          goLivePlanned={goLivePlanned}
           ragStatus={ragStatus}
           editable={!isViewer && canUpdate}
-          onSetRag={(color, newStatus) =>
-            onSetTransitionRag(project.id, color, newStatus)
-          }
+          onSetRag={(color) => onSetTransitionRag(project.id, color)}
         />
       </td>
 

@@ -397,7 +397,7 @@
 // Only change: removed the .filter(t => t.overall_status !== "Hold") from loadCounts
 // so Hold transitions are now included in the sidebar SSC counts
 
-import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import {
   LayoutDashboard,
@@ -624,11 +624,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
     window.location.href = "/login";
   };
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSearch = (event: React.FormEvent) => {
+    event.preventDefault();
     if (!searchQuery.trim()) return;
-    // Merge rather than replace — this used to discard the active sscType
-    // filter every time someone searched from the header.
     navigate({
       to: "/projects",
       search: (prev) => ({ ...prev, q: searchQuery.trim() }),
@@ -805,7 +803,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search transitions…"
                 className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
               />

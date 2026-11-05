@@ -217,6 +217,17 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
       if (!editable || workflowSeqs.length === 0) return;
 
       const complete = completionForColor(status);
+      const progressMarker =
+        status === "green" &&
+        stageKey === "execution" &&
+        workflowSeqs.includes(7)
+          ? { workflowSeq: Math.max(...workflowSeqs), type: "golive" as const }
+          : status === "green" && stageKey === "monitoring"
+            ? {
+                workflowSeq: Math.max(...workflowSeqs),
+                type: "monitoring" as const,
+              }
+            : null;
 
       const applyRag = (wf: ApiDOIStage["workflows"][number]) =>
         !workflowSeqs.includes(wf.workflow_seq)
@@ -226,6 +237,9 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
               rag_status: status,
               tick_color: status,
               ...(complete === null ? {} : { is_completed: complete }),
+              ...(progressMarker?.workflowSeq === wf.workflow_seq
+                ? { milestone_type: progressMarker.type }
+                : {}),
             };
 
       // Optimistic update — rag_status, tick_color and the DOI badge
@@ -269,6 +283,17 @@ export function DOIPanel({ project, doiStages, onRefresh }: DOIPanelProps) {
               complete,
             );
           }
+        }
+
+        // The server may mark every fully green workflow as "milestone
+        // completed". Preserve the stage-specific marker on the final workflow.
+        if (progressMarker) {
+          await doiService.setMilestone(
+            Number(project.apiId),
+            stageKey,
+            progressMarker.workflowSeq,
+            progressMarker.type,
+          );
         }
 
         // Badge and milestones are server-derived; the refresh picks them up.
