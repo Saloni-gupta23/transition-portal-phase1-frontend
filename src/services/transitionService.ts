@@ -160,8 +160,16 @@ export interface ImportTransitionsResult {
   imported: { row: number; id: number }[];
   failed: { row: number; errors: string[] }[];
   warnings: { row: number; message: string }[];
-  /** Row repeated a Uniq ID and overwrote `existing` (a transition code). */
+  /** Row matched an existing transition and overwrote `existing` (a transition code). */
   replaced: { row: number; id: number; existing: string }[];
+  /** Dry run only: what this batch would create. Send it back with the next one. */
+  seen?: ImportSeenRow[];
+}
+
+/** A row an earlier dry-run batch would create. */
+export interface ImportSeenRow {
+  key: string;
+  uniq_id: string | null;
 }
 
 /** What the sheet has columns for, so a replace can tell blank from absent. */
@@ -244,23 +252,23 @@ export const transitionService = {
    * At most 200 rows per call — callers batch larger sheets. With `dryRun`
    * nothing is written; the result says which rows would replace an existing
    * transition. Nothing from earlier batches is saved in that case either, so
-   * `seenUniqIds` passes on the Uniq IDs they carried.
+   * `seen` passes on what they reported.
    */
   importRows: async (
     rows: ImportTransitionRow[],
     {
       dryRun = false,
-      seenUniqIds = [],
+      seen = [],
       sheetColumns,
     }: {
       dryRun?: boolean;
-      seenUniqIds?: string[];
+      seen?: ImportSeenRow[];
       sheetColumns?: ImportSheetColumns;
     } = {},
   ): Promise<ImportTransitionsResult> => {
     const res = await api.post<ApiResponse<ImportTransitionsResult>>(
       "/transitions/import",
-      { rows, dryRun, seenUniqIds, sheetColumns },
+      { rows, dryRun, seen, sheetColumns },
     );
     if (!dryRun) notifyTransitionsChanged();
     return res.data;

@@ -20,6 +20,7 @@ import {
 } from "@/lib/transitionImport";
 import {
   transitionService,
+  type ImportSeenRow,
   type ImportTransitionsResult,
 } from "@/services/transitionService";
 import { formatDMYOrDash } from "@/lib/dateFormat";
@@ -52,8 +53,8 @@ interface ImportButtonProps {
 }
 
 /**
- * Asks the server (dry run) which valid rows repeat a Uniq ID, and so replace
- * that transition. Its warnings
+ * Asks the server (dry run) which valid rows match an existing transition, and
+ * so replace it. Its warnings
  * (no Uniq ID, or one that can't become the transition code) join the row's
  * own, so the preview lists them.
  */
@@ -61,20 +62,18 @@ async function findReplacements(sheet: ParsedSheet): Promise<Replacements> {
   const valid = sheet.rows.filter((r) => !r.errors.length).map((r) => r.data);
   const byRow = new Map(sheet.rows.map((r) => [r.data.row, r]));
   const found = new Map<number, string>();
-  const seenUniqIds: string[] = [];
+  const seen: ImportSeenRow[] = [];
   try {
     for (let i = 0; i < valid.length; i += BATCH_SIZE) {
       const batch = valid.slice(i, i + BATCH_SIZE);
       const res = await transitionService.importRows(batch, {
         dryRun: true,
-        seenUniqIds,
+        seen,
         sheetColumns: sheet.sheetColumns,
       });
       for (const s of res.replaced) found.set(s.row, s.existing);
       for (const w of res.warnings) byRow.get(w.row)?.warnings.push(w.message);
-      for (const r of batch) {
-        if (r.uniq_id) seenUniqIds.push(r.uniq_id);
-      }
+      seen.push(...(res.seen ?? []));
     }
     return found;
   } catch (e) {
@@ -351,7 +350,7 @@ function PreviewBody({
         </span>
         {replacing.length > 0 && (
           <span className="rounded-full bg-rag-amber/10 px-3 py-1 text-xs font-medium text-yellow-700">
-            {replacing.length} same Uniq ID — will replace existing
+            {replacing.length} matching rows, will replace existing
           </span>
         )}
         {invalid.length > 0 && (
@@ -363,8 +362,8 @@ function PreviewBody({
 
       {replacements === null && (
         <p className="mt-3 text-xs text-rag-amber">
-          Couldn't check which rows repeat a Uniq ID. They will still replace the
-          existing transition during the import.
+          Couldn't check which rows match an existing transition. They will still
+          replace it during the import.
         </p>
       )}
       {(sheet.sheetSSC || lockedSSC) && (

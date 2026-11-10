@@ -663,6 +663,7 @@ export async function parseImportFile(
       if (parsed) rows.push(parsed);
     }
 
+    const fields = columns.flatMap((c) => (c.kind === "field" ? [c.field] : []));
     return {
       sheetName,
       rows,
@@ -670,7 +671,7 @@ export async function parseImportFile(
       sheetSSC,
       workflowColumns: columns.filter((c) => c.kind === "workflow").length,
       sheetColumns: {
-        fields: columns.flatMap((c) => (c.kind === "field" ? [c.field] : [])),
+        fields,
         doi: columns.some((c) => c.kind !== "field"),
       },
     };
