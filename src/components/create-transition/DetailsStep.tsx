@@ -311,6 +311,7 @@ export function DetailsStep({
               placeholder="Select member"
               allowOther
               searchable
+              allowTypedValue
             />
             <FieldError message={errors.responsibleSSC} />
           </div>

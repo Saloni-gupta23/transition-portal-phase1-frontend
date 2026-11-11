@@ -66,6 +66,9 @@ function ProjectsPage() {
   const [query, setQuery] = useState(routeQ ?? "");
   const [status, setStatus] = useState<string>("ALL");
   const [sort, setSort] = useState<SortOption>("newest_first");
+  const [projectFilters, setProjectFilters] = useState<
+    Partial<Record<string, string[] | null>>
+  >({});
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<{
     id: string;
@@ -281,11 +284,11 @@ function ProjectsPage() {
   }
 
   return (
-    <div>
+    <div className="h-full min-h-0">
       {/* No overflow-hidden here: the toolbar's Sort/Export dropdowns hang below
           the toolbar and were clipped by the card on short tables. Corner
           clipping is applied to the table wrapper instead. */}
-      <div className="rounded-[24px] border border-border bg-card shadow-card">
+      <div className="flex h-full min-h-0 flex-col rounded-[24px] border border-border bg-card shadow-card">
         <ProjectsToolbar
           query={query}
           onQueryChange={setQuery}
@@ -313,7 +316,7 @@ function ProjectsPage() {
           </div>
         ) : (
           // overflow-clip, not hidden: hidden would stop StickyScrollX pinning.
-          <div className="overflow-clip rounded-b-[24px]">
+          <div className="flex min-h-0 flex-1 overflow-clip rounded-b-[24px]">
             <ProjectsTable
               projects={projects}
               expandedStage={expandedStage}
@@ -342,6 +345,13 @@ function ProjectsPage() {
               onYearChange={handleYearChange}
               onSetTransitionRag={handleSetTransitionRag}
               rowKeySeed={doiRefresh}
+              filters={projectFilters}
+              onFilterChange={(key, values) =>
+                setProjectFilters((current) => ({
+                  ...current,
+                  [key]: values,
+                }))
+              }
             />
           </div>
         )}

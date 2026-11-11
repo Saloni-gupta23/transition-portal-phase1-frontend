@@ -12,6 +12,7 @@ interface CustomSelectProps {
   disabled?: boolean;
   searchable?: boolean;
   allowOther?: boolean; // shows "Other" option with free-text input
+  allowTypedValue?: boolean;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ export function CustomSelect({
   disabled = false,
   searchable = false,
   allowOther = false,
+  allowTypedValue = false,
   className,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
@@ -75,6 +77,10 @@ export function CustomSelect({
   const filtered = search.trim()
     ? options.filter((o) => o.toLowerCase().includes(search.toLowerCase()))
     : options;
+  const typedOption = search.trim();
+  const typedOptionMatches = filtered.some(
+    (option) => optionKey(option) === optionKey(typedOption),
+  );
 
   const handleSelect = (option: string) => {
     if (option === "__other__") {
@@ -256,6 +262,21 @@ export function CustomSelect({
                   </button>
                 );
               })
+            )}
+
+            {allowTypedValue && typedOption && !typedOptionMatches && (
+              <>
+                <div className="mx-3 my-1 border-t border-border" />
+                <button
+                  type="button"
+                  onClick={() => handleSelect(typedOption)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-sm text-left text-foreground transition-colors hover:bg-muted/60"
+                >
+                  <span className="flex-1">
+                    Use “{typedOption}” as custom value
+                  </span>
+                </button>
+              </>
             )}
 
             {/* Other option */}

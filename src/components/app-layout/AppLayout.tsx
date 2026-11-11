@@ -412,6 +412,8 @@ import {
   Search,
   PauseCircle,
   XCircle,
+  Menu,
+  X,
 } from "lucide-react";
 import { PhoenixLogo } from "../PhoenixLogo";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
@@ -506,8 +508,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useRouterState({ select: (s) => s.location });
   const path = location.pathname;
+  const isProjectsDashboard = path === "/projects" || path === "/projects/";
   const currentSSC = (location.search as { sscType?: SSCType }).sscType;
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [sscCounts, setSscCounts] = useState<Record<SSCType, number>>({
     TSSC: 0,
     CSSC: 0,
@@ -524,6 +528,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
     [user?.role],
   );
   const visibleFilter = visibleSSCFilter(user?.role);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileSidebarOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileSidebarOpen]);
 
   // One request, counted client-side. This used to issue five (three per-SSC
   // plus Hold plus Cancelled) on every mount, duplicating what the dashboard
@@ -567,8 +580,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const handleTransitionsChanged = (event: Event) => {
       if (event instanceof CustomEvent) {
         const detail = event.detail as
-          | { previousStatus?: string; status?: string }
-          | undefined;
+          { previousStatus?: string; status?: string } | undefined;
         if (detail?.previousStatus && detail.status) {
           countRequestSeq.current += 1;
           if (detail.previousStatus !== "Hold" && detail.status === "Hold") {
@@ -618,6 +630,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       ),
   );
   const totalCount = sscOptions.reduce((sum, o) => sum + sscCounts[o], 0);
+  const sidebarCollapsed = collapsed && !mobileSidebarOpen;
 
   const handleLogout = async () => {
     await logout();
@@ -635,15 +648,32 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
+      {mobileSidebarOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-label="Close navigation menu"
+        />
+      )}
       {/* Sidebar */}
       <aside
-        className={`hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-all duration-200 md:flex ${collapsed ? "w-16" : "w-64"}`}
+        id="app-sidebar"
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col border-r border-border bg-card transition-all duration-200 md:sticky md:top-0 md:z-auto md:translate-x-0 md:visible ${mobileSidebarOpen ? "translate-x-0 visible" : "-translate-x-full invisible"} ${collapsed ? "md:w-16" : "md:w-64"}`}
       >
         <div className="flex h-16 items-center justify-between px-4">
-          {!collapsed && <PhoenixLogo />}
+          {!sidebarCollapsed && <PhoenixLogo />}
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(false)}
+            className="ml-auto rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+            aria-label="Close navigation menu"
+          >
+            <X className="h-4 w-4" />
+          </button>
           <button
             onClick={() => setCollapsed((c) => !c)}
-            className="ml-auto rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="ml-auto hidden rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground md:block"
             aria-label="Toggle sidebar"
           >
             {collapsed ? (
@@ -654,7 +684,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-2 py-2">
+        <nav
+          className="flex-1 overflow-y-auto px-2 py-2"
+          onClick={() => setMobileSidebarOpen(false)}
+        >
           {items.map((it, idx) => {
             const isSettings = it.to === "/settings";
             const isOnHold = it.to === "/projects/on-hold";
@@ -671,7 +704,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div key={it.to}>
                 {it.dividerBefore && (
                   <div
-                    className={`my-2 border-t border-border ${collapsed ? "mx-2" : ""}`}
+                    className={`my-2 border-t border-border ${sidebarCollapsed ? "mx-2" : ""}`}
                   />
                 )}
                 <Link
@@ -681,12 +714,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <Icon
                     className={`h-4 w-4 shrink-0 ${active ? "text-brand" : ""}`}
                   />
-                  {!collapsed && (
+                  {!sidebarCollapsed && (
                     <span className="flex-1 truncate">{it.label}</span>
                   )}
 
                   {/* Dashboard total badge */}
-                  {!collapsed && isDashboard && (
+                  {!sidebarCollapsed && isDashboard && (
                     <span
                       className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${active ? "bg-brand text-white" : "bg-muted text-foreground/70"}`}
                     >
@@ -695,7 +728,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   )}
 
                   {/* On Hold badge */}
-                  {!collapsed && isOnHold && onHoldCount > 0 && (
+                  {!sidebarCollapsed && isOnHold && onHoldCount > 0 && (
                     <span
                       className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${active ? "bg-brand text-white" : "bg-rag-amber/20 text-rag-amber"}`}
                     >
@@ -704,7 +737,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   )}
 
                   {/* Cancelled badge */}
-                  {!collapsed && isCancelled && cancelledCount > 0 && (
+                  {!sidebarCollapsed && isCancelled && cancelledCount > 0 && (
                     <span
                       className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${active ? "bg-brand text-white" : "bg-red-100 text-red-500"}`}
                     >
@@ -714,7 +747,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </Link>
 
                 {/* SSC sub-section — expanded */}
-                {isDashboard && !collapsed && (
+                {isDashboard && !sidebarCollapsed && (
                   <div className="mb-1 mt-3 border-t border-border pt-3">
                     <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                       Service Centers
@@ -751,7 +784,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 )}
 
                 {/* SSC sub-section — collapsed */}
-                {isDashboard && collapsed && (
+                {isDashboard && sidebarCollapsed && (
                   <div className="mt-2 space-y-1">
                     {sscOptions.map((option) => {
                       const meta = getSSCMeta(option);
@@ -777,7 +810,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        {!collapsed && (
+        {!sidebarCollapsed && (
           <div className="border-t border-border p-3 text-xs text-muted-foreground">
             <div className="font-medium text-foreground">
               v{APP_VERSION} · {APP_NAME}
@@ -790,7 +823,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur md:px-6">
-          <div className="md:hidden">
+          <div className="flex items-center md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen((open) => !open)}
+              className="mr-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={
+                mobileSidebarOpen
+                  ? "Close navigation menu"
+                  : "Open navigation menu"
+              }
+              aria-expanded={mobileSidebarOpen}
+              aria-controls="app-sidebar"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
             <PhoenixLogo />
           </div>
           <div className="hidden flex-1 items-center gap-3 md:flex">
@@ -845,7 +892,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto px-4 py-6 animate-fade-in md:px-8 md:py-8">
+        <main
+          className={`flex-1 px-4 py-6 animate-fade-in md:px-8 md:py-8 ${
+            isProjectsDashboard ? "min-h-0 overflow-hidden" : "overflow-y-auto"
+          }`}
+        >
           {children}
         </main>
       </div>

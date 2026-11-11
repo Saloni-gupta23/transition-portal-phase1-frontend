@@ -476,6 +476,7 @@ function UpdateTransitionPage() {
               placeholder="Select member"
               allowOther
               searchable
+              allowTypedValue
             />
             <FieldError message={errors.responsibleSSC} />
           </div>

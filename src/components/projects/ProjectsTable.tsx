@@ -9,6 +9,7 @@ import { DOI_STAGES } from "@/data/doiData";
 import type { Project } from "@/data/mock";
 import type { getStagePageData } from "@/data/doiStageData";
 import { StickyScrollX } from "@/components/StickyScrollX";
+import { RespSscFilter } from "@/components/projects/RespSscFilter";
 
 type RagValue = "green" | "amber" | "red" | null;
 
@@ -25,6 +26,39 @@ const LEADING_COLUMN_COUNT = 18;
 
 const DOI_DATE_HEADER_BG = "#0d8f9b";
 const DOI_WF_HEADER_BG = "#e6f4f5";
+
+type ProjectFilterKey =
+  | "unit"
+  | "sscType"
+  | "vertical"
+  | "serviceArea"
+  | "jobPosition"
+  | "responsibleSSC"
+  | "responsibleHQ"
+  | "requiredFTE"
+  | "capacityType"
+  | "agreementDateToHireByHQ"
+  | "hiringInlineWithHQRequirement";
+
+type ProjectFilters = Partial<Record<ProjectFilterKey, string[] | null>>;
+
+const PROJECT_FILTER_GETTERS: Record<
+  ProjectFilterKey,
+  (project: Project) => string
+> = {
+  unit: (project) => project.unit,
+  sscType: (project) => project.sscType,
+  vertical: (project) => project.vertical,
+  serviceArea: (project) => project.serviceArea,
+  jobPosition: (project) => project.jobPosition,
+  responsibleSSC: (project) => project.responsibleSSC,
+  responsibleHQ: (project) => project.responsibleHQ,
+  requiredFTE: (project) => String(project.requiredFTE ?? ""),
+  capacityType: (project) => project.capacityType,
+  agreementDateToHireByHQ: (project) => project.agreementDateToHireByHQ,
+  hiringInlineWithHQRequirement: (project) =>
+    project.hiringInlineWithHQRequirement,
+};
 
 interface ProjectsTableProps {
   projects: Project[];
@@ -85,6 +119,8 @@ interface ProjectsTableProps {
   onYearChange: (projectId: string, year: string) => void;
   onSetTransitionRag: (projectId: string, color: RagValue) => void;
   rowKeySeed: number;
+  filters: ProjectFilters;
+  onFilterChange: (key: ProjectFilterKey, values: string[] | null) => void;
 }
 
 export function ProjectsTable({
@@ -115,11 +151,43 @@ export function ProjectsTable({
   onYearChange,
   onSetTransitionRag,
   rowKeySeed,
+  filters,
+  onFilterChange,
 }: ProjectsTableProps) {
+  const filterValues = (key: ProjectFilterKey) =>
+    Array.from(new Set(projects.map(PROJECT_FILTER_GETTERS[key]))).sort(
+      (a, b) => a.localeCompare(b),
+    );
+
+  const filterHeader = (
+    key: ProjectFilterKey,
+    label: string,
+    className: string,
+  ) => (
+    <th className={`${className} relative pr-6`}>
+      {label}
+      <RespSscFilter
+        label={label}
+        values={filterValues(key)}
+        selectedValues={filters[key] ?? null}
+        onChange={(values) => onFilterChange(key, values)}
+      />
+    </th>
+  );
+
+  const visibleProjects = projects.filter((project) =>
+    (Object.keys(PROJECT_FILTER_GETTERS) as ProjectFilterKey[]).every((key) => {
+      const selected = filters[key];
+      return (
+        !selected || selected.includes(PROJECT_FILTER_GETTERS[key](project))
+      );
+    }),
+  );
+
   return (
     <StickyScrollX>
       <table
-        className="w-full border-collapse"
+        className="w-full border-separate border-spacing-0 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-[#0a7c86] [&_tbody_td]:border-b [&_tbody_td]:border-r [&_tbody_td]:border-border"
         style={{
           fontFamily: "'Roboto', system-ui, -apple-system, sans-serif",
           fontSize: 13.5,
@@ -129,29 +197,45 @@ export function ProjectsTable({
         <thead>
           <tr className="bg-[#0a7c86] text-white">
             <th className={`${TH_CTR} w-[44px]`}>No.</th>
-            <th className={`${TH}    w-[64px]`}>Unit</th>
-            <th className={`${TH}    w-[64px]`}>SSC</th>
-            <th className={`${TH}    w-[76px]`}>Vertical</th>
-            <th className={`${TH}    w-[160px]`}>Service Area</th>
-            <th className={`${TH}    w-[130px]`}>Job Position</th>
-            <th className={`${TH}    w-[110px]`}>Resp. SSC</th>
-            <th className={`${TH}    w-[110px]`}>Resp. HQ</th>
-            <th className={`${TH_CTR} w-[48px]`}>FTE</th>
-            <th className={`${TH}    w-[110px]`}>Capacity</th>
+            {filterHeader("unit", "Unit", `${TH} w-[64px]`)}
+            {filterHeader("sscType", "SSC", `${TH} w-[64px]`)}
+            {filterHeader("vertical", "Vertical", `${TH} w-[76px]`)}
+            {filterHeader("serviceArea", "Service Area", `${TH} w-[160px]`)}
+            {filterHeader("jobPosition", "Job Position", `${TH} w-[130px]`)}
+            {filterHeader("responsibleSSC", "Resp. SSC", `${TH} w-[110px]`)}
+            {filterHeader("responsibleHQ", "Resp. HQ", `${TH} w-[110px]`)}
+            {filterHeader("requiredFTE", "FTE", `${TH_CTR} w-[48px]`)}
+            {filterHeader("capacityType", "Capacity", `${TH} w-[110px]`)}
             <th className={`${TH_CTR} w-[100px]`}>Planned Start</th>
             <th className={`${TH_CTR} w-[100px]`}>FTE Release</th>
             <th className={`${TH_CTR} w-[115px]`}>Start (per Release)</th>
-            <th className={`${TH_CTR} w-[90px]`}>
+            <th className={`${TH_CTR} relative w-[90px] pr-6`}>
               <span title="Agreement Date to Hire by HQ (Stakeholder)">
                 Agreement Date to Hire
               </span>
+              <RespSscFilter
+                label="Agreement Date to Hire"
+                values={filterValues("agreementDateToHireByHQ")}
+                selectedValues={filters.agreementDateToHireByHQ ?? null}
+                onChange={(values) =>
+                  onFilterChange("agreementDateToHireByHQ", values)
+                }
+              />
             </th>
             <th className={`${TH_CTR} w-[100px]`}>FTE Joining</th>
             <th className={`${TH}    w-[120px]`}>Candidate Name</th>
-            <th className={`${TH_CTR} w-[90px]`}>
+            <th className={`${TH_CTR} relative w-[90px] pr-6`}>
               <span title="Hiring Inline with HQ Requirement">
                 Hiring Inline w/ HQ
               </span>
+              <RespSscFilter
+                label="Hiring Inline w/ HQ"
+                values={filterValues("hiringInlineWithHQRequirement")}
+                selectedValues={filters.hiringInlineWithHQRequirement ?? null}
+                onChange={(values) =>
+                  onFilterChange("hiringInlineWithHQRequirement", values)
+                }
+              />
             </th>
             <th className={`${TH_CTR} w-[140px]`}>Go live Planned date</th>
 
@@ -241,12 +325,12 @@ export function ProjectsTable({
               </th>
             )}
           </tr>
+        </thead>
 
+        <tbody>
           {expandedStage && activeStageTitle && activeStageData && (
             <tr className="border-b border-border bg-surface/70">
               <td
-                // The fixed leading columns (No. … Go live Planned date), plus
-                // the DOI badge columns that sit before the expanded group.
                 colSpan={LEADING_COLUMN_COUNT + expandedIndex}
                 className="px-3 py-1.5 text-[11px] text-muted-foreground"
               />
@@ -272,10 +356,7 @@ export function ProjectsTable({
               />
             </tr>
           )}
-        </thead>
-
-        <tbody>
-          {projects.map((project, index) => (
+          {visibleProjects.map((project, index) => (
             <ProjectRow
               // Keyed on the project alone. It used to include `rowKeySeed`
               // (= doiRefresh), so every tick toggle changed the key of every
