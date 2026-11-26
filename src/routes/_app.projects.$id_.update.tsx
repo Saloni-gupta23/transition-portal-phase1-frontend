@@ -31,6 +31,7 @@ import type { NewTransitionForm } from "@/components/create-transition/types";
 import { canUpdateTransition, useAuth } from "@/lib/auth";
 import { DateInput } from "@/components/DateInput";
 import { responsibleSscLabel } from "@/lib/utils";
+import { getRunningStatusOptions } from "@/lib/runningStatus";
 
 export const Route = createFileRoute("/_app/projects/$id_/update")({
   component: UpdateTransitionPage,
@@ -369,7 +370,7 @@ function UpdateTransitionPage() {
             <CustomSelect
               value={form.overallStatus}
               onChange={(value) => set("overallStatus", value)}
-              options={options?.overallStatuses ?? []}
+              options={getRunningStatusOptions(options?.overallStatuses ?? [])}
               placeholder="Select running status"
               allowOther
             />

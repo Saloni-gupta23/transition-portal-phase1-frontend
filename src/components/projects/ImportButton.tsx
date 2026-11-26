@@ -1,6 +1,7 @@
 // components/projects/ImportButton.tsx
-// Dashboard "Import" — loads historical transitions from an Excel/CSV sheet.
-// Parse and validate in the browser, show a preview, then upload in batches.
+// Dashboard "Import" — loads historical transitions from an Excel (.xlsx) sheet.
+// The file goes to the server twice: once as a dry run for the preview, then
+// for real. Parsing, checks and saving all happen there.
 
 import { useRef, useState } from "react";
 import {
@@ -14,37 +15,22 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui-kit";
 import {
-  parseImportFile,
-  downloadImportTemplate,
-  type ParsedSheet,
-} from "@/lib/transitionImport";
-import {
   transitionService,
-  type ImportSeenRow,
-  type ImportTransitionsResult,
+  type ImportFileResult,
+  type ImportPreview,
 } from "@/services/transitionService";
 import { formatDMYOrDash } from "@/lib/dateFormat";
+import { errorMessage } from "@/lib/utils";
 
-/**
- * Rows per request (the backend accepts up to 200). Each row is ~30 writes, so
- * 50 keeps a batch well inside the 30s API timeout on a slow server.
- */
-const BATCH_SIZE = 50;
 const PREVIEW_ROWS = 5;
-
-/** Sheet row -> code of the transition it replaces; null if the check failed. */
-type Replacements = Map<number, string> | null;
+/** Messages listed per section; a 20k-row sheet would otherwise render them all. */
+const MAX_MESSAGES = 200;
 
 type Stage =
   | { kind: "closed" }
-  | {
-      kind: "preview";
-      fileName: string;
-      sheet: ParsedSheet;
-      replacements: Replacements;
-    }
-  | { kind: "importing"; done: number; total: number }
-  | { kind: "done"; result: ImportTransitionsResult; total: number }
+  | { kind: "preview"; file: File; preview: ImportPreview }
+  | { kind: "importing"; total: number }
+  | { kind: "done"; result: ImportFileResult }
   | { kind: "error"; message: string };
 
 interface ImportButtonProps {
@@ -52,35 +38,6 @@ interface ImportButtonProps {
   onImported: () => void;
 }
 
-/**
- * Asks the server (dry run) which valid rows match an existing transition, and
- * so replace it. Its warnings
- * (no Uniq ID, or one that can't become the transition code) join the row's
- * own, so the preview lists them.
- */
-async function findReplacements(sheet: ParsedSheet): Promise<Replacements> {
-  const valid = sheet.rows.filter((r) => !r.errors.length).map((r) => r.data);
-  const byRow = new Map(sheet.rows.map((r) => [r.data.row, r]));
-  const found = new Map<number, string>();
-  const seen: ImportSeenRow[] = [];
-  try {
-    for (let i = 0; i < valid.length; i += BATCH_SIZE) {
-      const batch = valid.slice(i, i + BATCH_SIZE);
-      const res = await transitionService.importRows(batch, {
-        dryRun: true,
-        seen,
-        sheetColumns: sheet.sheetColumns,
-      });
-      for (const s of res.replaced) found.set(s.row, s.existing);
-      for (const w of res.warnings) byRow.get(w.row)?.warnings.push(w.message);
-      seen.push(...(res.seen ?? []));
-    }
-    return found;
-  } catch (e) {
-    console.error("Replacement check failed", e);
-    return null;
-  }
-}
 
 export function ImportButton({ lockedSSC, onImported }: ImportButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -90,64 +47,43 @@ export function ImportButton({ lockedSSC, onImported }: ImportButtonProps) {
   const handleFile = async (file: File) => {
     setParsing(true);
     try {
-      const sheet = await parseImportFile(file, lockedSSC);
-      if (sheet.rows.length === 0) {
-        setStage({ kind: "error", message: "The sheet has no data rows." });
-      } else {
-        const replacements = await findReplacements(sheet);
-        setStage({ kind: "preview", fileName: file.name, sheet, replacements });
-      }
+      const preview = await transitionService.importFile(file, {
+        dryRun: true,
+      });
+      setStage({ kind: "preview", file, preview });
     } catch (e) {
-      console.error("Import parse failed", e);
+      console.error("Import preview failed", e);
       setStage({
         kind: "error",
-        message:
-          e instanceof Error && e.message
-            ? e.message
-            : "Could not read the file. Is it a valid Excel or CSV file?",
+        message: errorMessage(
+          e,
+          "Could not read the file. Is it a valid Excel (.xlsx) file?",
+        ),
       });
     } finally {
       setParsing(false);
     }
   };
 
-  const handleImport = async (sheet: ParsedSheet) => {
-    // The server decides what replaces what again here, which also covers
-    // anything imported since the preview was built.
-    const valid = sheet.rows.filter((r) => !r.errors.length).map((r) => r.data);
-    const result: ImportTransitionsResult = {
-      imported: [],
-      failed: [],
-      warnings: [],
-      replaced: [],
-    };
-    setStage({ kind: "importing", done: 0, total: valid.length });
-
-    for (let i = 0; i < valid.length; i += BATCH_SIZE) {
-      const batch = valid.slice(i, i + BATCH_SIZE);
-      try {
-        const res = await transitionService.importRows(batch, {
-          sheetColumns: sheet.sheetColumns,
-        });
-        result.imported.push(...res.imported);
-        result.failed.push(...res.failed);
-        result.warnings.push(...res.warnings);
-        result.replaced.push(...res.replaced);
-      } catch (e) {
-        const message = e instanceof Error ? e.message : "Request failed.";
-        result.failed.push(
-          ...batch.map((r) => ({ row: r.row, errors: [message] })),
-        );
-      }
-      setStage({
-        kind: "importing",
-        done: Math.min(i + BATCH_SIZE, valid.length),
-        total: valid.length,
+  const handleImport = async (file: File, preview: ImportPreview) => {
+    // The server parses and matches again, which also covers anything
+    // imported since the preview was built.
+    setStage({ kind: "importing", total: validRowCount(preview) });
+    try {
+      const result = await transitionService.importFile(file, {
+        dryRun: false,
       });
+      setStage({ kind: "done", result });
+      if (result.imported.length || result.replaced.length) onImported();
+    } catch (e) {
+      console.error("Import failed", e);
+      setStage({
+        kind: "error",
+        message: errorMessage(e, "The import failed. Please try again."),
+      });
+      // Rows may have been saved before the failure.
+      onImported();
     }
-
-    setStage({ kind: "done", result, total: valid.length });
-    if (result.imported.length || result.replaced.length) onImported();
   };
 
   const close = () => setStage({ kind: "closed" });
@@ -171,7 +107,7 @@ export function ImportButton({ lockedSSC, onImported }: ImportButtonProps) {
       <input
         ref={inputRef}
         type="file"
-        accept=".xlsx,.xls,.csv"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -194,7 +130,7 @@ export function ImportButton({ lockedSSC, onImported }: ImportButtonProps) {
                 </h3>
                 <p className="truncate text-xs text-muted-foreground">
                   {stage.kind === "preview"
-                    ? `${stage.fileName} · sheet "${stage.sheet.sheetName}"`
+                    ? `${stage.file.name} · sheet "${stage.preview.sheetName}"`
                     : "Bring in data maintained in Excel."}
                 </p>
               </div>
@@ -218,31 +154,34 @@ export function ImportButton({ lockedSSC, onImported }: ImportButtonProps) {
               )}
 
               {stage.kind === "preview" && (
-                <PreviewBody
-                  sheet={stage.sheet}
-                  replacements={stage.replacements}
-                  lockedSSC={lockedSSC}
-                />
+                <PreviewBody preview={stage.preview} lockedSSC={lockedSSC} />
               )}
 
               {stage.kind === "importing" && (
                 <div className="flex flex-col items-center gap-3 py-8">
                   <Loader2 className="h-6 w-6 animate-spin text-brand" />
                   <p className="text-muted-foreground">
-                    Importing {stage.done} / {stage.total} rows…
+                    Importing {stage.total} rows… This can take a few minutes
+                    for a large sheet.
                   </p>
                 </div>
               )}
 
               {stage.kind === "done" && (
-                <ResultBody result={stage.result} total={stage.total} />
+                <ResultBody result={stage.result} />
               )}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-border p-4">
               <button
                 type="button"
-                onClick={downloadImportTemplate}
+                onClick={() =>
+                  void transitionService
+                    .downloadImportTemplate()
+                    .catch((e) =>
+                      alert(errorMessage(e, "Could not download the template.")),
+                    )
+                }
                 className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 <Download className="h-3.5 w-3.5" /> Download template
@@ -255,11 +194,13 @@ export function ImportButton({ lockedSSC, onImported }: ImportButtonProps) {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() => void handleImport(stage.sheet)}
-                      disabled={validRowCount(stage.sheet) === 0}
+                      onClick={() =>
+                        void handleImport(stage.file, stage.preview)
+                      }
+                      disabled={validRowCount(stage.preview) === 0}
                     >
                       <Upload className="h-4 w-4" />
-                      Import {validRowCount(stage.sheet)} rows
+                      Import {validRowCount(stage.preview)} rows
                     </Button>
                   </>
                 )}
@@ -277,8 +218,8 @@ export function ImportButton({ lockedSSC, onImported }: ImportButtonProps) {
   );
 }
 
-function validRowCount(sheet: ParsedSheet) {
-  return sheet.rows.filter((r) => !r.errors.length).length;
+function validRowCount(preview: ImportPreview) {
+  return preview.rows.filter((r) => !r.errors.length).length;
 }
 
 function ErrorBox({ children }: { children: React.ReactNode }) {
@@ -309,32 +250,31 @@ function RowMessages({
     <div className="mt-4">
       <p className={`mb-1.5 text-xs font-semibold ${toneClass}`}>{title}</p>
       <ul className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-border bg-background p-3 text-xs">
-        {items.map((m, i) => (
+        {items.slice(0, MAX_MESSAGES).map((m, i) => (
           <li key={i}>
             <span className="font-medium">Row {m.row}:</span> {m.text}
           </li>
         ))}
+        {items.length > MAX_MESSAGES && (
+          <li className="text-muted-foreground">
+            …and {items.length - MAX_MESSAGES} more
+          </li>
+        )}
       </ul>
     </div>
   );
 }
 
 function PreviewBody({
-  sheet,
-  replacements,
+  preview: sheet,
   lockedSSC,
 }: {
-  sheet: ParsedSheet;
-  replacements: Replacements;
+  preview: ImportPreview;
   lockedSSC: string | null;
 }) {
   const invalid = sheet.rows.filter((r) => r.errors.length);
-  const replacing = sheet.rows.filter(
-    (r) => !r.errors.length && replacements?.has(r.data.row),
-  );
-  const valid = sheet.rows.filter(
-    (r) => !r.errors.length && !replacements?.has(r.data.row),
-  );
+  const replacing = sheet.rows.filter((r) => !r.errors.length && r.replaces);
+  const valid = sheet.rows.filter((r) => !r.errors.length && !r.replaces);
   // The Gantt draws bars from DOI dates only, so ticks alone leave it empty.
   const undated = valid.filter(
     (r) =>
@@ -360,12 +300,6 @@ function PreviewBody({
         )}
       </div>
 
-      {replacements === null && (
-        <p className="mt-3 text-xs text-rag-amber">
-          Couldn't check which rows match an existing transition. They will still
-          replace it during the import.
-        </p>
-      )}
       {(sheet.sheetSSC || lockedSSC) && (
         <p className="mt-3 text-xs text-muted-foreground">
           Rows without an SSC Type will be imported as{" "}
@@ -457,20 +391,14 @@ function PreviewBody({
         tone="muted"
         items={replacing.map((r) => ({
           row: r.data.row,
-          text: `overwrites ${replacements?.get(r.data.row)}`,
+          text: `overwrites ${r.replaces}`,
         }))}
       />
     </>
   );
 }
 
-function ResultBody({
-  result,
-  total,
-}: {
-  result: ImportTransitionsResult;
-  total: number;
-}) {
+function ResultBody({ result }: { result: ImportFileResult }) {
   return (
     <>
       <div className="flex items-center gap-2">
@@ -478,7 +406,7 @@ function ResultBody({
           className={`h-5 w-5 ${result.imported.length || result.replaced.length ? "text-rag-green" : "text-muted-foreground"}`}
         />
         <p className="font-medium text-foreground">
-          Imported {result.imported.length} of {total} rows
+          Imported {result.imported.length} of {result.total} rows
           {result.replaced.length > 0 &&
             ` · ${result.replaced.length} replaced existing`}
           .

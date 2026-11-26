@@ -5,6 +5,7 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { PhoenixLogo } from "@/components/PhoenixLogo";
 import type { SSCType } from "@/data/mock";
 import type { Role } from "@/lib/auth";
+import { getScopedSSC, useAuth } from "@/lib/auth";
 import { NAV, getSSCIcon } from "./constants";
 import { useSscCounts } from "./hooks";
 
@@ -25,7 +26,15 @@ export function Sidebar({
   currentSSC,
   sscOptions,
 }: SidebarProps) {
+  const { user } = useAuth();
   const sscCounts = useSscCounts(role);
+
+  // --- SCOPED VIEWER: Neeraj=ITSSC, Lena=TSSC, Ashutosh=CSSC ---
+  const scopedSSC = getScopedSSC(user);
+  // Agar scoped hai toh sirf wahi ek SSC dikhao, nahi toh sab dikhao
+  const visibleSscOptions = scopedSSC
+    ? sscOptions.filter((o) => o === scopedSSC)
+    : sscOptions;
 
   const items = NAV.filter((n) => !n.roles || (role && n.roles.includes(role)));
 
@@ -88,7 +97,7 @@ export function Sidebar({
               {/* SSC section — expanded */}
               {isDashboard && !collapsed && (
                 <SSCSection
-                  sscOptions={sscOptions}
+                  sscOptions={visibleSscOptions}
                   sscCounts={sscCounts}
                   path={path}
                   currentSSC={currentSSC}
@@ -98,7 +107,7 @@ export function Sidebar({
               {/* SSC section — collapsed (icons only) */}
               {isDashboard && collapsed && (
                 <SSCSectionCollapsed
-                  sscOptions={sscOptions}
+                  sscOptions={visibleSscOptions}
                   path={path}
                   currentSSC={currentSSC}
                 />

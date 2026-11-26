@@ -1,5 +1,3 @@
-//services/userService.ts
-
 import { api } from "./api";
 
 export interface ApiUser {
@@ -16,9 +14,23 @@ interface ApiResponse<T> {
   data: T;
 }
 
+export interface PaginationInfo {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  from: number;
+  to: number;
+}
+
+export interface PaginatedUsers {
+  users: ApiUser[];
+  pagination: PaginationInfo;
+}
+
 export const userService = {
-  getAll: async (): Promise<ApiUser[]> => {
-    const res = await api.get<ApiResponse<ApiUser[]>>("/users");
+  getAll: async (page: number = 1): Promise<PaginatedUsers> => {
+    const res = await api.get<ApiResponse<PaginatedUsers>>(`/users?page=${page}`);
     return res.data;
   },
 

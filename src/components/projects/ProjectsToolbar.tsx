@@ -11,15 +11,13 @@ import {
   Archive,
   ChevronDown,
 } from "lucide-react";
-import * as XLSX from "xlsx";
 import { Loader2 } from "lucide-react";
 import type { SSCType } from "@/data/mock";
 import type { ApiDOIStage } from "@/services/doiService";
 import { transitionService } from "@/services/transitionService";
-import { buildWorkbook } from "@/components/ExportButton";
 import { GreenDOIPanel } from "@/components/projects/GreenDOIPanel";
 import { ImportButton } from "@/components/projects/ImportButton";
-import { cn } from "@/lib/utils";
+import { cn, errorMessage } from "@/lib/utils";
 import type { Project } from "@/data/mock";
 import { useAuth, visibleSSCFilter } from "@/lib/auth";
 
@@ -70,9 +68,8 @@ const SORT_LABEL: Record<SortOption, string> = {
   updated_oldest: "Least recently updated",
 };
 
-// Export uses the single implementation in ExportButton. There used to be a
-// second copy here with 16 columns and 2 sheets against ExportButton's 26 and
-// 3 — the two "Export Excel" buttons produced different files.
+// Export uses the same server-built workbook as ExportButton
+// (GET /transitions/export), so both "Export Excel" buttons give the same file.
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -113,8 +110,7 @@ export function ProjectsToolbar({
   const [sortOpen, setSortOpen] = useState(false);
   const [greenDOIOpen, setGreenDOIOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [loadingActive, setLoadingActive] = useState(false);
-  const [loadingArch, setLoadingArch] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const sortRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
@@ -144,55 +140,16 @@ export function ProjectsToolbar({
     return filters;
   };
 
-  const handleExportActive = async () => {
-    setLoadingActive(true);
+  const runExport = async (archived: boolean) => {
+    setExporting(true);
     setExportOpen(false);
     try {
-      const data = await transitionService.getAll(buildFilters());
-      const { wb, failed } = await buildWorkbook(data);
-      const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
-      XLSX.writeFile(
-        wb,
-        `PxC_Transitions${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`,
-      );
-      if (failed.length) {
-        alert(
-          `Exported, but DOI data could not be loaded for: ${failed.join(", ")}`,
-        );
-      }
+      await transitionService.exportExcel({ ...buildFilters(), archived });
     } catch (e) {
       console.error(e);
-      alert("Export failed. Please try again.");
+      alert(errorMessage(e, "Export failed. Please try again."));
     } finally {
-      setLoadingActive(false);
-    }
-  };
-
-  const handleExportArchived = async () => {
-    setLoadingArch(true);
-    setExportOpen(false);
-    try {
-      const data = await transitionService.getArchived(buildFilters());
-      if (!data.length) {
-        alert("No archived transitions found.");
-        return;
-      }
-      const { wb, failed } = await buildWorkbook(data);
-      const scopeLabel = scopeFilter !== "ALL" ? `_${scopeFilter}` : "";
-      XLSX.writeFile(
-        wb,
-        `PxC_Archived${scopeLabel}_${new Date().toISOString().split("T")[0]}.xlsx`,
-      );
-      if (failed.length) {
-        alert(
-          `Exported, but DOI data could not be loaded for: ${failed.join(", ")}`,
-        );
-      }
-    } catch (e) {
-      console.error(e);
-      alert("Export failed. Please try again.");
-    } finally {
-      setLoadingArch(false);
+      setExporting(false);
     }
   };
 
@@ -407,7 +364,7 @@ export function ProjectsToolbar({
             <button
               type="button"
               onClick={() => setExportOpen((o) => !o)}
-              disabled={loadingActive || loadingArch}
+              disabled={exporting}
               className={cn(
                 "flex h-10 items-center gap-2 rounded-2xl border px-3 text-sm font-medium transition-colors",
                 exportOpen
@@ -415,7 +372,7 @@ export function ProjectsToolbar({
                   : "border-border bg-background text-foreground hover:border-ring/50",
               )}
             >
-              {loadingActive || loadingArch ? (
+              {exporting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Download className="h-4 w-4 shrink-0" />
@@ -439,7 +396,7 @@ export function ProjectsToolbar({
                 <div className="py-1">
                   <button
                     type="button"
-                    onClick={handleExportActive}
+                    onClick={() => void runExport(false)}
                     className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted/60 transition-colors"
                   >
                     <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -448,7 +405,7 @@ export function ProjectsToolbar({
                   {!isViewer && (
                     <button
                       type="button"
-                      onClick={handleExportArchived}
+                      onClick={() => void runExport(true)}
                       className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted/60 transition-colors"
                     >
                       <Archive className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />

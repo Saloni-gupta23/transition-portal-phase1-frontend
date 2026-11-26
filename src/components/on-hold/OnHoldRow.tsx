@@ -33,15 +33,19 @@ function Cell({
   value,
   id,
   center,
+  noWrap,
   editable,
 }: {
   value?: string | number | null;
   id: string;
   center?: boolean;
+  noWrap?: boolean;
   editable: boolean;
 }) {
   return (
-    <td className={center ? TD_CTR : TD}>
+    <td
+      className={`${center ? TD_CTR : TD} ${noWrap ? "whitespace-nowrap" : ""}`}
+    >
       {editable ? (
         <Link
           to="/projects/$id/update"
@@ -109,6 +113,7 @@ export function OnHoldRow({
         }
         id={id}
         center
+        noWrap
         editable={canEdit}
       />
       <Cell value={t.capacity_type} id={id} editable={canEdit} />
@@ -116,6 +121,7 @@ export function OnHoldRow({
         value={formatDate(t.planned_start_date)}
         id={id}
         center
+        noWrap
         editable={canEdit}
       />
       <Cell

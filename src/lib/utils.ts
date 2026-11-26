@@ -15,6 +15,11 @@ export function optionKey(value: string) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+/** An error's message for the user, or `fallback` when it has none. */
+export function errorMessage(e: unknown, fallback: string) {
+  return e instanceof Error && e.message ? e.message : fallback;
+}
+
 /** "Responsible TSSC" / "CSSC" / "ITSSC"; generic until a type is chosen. */
 export function responsibleSscLabel(sscType?: string | null) {
   return `Responsible ${sscType || "SSC"}`;

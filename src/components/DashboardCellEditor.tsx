@@ -8,6 +8,7 @@ import {
 } from "@/services/transitionService";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DateInput } from "@/components/DateInput";
+import { getRunningStatusOptions } from "@/lib/runningStatus";
 
 const DROPDOWN_FIELDS: Record<string, keyof DropdownOptions | "statuses"> = {
   unit: "units",
@@ -16,8 +17,6 @@ const DROPDOWN_FIELDS: Record<string, keyof DropdownOptions | "statuses"> = {
   overallStatus: "statuses",
   capacityType: "capacityTypes",
 };
-
-const OVERALL_STATUSES = ["Yet to Start", "In Process", "Hold"];
 
 interface DashboardCellEditorProps {
   open: boolean;
@@ -66,7 +65,7 @@ export function DashboardCellEditor({
   if (isDropdown && options) {
     dropdownOptions =
       dropdownKey === "statuses"
-        ? OVERALL_STATUSES
+        ? getRunningStatusOptions(options?.overallStatuses ?? [])
         : ((options[dropdownKey as keyof DropdownOptions] as string[]) ?? []);
   }
 

@@ -16,8 +16,11 @@ export function useOnHoldTransitions() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const all = await transitionService.getAll({ status: "Hold" });
-      setTransitions(all);
+      const res = await transitionService.getAll({
+        status: "Hold",
+        limit: "all",
+      });
+      setTransitions(res.data);
     } catch (e) {
       console.error("Failed to load on-hold transitions", e);
     } finally {

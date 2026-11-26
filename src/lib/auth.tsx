@@ -1,5 +1,3 @@
-//lib/auth.tsx
-
 import {
   createContext,
   useContext,
@@ -31,6 +29,7 @@ export interface User {
   role: Role;
   initials: string;
   mustResetPassword: boolean;
+  sscScope?: "TSSC" | "CSSC" | "ITSSC" | null;
 }
 
 const EDIT_ROLES: Role[] = [
@@ -52,9 +51,36 @@ export function canUpdateTransition(role?: Role): boolean {
   return canEdit(role);
 }
 
+// --- FRONTEND-ONLY SCOPED VIEWER ---
+// Backend me ssc_scope aane tak naam/email se lock kar rahe hain
+// Neeraj -> ITSSC, Lena -> TSSC, Ashutosh -> CSSC
+export function getScopedSSC(
+  user?: { name: string; email: string; sscScope?: string | null } | null,
+): "TSSC" | "CSSC" | "ITSSC" | null {
+  if (!user) return null;
+
+  // 1. Agar Backend se sscScope aa raha hai toh wahi use karo
+  if (user.sscScope === "TSSC" || user.sscScope === "CSSC" || user.sscScope === "ITSSC") {
+    return user.sscScope;
+  }
+
+  // 2. Nahi toh naam / email se pehchano
+  const email = (user.email || "").toLowerCase();
+  const name = (user.name || "").toLowerCase();
+
+  if (email.includes("neeraj") || name.includes("neeraj")) return "ITSSC";
+  if (email.includes("lena") || name.includes("lena")) return "TSSC";
+  if (email.includes("ashutosh") || name.includes("ashutosh")) return "CSSC";
+  return null;
+}
+
 export function visibleSSCFilter(
   role?: Role,
+  user?: { name: string; email: string; sscScope?: string | null } | null,
 ): "ALL" | "TSSC" | "CSSC" | "ITSSC" {
+  const scoped = getScopedSSC(user);
+  if (scoped) return scoped;
+
   if (!role) return "ALL";
   if (role === "TSSC_LEAD") return "TSSC";
   if (role === "CSSC_LEAD") return "CSSC";
@@ -85,9 +111,7 @@ interface AuthContextValue {
   ) => Promise<void>;
 }
 
-/** Idle time after which the "about to sign out" warning is shown. */
 const IDLE_WARN_MS = 10 * 60 * 1000;
-/** Idle time after which the session is ended (warning + 5 minutes). */
 const IDLE_LIMIT_MS = 15 * 60 * 1000;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -101,8 +125,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  // Any 401 from the API layer drops the session here rather than leaving the
-  // app shell rendered with a dead token.
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setUser(null);
@@ -116,10 +138,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, []);
 
-  // Warn after IDLE_WARN_MS without activity, sign out after IDLE_LIMIT_MS.
-  // Activity is shared across tabs through localStorage so working in one tab
-  // keeps the others alive; closing the tab already ends the session
-  // (sessionStorage).
   const signedIn = !!user;
   const [idleSecondsLeft, setIdleSecondsLeft] = useState<number | null>(null);
   const idleKeepAlive = useRef<() => void>(() => {});
@@ -145,11 +163,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let last = Date.now();
     let warning = false;
     const touch = () => {
-      // Once the warning is up, stray mouse movement must not silently dismiss
-      // it — only the "Stay Signed In" button counts as a response.
       if (warning) return;
       const now = Date.now();
-      if (now - last < 5000) return; // throttle writes
+      if (now - last < 5000) return;
       last = now;
       write(now);
     };
@@ -175,19 +191,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         warning = true;
         setIdleSecondsLeft(Math.ceil((IDLE_LIMIT_MS - idle) / 1000));
       } else if (warning) {
-        // Another tab confirmed the user is still here.
         warning = false;
         setIdleSecondsLeft(null);
       }
     };
 
-    const events = [
-      "mousemove",
-      "mousedown",
-      "keydown",
-      "scroll",
-      "touchstart",
-    ];
+    const events = ["mousemove", "mousedown", "keydown", "scroll", "touchstart"];
     events.forEach((e) =>
       window.addEventListener(e, touch, { passive: true, capture: true }),
     );
@@ -203,7 +212,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [signedIn]);
 
-  // Login/logout in any other tab is mirrored here.
   useEffect(
     () =>
       onAuthBroadcast({
@@ -225,15 +233,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             role: u.role as Role,
             initials: makeInitials(u.name),
             mustResetPassword: u.mustResetPassword,
+            sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
           }),
       }),
     [],
   );
 
-  // Rehydrate on mount, then VALIDATE against the server. Previously the
-  // cached `pc.user` blob was trusted outright, so an expired token rendered a
-  // fully logged-in UI whose every request then 401'd — and the blob is
-  // editable in devtools, which flipped client-side role gating.
   useEffect(() => {
     let cancelled = false;
 
@@ -246,7 +251,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Optimistically paint from cache so there's no flash of the login page.
       const stored = authService.getStoredUser();
       if (stored && !cancelled) {
         setUser({
@@ -256,6 +260,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: stored.role as Role,
           initials: makeInitials(stored.name),
           mustResetPassword: stored.mustResetPassword,
+          sscScope: (stored as any).sscScope ?? (stored as any).ssc_scope ?? null,
         });
       }
 
@@ -270,9 +275,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: u.role as Role,
           initials: makeInitials(u.name),
           mustResetPassword: u.mustResetPassword,
+          sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
         });
       } catch {
-        // 401 already cleared storage in the api layer.
         if (!cancelled) clear();
       } finally {
         if (!cancelled) setLoading(false);
@@ -295,6 +300,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: u.role as Role,
       initials: makeInitials(u.name),
       mustResetPassword: u.mustResetPassword,
+      sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
     });
   };
 

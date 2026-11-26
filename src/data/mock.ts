@@ -40,7 +40,11 @@ export type OverallStatus =
   | "Hold"
   | "Cut Over"
   | "Inactive"
-  | "Cancelled";
+  | "Cancelled"
+  | "Hired"
+  | "Training"
+  | "Go-live Planned"
+  | "In Progress";
 export type RAG = "Red" | "Amber" | "Green";
 export type CapacityType =
   | "New Capacity"
@@ -105,4 +109,8 @@ export const KPI_LABELS: Record<OverallStatus, string> = {
   "Cut Over": "Cut Over",
   Inactive: "Inactive",
   Cancelled: "Cancelled",
+  Hired: "Hired",
+  Training: "Training",
+  "Go-live Planned": "Go-live Planned",
+  "In Progress": "In Progress",
 };

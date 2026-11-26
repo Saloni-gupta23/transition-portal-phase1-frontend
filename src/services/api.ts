@@ -61,13 +61,38 @@ interface RequestOptions {
   body?: unknown;
   params?: Record<string, string | number | boolean | undefined>;
   signal?: AbortSignal;
+  /** Overrides CONFIG.API_TIMEOUT (ms) for slow requests such as uploads. */
+  timeout?: number;
+  /** Return the body as a file instead of parsing JSON (errors stay JSON). */
+  asFile?: boolean;
+}
+
+/** A downloaded file and the name the server gave it, if any. */
+export interface DownloadedFile {
+  blob: Blob;
+  fileName: string | null;
+}
+
+/** Reads `filename*=UTF-8''...` or `filename="..."` from Content-Disposition. */
+function fileNameFrom(disposition: string | null): string | null {
+  if (!disposition) return null;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1]);
+    } catch {
+      /* fall back to the plain parameter */
+    }
+  }
+  return /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? null;
 }
 
 async function request<T>(
   endpoint: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = "GET", body, params, signal } = options;
+  const { method = "GET", body, params, signal, timeout, asFile } = options;
+  const isForm = body instanceof FormData;
 
   let url = `${CONFIG.API_URL}/api/v1${endpoint}`;
 
@@ -82,7 +107,8 @@ async function request<T>(
   }
 
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData sets its own multipart Content-Type, boundary included.
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
   const token = getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -90,7 +116,10 @@ async function request<T>(
   // CONFIG.API_TIMEOUT existed but nothing used it, so a hung backend hung the
   // UI forever.
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), CONFIG.API_TIMEOUT);
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    timeout ?? CONFIG.API_TIMEOUT,
+  );
   if (signal) signal.addEventListener("abort", () => controller.abort());
 
   let response: Response;
@@ -98,7 +127,11 @@ async function request<T>(
     response = await fetch(url, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isForm
+        ? body
+        : body !== undefined
+          ? JSON.stringify(body)
+          : undefined,
       signal: controller.signal,
     });
   } catch (err) {
@@ -112,6 +145,13 @@ async function request<T>(
     );
   }
   clearTimeout(timeoutId);
+
+  if (asFile && response.ok) {
+    return {
+      blob: await response.blob(),
+      fileName: fileNameFrom(response.headers.get("Content-Disposition")),
+    } as T;
+  }
 
   // 204 / empty bodies, and error pages from a proxy that aren't JSON, both
   // used to blow up on `response.json()` with an unhelpful SyntaxError.
@@ -157,4 +197,32 @@ export const api = {
   patch: <T>(endpoint: string, body: unknown) =>
     request<T>(endpoint, { method: "PATCH", body }),
   delete: <T>(endpoint: string) => request<T>(endpoint, { method: "DELETE" }),
+  /** Multipart POST; `timeout` in ms overrides the default. */
+  upload: <T>(endpoint: string, form: FormData, timeout?: number) =>
+    request<T>(endpoint, { method: "POST", body: form, timeout }),
+  /** GET a file (e.g. an .xlsx export); `timeout` in ms overrides the default. */
+  download: (
+    endpoint: string,
+    params?: RequestOptions["params"],
+    timeout?: number,
+  ) =>
+    request<DownloadedFile>(endpoint, {
+      method: "GET",
+      params,
+      timeout,
+      asFile: true,
+    }),
 };
+
+/** Hands a downloaded file to the browser's "save" flow. */
+export function saveFile({ blob, fileName }: DownloadedFile, fallbackName: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName || fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Give the browser a moment to start the download before revoking.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

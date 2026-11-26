@@ -98,8 +98,12 @@ export function CancelledRow({
         {t.required_fte != null && t.required_fte !== 0 ? t.required_fte : "—"}
       </td>
       <td className={TD}>{t.capacity_type || "—"}</td>
-      <td className={TD_CTR}>{formatDate(t.planned_start_date)}</td>
-      <td className={TD_CTR}>{formatDate(t.go_live_planned_date)}</td>
+      <td className={`${TD_CTR} whitespace-nowrap`}>
+        {formatDate(t.planned_start_date)}
+      </td>
+      <td className={`${TD_CTR} whitespace-nowrap`}>
+        {formatDate(t.go_live_planned_date)}
+      </td>
       {DOI_STAGES.map((s) => (
         <td
           key={s.key}

@@ -56,10 +56,14 @@ export function RespSscFilter({
         !buttonRef.current?.contains(event.target as Node)
       ) {
         setOpen(false);
+        setSearch("");
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        setSearch("");
+      }
     };
 
     updatePosition();
@@ -102,7 +106,10 @@ export function RespSscFilter({
               ),
             });
           }
-          setOpen((current) => !current);
+          setOpen((current) => {
+            if (!current) setSearch("");
+            return !current;
+          });
         }}
         className={`absolute bottom-0 right-0.5 flex h-5 w-5 items-center justify-center rounded-sm ${
           selectedValues ? "bg-white/25" : "hover:bg-white/20"
@@ -168,6 +175,7 @@ export function RespSscFilter({
                 onClick={() => {
                   onChange(null);
                   setOpen(false);
+                  setSearch("");
                 }}
                 className="rounded border border-border px-2.5 py-1 text-xs hover:bg-muted"
               >
@@ -175,7 +183,10 @@ export function RespSscFilter({
               </button>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  setSearch("");
+                }}
                 className="rounded bg-primary px-2.5 py-1 text-xs text-primary-foreground hover:bg-primary/90"
               >
                 Done

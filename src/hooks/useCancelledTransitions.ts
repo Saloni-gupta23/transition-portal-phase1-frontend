@@ -15,8 +15,11 @@ export function useCancelledTransitions() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const all = await transitionService.getAll({ status: "Cancelled" });
-      setTransitions(all);
+      const res = await transitionService.getAll({
+        status: "Cancelled",
+        limit: "all",
+      });
+      setTransitions(res.data);
     } catch (e) {
       console.error("Failed to load cancelled transitions", e);
     } finally {

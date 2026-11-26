@@ -58,7 +58,7 @@ export function OnHoldTable({
             <th className={`${TH}    w-[110px]`}>Resp. HQ</th>
             <th className={`${TH_CTR} w-[48px]`}>FTE</th>
             <th className={`${TH}    w-[100px]`}>Capacity</th>
-            <th className={`${TH_CTR} w-[84px]`}>Start</th>
+            <th className={`${TH_CTR} w-[110px]`}>Start</th>
             <th className={`${TH_CTR} w-[140px]`}>Go live Planned date</th>
 
             {DOI_STAGES.map((s) => (

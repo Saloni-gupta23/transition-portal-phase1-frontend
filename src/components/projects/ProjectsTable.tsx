@@ -1,3 +1,4 @@
+// src/components/projects/ProjectsTable.tsx - PURA CODE - FIXED
 import * as React from "react";
 import { Minus, Plus } from "lucide-react";
 import { ProjectRow } from "@/components/projects/ProjectRow";
@@ -18,11 +19,7 @@ const TH =
 const TH_CTR =
   "border-r border-white/10 px-3 py-3 text-[10px] font-bold uppercase tracking-[0.06em] text-center whitespace-nowrap";
 
-// No. | Unit | SSC | Vertical | Service Area | Job Position | Resp. SSC | Resp. HQ |
-// FTE | Capacity | Planned Start | FTE Release | Start (per Release) |
-// Agreement Date to Hire | FTE Joining | Candidate Name | Hiring Inline w/ HQ |
-// Go live Planned date
-const LEADING_COLUMN_COUNT = 18;
+const LEADING_COLUMN_COUNT = 19;
 
 const DOI_DATE_HEADER_BG = "#0d8f9b";
 const DOI_WF_HEADER_BG = "#e6f4f5";
@@ -42,26 +39,45 @@ type ProjectFilterKey =
 
 type ProjectFilters = Partial<Record<ProjectFilterKey, string[] | null>>;
 
+const pick = (project: any, ...keys: string[]) => {
+  for (const k of keys) {
+    const v = project?.[k];
+    if (v !== undefined && v !== null && String(v).trim() !== "") return String(v);
+  }
+  return "";
+};
+
 const PROJECT_FILTER_GETTERS: Record<
   ProjectFilterKey,
   (project: Project) => string
 > = {
-  unit: (project) => project.unit,
-  sscType: (project) => project.sscType,
-  vertical: (project) => project.vertical,
-  serviceArea: (project) => project.serviceArea,
-  jobPosition: (project) => project.jobPosition,
-  responsibleSSC: (project) => project.responsibleSSC,
-  responsibleHQ: (project) => project.responsibleHQ,
-  requiredFTE: (project) => String(project.requiredFTE ?? ""),
-  capacityType: (project) => project.capacityType,
-  agreementDateToHireByHQ: (project) => project.agreementDateToHireByHQ,
+  unit: (project) => pick(project, "unit"),
+  sscType: (project) => pick(project, "sscType", "ssc_type", "ssc"),
+  vertical: (project) => pick(project, "vertical"),
+  serviceArea: (project) => pick(project, "serviceArea", "service_area"),
+  jobPosition: (project) => pick(project, "jobPosition", "job_position"),
+  responsibleSSC: (project) => pick(project, "responsibleSSC", "responsible_ssc"),
+  responsibleHQ: (project) => pick(project, "responsibleHQ", "responsible_hq"),
+  requiredFTE: (project) => pick(project, "requiredFTE", "required_fte", "fte"),
+  capacityType: (project) => pick(project, "capacityType", "capacity_type"),
+  agreementDateToHireByHQ: (project) => pick(project, "agreementDateToHireByHQ", "agreement_date_to_hire_by_hq", "agreementDateToHire"),
   hiringInlineWithHQRequirement: (project) =>
-    project.hiringInlineWithHQRequirement,
+    pick(project, "hiringInlineWithHQRequirement", "hiring_inline_with_hq_requirement", "hiringInline"),
 };
+
+function normalizeFilterValue(value: any) {
+  if (value === undefined || value === null) return "";
+  const str = String(value);
+  const normalized = str.trim().toLowerCase();
+  if (normalized === "yes") return "Yes";
+  if (normalized === "no") return "No";
+  if (normalized === "tbd") return "TBD";
+  return str;
+}
 
 interface ProjectsTableProps {
   projects: Project[];
+  pageStart?: number;
   expandedStage: string | null;
   expandedIndex: number;
   activeStage: DOIColumn | null;
@@ -117,6 +133,7 @@ interface ProjectsTableProps {
     color: RagValue,
   ) => void;
   onYearChange: (projectId: string, year: string) => void;
+  onRunningStatusChange: (projectId: string, status: string) => void;
   onSetTransitionRag: (projectId: string, color: RagValue) => void;
   rowKeySeed: number;
   filters: ProjectFilters;
@@ -125,6 +142,7 @@ interface ProjectsTableProps {
 
 export function ProjectsTable({
   projects,
+  pageStart = 0,
   expandedStage,
   expandedIndex,
   activeStage,
@@ -149,15 +167,24 @@ export function ProjectsTable({
   onSetWorkflowTickColor,
   onSetDoiBadgeColor,
   onYearChange,
+  onRunningStatusChange,
   onSetTransitionRag,
   rowKeySeed,
   filters,
   onFilterChange,
 }: ProjectsTableProps) {
+  const safeProjects = Array.isArray(projects) ? projects : [];
+
   const filterValues = (key: ProjectFilterKey) =>
-    Array.from(new Set(projects.map(PROJECT_FILTER_GETTERS[key]))).sort(
-      (a, b) => a.localeCompare(b),
-    );
+    Array.from(
+      new Set(
+        safeProjects.map((project) =>
+          normalizeFilterValue(PROJECT_FILTER_GETTERS[key](project)),
+        ),
+      ),
+    )
+      .filter((v) => v !== "")
+      .sort((a, b) => a.localeCompare(b));
 
   const filterHeader = (
     key: ProjectFilterKey,
@@ -175,11 +202,14 @@ export function ProjectsTable({
     </th>
   );
 
-  const visibleProjects = projects.filter((project) =>
+  const visibleProjects = safeProjects.filter((project) =>
     (Object.keys(PROJECT_FILTER_GETTERS) as ProjectFilterKey[]).every((key) => {
       const selected = filters[key];
       return (
-        !selected || selected.includes(PROJECT_FILTER_GETTERS[key](project))
+        !selected ||
+        selected.includes(
+          normalizeFilterValue(PROJECT_FILTER_GETTERS[key](project)),
+        )
       );
     }),
   );
@@ -237,6 +267,7 @@ export function ProjectsTable({
                 }
               />
             </th>
+            <th className={`${TH_CTR} w-[150px]`}>Running Status</th>
             <th className={`${TH_CTR} w-[140px]`}>Go live Planned date</th>
 
             {DOI_COLUMNS.map((stage, index) => {
@@ -358,13 +389,9 @@ export function ProjectsTable({
           )}
           {visibleProjects.map((project, index) => (
             <ProjectRow
-              // Keyed on the project alone. It used to include `rowKeySeed`
-              // (= doiRefresh), so every tick toggle changed the key of every
-              // row and remounted the whole table, dropping focus and any open
-              // popup. React re-renders on prop change without help.
               key={project.id}
               project={project}
-              index={index}
+              index={pageStart + index}
               expandedIndex={expandedIndex}
               activeStage={activeStage}
               activeStageData={activeStageData}
@@ -386,6 +413,7 @@ export function ProjectsTable({
               onSetWorkflowTickColor={onSetWorkflowTickColor}
               onSetDoiBadgeColor={onSetDoiBadgeColor}
               onYearChange={onYearChange}
+              onRunningStatusChange={onRunningStatusChange}
               onSetTransitionRag={onSetTransitionRag}
             />
           ))}

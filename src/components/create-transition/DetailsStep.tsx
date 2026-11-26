@@ -12,6 +12,7 @@ import {
 import type { NewTransitionForm } from "./types";
 import { DateInput } from "@/components/DateInput";
 import { responsibleSscLabel } from "@/lib/utils";
+import { getRunningStatusOptions } from "@/lib/runningStatus";
 
 const INPUT =
   "h-9 w-full rounded-md border border-border bg-card px-3 text-sm outline-none " +
@@ -262,9 +263,9 @@ export function DetailsStep({
             <CustomSelect
               value={form.overallStatus}
               onChange={(value) => set("overallStatus", value)}
-              options={
-                options?.creatableStatuses ?? options?.overallStatuses ?? []
-              }
+              options={getRunningStatusOptions(
+                options?.creatableStatuses ?? options?.overallStatuses ?? [],
+              )}
               placeholder="Select running status"
               allowOther
             />
