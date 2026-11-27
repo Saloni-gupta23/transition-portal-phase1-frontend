@@ -61,7 +61,7 @@ function Login() {
   return (
     <div className="relative min-h-screen">
       {/* Design switcher */}
-      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 rounded-full border border-border bg-card/90 px-2 py-1.5 shadow-elevated backdrop-blur">
+      {/* <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 rounded-full border border-border bg-card/90 px-2 py-1.5 shadow-elevated backdrop-blur">
         <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-1">
           Design
         </span>
@@ -79,7 +79,7 @@ function Login() {
             {d.label}
           </button>
         ))}
-      </div>
+      </div> */}
 
       {active === 1 && <DesignOne {...props} />}
       {active === 2 && <DesignTwo {...props} />}
