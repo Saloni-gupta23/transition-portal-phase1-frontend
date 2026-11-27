@@ -74,8 +74,11 @@ const SORT_LABEL: Record<SortOption, string> = {
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface ProjectsToolbarProps {
+  /** Server-wide search (?q, set from the top bar); used by Export. */
   query: string;
-  onQueryChange: (value: string) => void;
+  /** "Search in page": filters the rows on the current page in the browser. */
+  pageQuery: string;
+  onPageQueryChange: (value: string) => void;
   sscType: SSCType | "ALL";
   onSSCTypeChange: (value: SSCType | "ALL") => void;
   status: string;
@@ -91,7 +94,8 @@ interface ProjectsToolbarProps {
 
 export function ProjectsToolbar({
   query,
-  onQueryChange,
+  pageQuery,
+  onPageQueryChange,
   sscType,
   onSSCTypeChange,
   status,
@@ -159,9 +163,10 @@ export function ProjectsToolbar({
         <div className="relative w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Search projects"
+            value={pageQuery}
+            onChange={(event) => onPageQueryChange(event.target.value)}
+            placeholder="Search in page"
+            aria-label="Search in the transitions on this page"
             className="h-10 w-full rounded-2xl border border-border bg-background pl-11 pr-4 text-sm outline-none ring-ring/30 focus:border-ring focus:ring-2"
           />
         </div>

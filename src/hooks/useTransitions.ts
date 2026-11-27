@@ -1,5 +1,4 @@
-// src/hooks/useTransitions.ts - FINAL - PURA CODE
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { transitionService } from "@/services/transitionService";
 
 function toCamel(s: string) {
@@ -78,84 +77,62 @@ function applyAliases(out: any) {
   return out;
 }
 
+/** Wait after the last keystroke before searching, so typing sends one request. */
+const SEARCH_DEBOUNCE_MS = 300;
+
+/**
+ * One page of the projects list. Search, filters, sort and paging all run on
+ * the server (GET /transitions), so search covers every transition, not just
+ * the rows on screen. On Hold and Cancelled are left out; they have their own pages.
+ */
 export function useTransitions(args: any = {}) {
-  const page = args.page ?? 1;
-  const pageSize = args.limit ?? args.pageSize ?? 20;
+  const page = Math.max(1, Number(args.page ?? 1));
+  const pageSize = Number(args.limit ?? args.pageSize ?? 20);
   const rawSsc = args.ssc_type ?? args.sscType;
-  const rawQ = args.q ?? args.query;
+  const q = String(args.q ?? args.query ?? "").trim();
   const status = args.status;
   const sort = args.sort;
 
-  const [allRows, setAllRows] = useState<any[]>([]);
+  const [rows, setRows] = useState<any[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, requestedPage: 1, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
   const updateTransitionStatus = useCallback((id: number, newStatus: string, rag: any) => {
-    setAllRows((prev: any[]) => prev.map((t: any) => Number(t.id) === Number(id) ? { ...t, overall_status: newStatus, gantt_rag_status: rag } : t));
+    setRows((prev: any[]) => prev.map((t: any) => Number(t.id) === Number(id) ? { ...t, overall_status: newStatus, gantt_rag_status: rag } : t));
   }, []);
 
+  const filters = useMemo(() => {
+    const f: Record<string, string | number> = { page, limit: pageSize, exclude_status: "Hold,Cancelled" };
+    if (rawSsc && rawSsc !== "ALL") f.ssc_type = String(rawSsc);
+    if (status && status !== "ALL") f.status = String(status);
+    if (sort) f.sort = String(sort);
+    if (q) f.q = q;
+    return f;
+  }, [page, pageSize, rawSsc, status, sort, q]);
+
+  const lastQ = useRef(q);
   useEffect(() => {
     let cancelled = false;
-    const load = async () => {
-      setLoading(true);
+    // Debounce typing; other changes go out on the next tick, which also folds
+    // a filter change and the page reset to 1 that follows it into one request.
+    const delay = lastQ.current !== q ? SEARCH_DEBOUNCE_MS : 0;
+    lastQ.current = q;
+    const timer = setTimeout(async () => {
       try {
-        // Every row in one request. Walking 20-row pages (and then fetching
-        // rows one by one for owner/HQ, which the list already includes)
-        // ran into the rate limiter once there were thousands of transitions.
-        const res = await transitionService.getAll({ limit: "all" });
-        const all = res.data.map((r: any) => applyAliases(flattenRow(r)));
+        const res = await transitionService.getAll(filters);
         if (cancelled) return;
-        setAllRows(all);
+        setRows(res.data.map((r: any) => applyAliases(flattenRow(r))));
+        setPagination({ page: res.pagination.page, requestedPage: page, total: res.pagination.total, totalPages: Math.max(1, res.pagination.totalPages) });
       } catch (e) { console.log("LOAD ERROR:", e); }
       finally { if (!cancelled) setLoading(false); }
-    };
-    load();
-    return () => { cancelled = true; };
-  }, [reloadKey]);
+    }, delay);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [filters, reloadKey, q, page]);
 
-  const filtered = useMemo(
-    () =>
-      allRows.filter((t: any) => {
-        if (t.overall_status === "Hold" || t.overall_status === "Cancelled") return false;
-        if (rawSsc && rawSsc !== "ALL") {
-          const v = String(t.ssc_type ?? t.sscType ?? "").toUpperCase();
-          if (v !== String(rawSsc).toUpperCase()) return false;
-        }
-        if (status && status !== "ALL") {
-          if (String(t.overall_status ?? "") !== String(status)) return false;
-        }
-        if (rawQ && String(rawQ).trim()) {
-          const q = String(rawQ).toLowerCase();
-          const hay = `${t.service_area ?? ""} ${t.service_title ?? ""} ${t.id ?? ""}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      }),
-    [allRows, rawSsc, rawQ, status],
-  );
-
-  const sorted = useMemo(
-    () =>
-      [...filtered].sort((a: any, b: any) => {
-        const da = new Date(a.created_at ?? 0).getTime();
-        const db = new Date(b.created_at ?? 0).getTime();
-        if (sort === "oldest_first") return da - db;
-        return db - da;
-      }),
-    [filtered, sort],
-  );
-
-  const total = sorted.length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const start = (safePage - 1) * pageSize;
-  const pageRows = useMemo(
-    () => sorted.slice(start, start + pageSize),
-    [sorted, start, pageSize],
-  );
   const projects = useMemo(
     () =>
-      pageRows.map((t: any) => ({
+      rows.map((t: any) => ({
         ...t,
         id: String(t.id),
         sscType: t.ssc_type ?? t.sscType ?? "",
@@ -164,9 +141,17 @@ export function useTransitions(args: any = {}) {
         plannedStart: t.planned_start_date ?? t.plannedStart ?? null,
         goLivePlanned: t.goLivePlanned ?? t.go_live_planned ?? t.go_live_planned_date ?? null,
       })),
-    [pageRows],
+    [rows],
   );
 
-  return { transitions: pageRows, projects, total, totalPages, from: total === 0 ? 0 : start + 1, to: Math.min(start + pageSize, total), counts: null, loading, error: null, reload, updateTransitionStatus };
+  const { total, totalPages } = pagination;
+  const start = (pagination.page - 1) * pageSize;
+  return {
+    transitions: rows, projects, total, totalPages,
+    /** Set when the server moved a page past the end back to its last page. */
+    clampedPage: pagination.page < pagination.requestedPage ? pagination.page : null,
+    from: total === 0 ? 0 : start + 1, to: Math.min(start + rows.length, total),
+    counts: null, loading, error: null, reload, updateTransitionStatus,
+  };
 }
 export default useTransitions;

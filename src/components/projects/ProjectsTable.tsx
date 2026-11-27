@@ -138,11 +138,36 @@ interface ProjectsTableProps {
   rowKeySeed: number;
   filters: ProjectFilters;
   onFilterChange: (key: ProjectFilterKey, values: string[] | null) => void;
+  /** "Search in page" text: filters only the rows already on this page. */
+  pageSearch?: string;
+}
+
+/** Fields "Search in page" looks at; the same ones the server-wide search uses. */
+const PAGE_SEARCH_FIELDS = [
+  "transition_code",
+  "service_title",
+  "unit",
+  "vertical",
+  "service_area",
+  "job_position",
+  "responsible_hq_name",
+  "responsible_ssc_name",
+  "owner_name",
+  "candidate_name",
+  "uniq_id",
+  "ref_id",
+] as const;
+
+function matchesPageSearch(project: Project, needle: string) {
+  if (!needle) return true;
+  const row = project as unknown as Record<string, unknown>;
+  return PAGE_SEARCH_FIELDS.some((f) => String(row[f] ?? "").toLowerCase().includes(needle));
 }
 
 export function ProjectsTable({
   projects,
   pageStart = 0,
+  pageSearch = "",
   expandedStage,
   expandedIndex,
   activeStage,
@@ -202,7 +227,9 @@ export function ProjectsTable({
     </th>
   );
 
+  const pageNeedle = pageSearch.trim().toLowerCase();
   const visibleProjects = safeProjects.filter((project) =>
+    matchesPageSearch(project, pageNeedle) &&
     (Object.keys(PROJECT_FILTER_GETTERS) as ProjectFilterKey[]).every((key) => {
       const selected = filters[key];
       return (
@@ -387,11 +414,18 @@ export function ProjectsTable({
               />
             </tr>
           )}
-          {visibleProjects.map((project, index) => (
+          {visibleProjects.length === 0 && safeProjects.length > 0 && (
+            <tr>
+              <td colSpan={100} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                No transitions on this page match. Use the search at the top to search all transitions.
+              </td>
+            </tr>
+          )}
+          {visibleProjects.map((project) => (
             <ProjectRow
               key={project.id}
               project={project}
-              index={pageStart + index}
+              index={pageStart + safeProjects.indexOf(project)}
               expandedIndex={expandedIndex}
               activeStage={activeStage}
               activeStageData={activeStageData}

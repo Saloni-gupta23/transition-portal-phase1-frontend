@@ -39,6 +39,8 @@ function ProjectsPage() {
   const displaySscType = lockedSSC ?? sscType;
 
   const [query, setQuery] = useState(routeQ ?? "");
+  // "Search in page": browser-only filter over the rows already loaded.
+  const [pageQuery, setPageQuery] = useState("");
   const [status, setStatus] = useState<string>("ALL");
   const [sort, setSort] = useState<SortOption>("newest_first");
   const [page, setPage] = useState(1);
@@ -62,10 +64,6 @@ function ProjectsPage() {
   useEffect(() => { if ((routeQ ?? "") !== query) setQuery(routeQ ?? ""); }, [routeQ]); // eslint-disable-line
   useEffect(() => { setProjectFilterState({ sscType, filters: {} }); }, [sscType]);
 
-  const handleQueryChange = useCallback((value: string) => {
-    setQuery(value);
-    navigate({ search: (previous) => ({ ...previous, q: value || undefined }) });
-  }, [navigate]);
 
   const handleSSCTypeChange = useCallback((value: SSCType | "ALL") => {
     if (lockedSSC) return;
@@ -75,9 +73,13 @@ function ProjectsPage() {
 
   const effectiveSscType = lockedSSC ?? sscType;
 
-  const { transitions: allTransitions, projects: allProjects, loading, reload, updateTransitionStatus, total, totalPages: hookTotalPages, from, to } = useTransitions({
+  const { transitions: allTransitions, projects: allProjects, loading, reload, updateTransitionStatus, total, totalPages: hookTotalPages, clampedPage, from, to } = useTransitions({
     ssc_type: effectiveSscType, status, q: query, sort, page, limit: pageSize,
   } as any);
+
+  // The server clamps a page past the end (e.g. after a search shrinks the
+  // list) to the last page; follow it so the pager and row numbers agree.
+  useEffect(() => { if (clampedPage !== null) setPage(clampedPage); }, [clampedPage]);
 
   const transitions = useMemo(() => {
     const safe = Array.isArray(allTransitions) ? allTransitions : [];
@@ -174,7 +176,7 @@ function ProjectsPage() {
     <div className="h-full min-h-0">
       <div className="flex h-full min-h-0 flex-col rounded-[24px] border border-border bg-card shadow-card">
         <div className="shrink-0">
-          <ProjectsToolbar query={query} onQueryChange={handleQueryChange} sscType={displaySscType} onSSCTypeChange={handleSSCTypeChange} status={status} onStatusChange={setStatus} sort={sort} onSortChange={setSort} lockedSSC={lockedSSC} projects={projects} doiStagesCache={doiStagesCache} onImported={reload} />
+          <ProjectsToolbar query={query} pageQuery={pageQuery} onPageQueryChange={setPageQuery} sscType={displaySscType} onSSCTypeChange={handleSSCTypeChange} status={status} onStatusChange={setStatus} sort={sort} onSortChange={setSort} lockedSSC={lockedSSC} projects={projects} doiStagesCache={doiStagesCache} onImported={reload} />
         </div>
         {loading ? (
           <div className="flex items-center justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
@@ -191,7 +193,7 @@ function ProjectsPage() {
               isWorkPackageChecked={isWorkPackageChecked} getWorkflowDates={getWorkflowDates} getWorkflowTickColor={getWorkflowTickColor} getDoiBadgeColor={getDoiBadgeColor} getDoiInProgress={getDoiInProgress} getTransitionRagStatus={getTransitionRagStatus}
               onToggleWorkPackage={toggleWorkPackage} onWorkflowDatesUpdated={handleWorkflowDatesUpdated} onSetWorkflowTickColor={setWorkflowTickColor} onSetDoiBadgeColor={setDoiBadgeColor}
               onYearChange={handleYearChange} onRunningStatusChange={handleRunningStatusChange} onSetTransitionRag={handleSetTransitionRag}
-              rowKeySeed={doiRefresh} filters={projectFilters}
+              rowKeySeed={doiRefresh} filters={projectFilters} pageSearch={pageQuery}
               onFilterChange={(key, values) => setProjectFilterState({ sscType, filters: { ...projectFilters, [key]: values } })}
             />
             <div className="sticky bottom-0 z-20 flex shrink-0 items-center justify-between border-t border-border bg-card px-4 py-3">
