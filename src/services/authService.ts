@@ -144,6 +144,22 @@ export const authService = {
     return res;
   },
 
+  loginWithMicrosoft: async (
+    code: string,
+    nonce: string,
+  ): Promise<LoginResponse> => {
+    const res = await api.post<LoginResponse>("/auth/microsoft/exchange", {
+      code,
+      nonce,
+    });
+    if (!res?.success || !res.data?.token) {
+      throw new Error(res?.message || "Microsoft sign-in failed.");
+    }
+    persistSession(res.data.token, res.data.user);
+    broadcastLogin(res.data.token, res.data.user);
+    return res;
+  },
+
   logout: async () => {
     try {
       await api.post("/auth/logout", {});

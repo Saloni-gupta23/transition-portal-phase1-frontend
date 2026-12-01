@@ -60,7 +60,11 @@ export function getScopedSSC(
   if (!user) return null;
 
   // 1. Agar Backend se sscScope aa raha hai toh wahi use karo
-  if (user.sscScope === "TSSC" || user.sscScope === "CSSC" || user.sscScope === "ITSSC") {
+  if (
+    user.sscScope === "TSSC" ||
+    user.sscScope === "CSSC" ||
+    user.sscScope === "ITSSC"
+  ) {
     return user.sscScope;
   }
 
@@ -104,6 +108,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithMicrosoft: (code: string, nonce: string) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (
     currentPassword: string,
@@ -196,7 +201,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const events = ["mousemove", "mousedown", "keydown", "scroll", "touchstart"];
+    const events = [
+      "mousemove",
+      "mousedown",
+      "keydown",
+      "scroll",
+      "touchstart",
+    ];
     events.forEach((e) =>
       window.addEventListener(e, touch, { passive: true, capture: true }),
     );
@@ -260,7 +271,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: stored.role as Role,
           initials: makeInitials(stored.name),
           mustResetPassword: stored.mustResetPassword,
-          sscScope: (stored as any).sscScope ?? (stored as any).ssc_scope ?? null,
+          sscScope:
+            (stored as any).sscScope ?? (stored as any).ssc_scope ?? null,
         });
       }
 
@@ -304,6 +316,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const loginWithMicrosoft = useCallback(
+    async (code: string, nonce: string) => {
+      const res = await authService.loginWithMicrosoft(code, nonce);
+      const u = res.data.user;
+      setUser({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role as Role,
+        initials: makeInitials(u.name),
+        mustResetPassword: u.mustResetPassword,
+        sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
+      });
+    },
+    [],
+  );
+
   const logout = async () => {
     try {
       await authService.logout();
@@ -322,7 +351,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, logout, resetPassword }}
+      value={{
+        user,
+        loading,
+        login,
+        loginWithMicrosoft,
+        logout,
+        resetPassword,
+      }}
     >
       {children}
       {signedIn && idleSecondsLeft !== null && (

@@ -2,6 +2,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import CONFIG from "@/config/config";
 import { DesignOne } from "@/components/login/DesignOne";
 import { DesignTwo } from "@/components/login/DesignTwo";
 import { DesignThree } from "@/components/login/DesignThree";
@@ -20,14 +21,25 @@ const DESIGNS = [
   { id: 5, label: "5" },
 ];
 
+// Ties a Microsoft handoff code to the tab that started sign-in, so a code
+// planted in a link (login CSRF) cannot be redeemed by another browser.
+const MS_NONCE_KEY = "ms_login_nonce";
+
+function newNonce(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function Login() {
-  const { login, user } = useAuth();
+  const { login, loginWithMicrosoft, user } = useAuth();
   const navigate = useNavigate();
   const [active, setActive] = useState(1);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [microsoftLoading, setMicrosoftLoading] = useState(false);
 
   // Redirect only after the current tab's session has been validated.
   useEffect(() => {
@@ -48,6 +60,60 @@ function Login() {
     }
   };
 
+  const handleMicrosoftLogin = () => {
+    setError("");
+    setMicrosoftLoading(true);
+    const nonce = newNonce();
+    sessionStorage.setItem(MS_NONCE_KEY, nonce);
+    window.location.assign(
+      `${CONFIG.API_URL}/api/v1/auth/microsoft/login?nonce=${nonce}`,
+    );
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const code = params.get("microsoft_code");
+    const errorCode = params.get("microsoft_error");
+    if (!code && !errorCode) return;
+
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+
+    const nonce = sessionStorage.getItem(MS_NONCE_KEY);
+    sessionStorage.removeItem(MS_NONCE_KEY);
+
+    if (errorCode) {
+      const messages: Record<string, string> = {
+        account_not_found:
+          "No active portal account is associated with this Microsoft account.",
+        oauth_failed: "Microsoft sign-in failed. Please try again.",
+        invalid_state:
+          "Microsoft sign-in could not be verified. Please try again.",
+      };
+      setError(messages[errorCode] || "Microsoft sign-in failed.");
+      return;
+    }
+    if (!code) return;
+    if (!nonce) {
+      // This tab never started a Microsoft sign-in: ignore the code.
+      setError("Microsoft sign-in could not be verified. Please try again.");
+      return;
+    }
+
+    setMicrosoftLoading(true);
+    void loginWithMicrosoft(code, nonce)
+      .then(() => navigate({ to: "/projects" }))
+      .catch((err: unknown) => {
+        setError(
+          err instanceof Error ? err.message : "Microsoft sign-in failed.",
+        );
+      })
+      .finally(() => setMicrosoftLoading(false));
+  }, [loginWithMicrosoft, navigate]);
+
   const props = {
     email,
     setEmail,
@@ -55,6 +121,8 @@ function Login() {
     setPassword,
     error,
     loading,
+    microsoftLoading,
+    onMicrosoftLogin: handleMicrosoftLogin,
     onSubmit: handleLogin,
   };
 

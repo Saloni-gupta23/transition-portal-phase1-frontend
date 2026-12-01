@@ -12,6 +12,8 @@ interface LoginProps {
   setPassword: (v: string) => void;
   error: string;
   loading: boolean;
+  microsoftLoading: boolean;
+  onMicrosoftLogin: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
 
@@ -22,6 +24,8 @@ export function DesignOne({
   setPassword,
   error,
   loading,
+  microsoftLoading,
+  onMicrosoftLogin,
   onSubmit,
 }: LoginProps) {
   const [show, setShow] = useState(false);
@@ -121,11 +125,44 @@ export function DesignOne({
                 type="submit"
                 size="lg"
                 className="w-full"
-                disabled={loading}
+                disabled={loading || microsoftLoading}
               >
                 {loading ? "Signing in…" : "Sign in"}
               </Button>
             </form>
+
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">
+                  Or
+                </span>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="w-full gap-3"
+              disabled={loading || microsoftLoading}
+              onClick={onMicrosoftLogin}
+            >
+              <span
+                className="grid h-4 w-4 grid-cols-2 gap-0.5"
+                aria-hidden="true"
+              >
+                <span className="bg-[#f25022]" />
+                <span className="bg-[#7fba00]" />
+                <span className="bg-[#00a4ef]" />
+                <span className="bg-[#ffb900]" />
+              </span>
+              {microsoftLoading
+                ? "Connecting to Microsoft…"
+                : "Sign in with Microsoft"}
+            </Button>
 
             <p className="mt-8 text-center text-[11px] text-muted-foreground">
               Internal use only · Phoenix Contact India SSC
