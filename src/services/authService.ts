@@ -8,6 +8,8 @@ export interface AuthUser {
   email: string;
   role: string;
   mustResetPassword: boolean;
+  /** False for Microsoft-only users. Absent from password-login responses. */
+  hasPassword?: boolean;
 }
 
 export interface LoginResponse {

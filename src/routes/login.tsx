@@ -92,6 +92,8 @@ function Login() {
         oauth_failed: "Microsoft sign-in failed. Please try again.",
         invalid_state:
           "Microsoft sign-in could not be verified. Please try again.",
+        account_conflict:
+          "This portal account is linked to a different Microsoft account. Contact an administrator.",
       };
       setError(messages[errorCode] || "Microsoft sign-in failed.");
       return;

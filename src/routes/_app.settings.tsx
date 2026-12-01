@@ -84,6 +84,9 @@ function SettingsPage() {
   };
 
   const roleLabel = user?.role ? (ROLE_LABEL[user.role] ?? user.role) : "—";
+  // Microsoft-only users have no password, so there is nothing to change.
+  // Unknown (older stored session) counts as having one.
+  const hasPassword = user?.hasPassword !== false;
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -136,12 +139,14 @@ function SettingsPage() {
               ["Full Name", user?.name ?? "—"],
               ["Email", user?.email ?? "—"],
               ["Role", roleLabel],
-              [
-                "Password Status",
-                user?.mustResetPassword
-                  ? "Temporary — please reset"
-                  : "Custom password set",
-              ],
+              hasPassword
+                ? [
+                    "Password Status",
+                    user?.mustResetPassword
+                      ? "Temporary — please reset"
+                      : "Custom password set",
+                  ]
+                : ["Sign-in Method", "Microsoft"],
             ].map(([label, value]) => (
               <div
                 key={label}
@@ -165,129 +170,133 @@ function SettingsPage() {
         </Card>
 
         {/* Change Password */}
-        <Card>
-          <CardHeader
-            title="Change Password"
-            subtitle="Set a new password for your account"
-          />
-          <form onSubmit={handleReset} className="space-y-4 px-5 py-5">
-            {/* The API now requires proof of possession — a stolen token used
+        {hasPassword && (
+          <Card>
+            <CardHeader
+              title="Change Password"
+              subtitle="Set a new password for your account"
+            />
+            <form onSubmit={handleReset} className="space-y-4 px-5 py-5">
+              {/* The API now requires proof of possession — a stolen token used
                 to be enough to take over the account. */}
-            <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Current Password <span className="text-rag-red">*</span>
-              </label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                placeholder="Your current password"
-                className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                New Password <span className="text-rag-red">*</span>
-              </label>
-              <div className="relative">
+              <div>
+                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Current Password <span className="text-rag-red">*</span>
+                </label>
                 <input
-                  type={showNewPassword ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
                   required
-                  placeholder="Min. 8 characters"
-                  className="h-9 w-full rounded-md border border-border bg-surface px-3 pr-10 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+                  autoComplete="current-password"
+                  placeholder="Your current password"
+                  className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPassword((shown) => !shown)}
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
-                  aria-label={
-                    showNewPassword ? "Hide new password" : "Show new password"
-                  }
-                  aria-pressed={showNewPassword}
-                >
-                  {showNewPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
               </div>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Confirm Password <span className="text-rag-red">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  required
-                  placeholder="Repeat new password"
-                  className="h-9 w-full rounded-md border border-border bg-surface px-3 pr-10 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword((shown) => !shown)}
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
-                  aria-label={
-                    showConfirmPassword
-                      ? "Hide confirm password"
-                      : "Show confirm password"
-                  }
-                  aria-pressed={showConfirmPassword}
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
+              <div>
+                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  New Password <span className="text-rag-red">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    placeholder="Min. 8 characters"
+                    className="h-9 w-full rounded-md border border-border bg-surface px-3 pr-10 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((shown) => !shown)}
+                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                    aria-label={
+                      showNewPassword
+                        ? "Hide new password"
+                        : "Show new password"
+                    }
+                    aria-pressed={showNewPassword}
+                  >
+                    {showNewPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
               </div>
-              {confirm.length > 0 && (
-                <p
-                  className={`mt-1.5 flex items-center gap-1.5 text-xs font-medium ${
-                    newPassword === confirm
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-rag-red"
-                  }`}
-                  role="status"
-                >
-                  {newPassword === confirm ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Passwords match
-                    </>
-                  ) : (
-                    <>
-                      <AlertCircle className="h-3.5 w-3.5" /> Passwords do not
-                      match
-                    </>
-                  )}
-                </p>
+              <div>
+                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Confirm Password <span className="text-rag-red">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    required
+                    placeholder="Repeat new password"
+                    className="h-9 w-full rounded-md border border-border bg-surface px-3 pr-10 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((shown) => !shown)}
+                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    aria-pressed={showConfirmPassword}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                {confirm.length > 0 && (
+                  <p
+                    className={`mt-1.5 flex items-center gap-1.5 text-xs font-medium ${
+                      newPassword === confirm
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-rag-red"
+                    }`}
+                    role="status"
+                  >
+                    {newPassword === confirm ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Passwords match
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="h-3.5 w-3.5" /> Passwords do not
+                        match
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              {error && (
+                <div className="flex items-center gap-2 rounded-lg border border-rag-red/30 bg-rag-red/10 px-3 py-2 text-sm text-rag-red">
+                  <AlertCircle className="h-4 w-4 shrink-0" /> {error}
+                </div>
               )}
-            </div>
+              {success && (
+                <div className="flex items-center gap-2 rounded-lg border border-rag-green/30 bg-rag-green/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" /> Password changed
+                  successfully!
+                </div>
+              )}
 
-            {error && (
-              <div className="flex items-center gap-2 rounded-lg border border-rag-red/30 bg-rag-red/10 px-3 py-2 text-sm text-rag-red">
-                <AlertCircle className="h-4 w-4 shrink-0" /> {error}
-              </div>
-            )}
-            {success && (
-              <div className="flex items-center gap-2 rounded-lg border border-rag-green/30 bg-rag-green/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="h-4 w-4 shrink-0" /> Password changed
-                successfully!
-              </div>
-            )}
-
-            <Button type="submit" disabled={loading}>
-              {loading ? "Saving…" : "Save New Password"}
-            </Button>
-          </form>
-        </Card>
+              <Button type="submit" disabled={loading}>
+                {loading ? "Saving…" : "Save New Password"}
+              </Button>
+            </form>
+          </Card>
+        )}
       </div>
     </div>
   );

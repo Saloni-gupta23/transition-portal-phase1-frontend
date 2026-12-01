@@ -29,6 +29,8 @@ export interface User {
   role: Role;
   initials: string;
   mustResetPassword: boolean;
+  /** False for Microsoft-only users, who have no password to change. */
+  hasPassword?: boolean;
   sscScope?: "TSSC" | "CSSC" | "ITSSC" | null;
 }
 
@@ -271,6 +273,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: stored.role as Role,
           initials: makeInitials(stored.name),
           mustResetPassword: stored.mustResetPassword,
+          hasPassword: stored.hasPassword,
           sscScope:
             (stored as any).sscScope ?? (stored as any).ssc_scope ?? null,
         });
@@ -287,6 +290,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: u.role as Role,
           initials: makeInitials(u.name),
           mustResetPassword: u.mustResetPassword,
+          hasPassword: u.hasPassword,
           sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
         });
       } catch {
@@ -327,6 +331,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         role: u.role as Role,
         initials: makeInitials(u.name),
         mustResetPassword: u.mustResetPassword,
+        hasPassword: u.hasPassword,
         sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
       });
     },
