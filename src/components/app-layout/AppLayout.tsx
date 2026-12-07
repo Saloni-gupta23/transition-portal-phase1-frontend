@@ -149,7 +149,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }, [mobileSidebarOpen]);
 
   useEffect(() => {
-    if (user?.mustResetPassword) return;
     let cancelled = false;
 
     const loadCounts = async () => {
@@ -174,8 +173,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const handleTransitionsChanged = (event: Event) => {
       if (event instanceof CustomEvent) {
         const detail = event.detail as
-          | { previousStatus?: string; status?: string }
-          | undefined;
+          { previousStatus?: string; status?: string } | undefined;
         if (detail?.previousStatus && detail.status) {
           countRequestSeq.current += 1;
           if (detail.previousStatus !== "Hold" && detail.status === "Hold") {
@@ -214,7 +212,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         handleTransitionsChanged,
       );
     };
-  }, [visibleFilter, user?.mustResetPassword]);
+  }, [visibleFilter]);
 
   const items = NAV.filter(
     (n) =>

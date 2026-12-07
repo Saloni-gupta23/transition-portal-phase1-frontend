@@ -7,9 +7,6 @@ export interface AuthUser {
   name: string;
   email: string;
   role: string;
-  mustResetPassword: boolean;
-  /** False for Microsoft-only users. Absent from password-login responses. */
-  hasPassword?: boolean;
 }
 
 export interface LoginResponse {
@@ -23,7 +20,7 @@ export interface LoginResponse {
 
 export interface MeResponse {
   success: boolean;
-  data: AuthUser & { isBootstrapUser: boolean };
+  data: AuthUser;
 }
 
 const TOKEN_KEY = "pc.token";
@@ -133,19 +130,6 @@ export function onAuthBroadcast(handlers: {
 }
 
 export const authService = {
-  login: async (email: string, password: string): Promise<LoginResponse> => {
-    const res = await api.post<LoginResponse>("/auth/login", {
-      email,
-      password,
-    });
-    if (!res?.success || !res.data?.token) {
-      throw new Error(res?.message || "Login failed.");
-    }
-    persistSession(res.data.token, res.data.user);
-    broadcastLogin(res.data.token, res.data.user);
-    return res;
-  },
-
   loginWithMicrosoft: async (
     code: string,
     nonce: string,
@@ -175,31 +159,6 @@ export const authService = {
 
   me: async (): Promise<MeResponse> => {
     return api.get<MeResponse>("/auth/me");
-  },
-
-  /**
-   * The API requires the current password (a stolen token used to be enough to
-   * take over the account) and returns a replacement token, because changing
-   * the password invalidates every previously issued one.
-   */
-  resetPassword: async (currentPassword: string, newPassword: string) => {
-    const res = await api.post<{
-      success: boolean;
-      message: string;
-      data: { mustResetPassword: boolean; token?: string };
-    }>("/auth/reset-password", { currentPassword, newPassword });
-
-    if (res?.data?.token) {
-      safeStorage.set(TOKEN_KEY, res.data.token);
-      const stored = authService.getStoredUser();
-      if (stored) {
-        safeStorage.set(
-          USER_KEY,
-          JSON.stringify({ ...stored, mustResetPassword: false }),
-        );
-      }
-    }
-    return res;
   },
 
   getStoredUser: (): AuthUser | null => {

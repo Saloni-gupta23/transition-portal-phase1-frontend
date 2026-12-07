@@ -1,35 +1,16 @@
 // components/login/DesignOne.tsx
-// Current design — logo moved to top right of form panel
+// Sign-in page: Microsoft is the only sign-in method.
 import PhoenixLogoImage from "@/assets/PhoenixLogo.png";
-import { useState } from "react";
-import { Eye, EyeOff, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui-kit";
 
 interface LoginProps {
-  email: string;
-  setEmail: (v: string) => void;
-  password: string;
-  setPassword: (v: string) => void;
   error: string;
   loading: boolean;
-  microsoftLoading: boolean;
   onMicrosoftLogin: () => void;
-  onSubmit: (e: React.FormEvent) => void;
 }
 
-export function DesignOne({
-  email,
-  setEmail,
-  password,
-  setPassword,
-  error,
-  loading,
-  microsoftLoading,
-  onMicrosoftLogin,
-  onSubmit,
-}: LoginProps) {
-  const [show, setShow] = useState(false);
-
+export function DesignOne({ error, loading, onMicrosoftLogin }: LoginProps) {
   return (
     <div className="grid min-h-screen w-full md:grid-cols-2">
       {/* LEFT — branded gradient panel */}
@@ -81,73 +62,11 @@ export function DesignOne({
               </div>
             )}
 
-            <form onSubmit={onSubmit} className="mt-8 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  Work email
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-                  placeholder="name@phoenixcontact.com"
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={show ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="h-10 w-full rounded-md border border-border bg-card px-3 pr-10 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-                    placeholder="••••••••"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShow((s) => !s)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                  >
-                    {show ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-              <Button
-                type="submit"
-                size="lg"
-                className="w-full"
-                disabled={loading || microsoftLoading}
-              >
-                {loading ? "Signing in…" : "Sign in"}
-              </Button>
-            </form>
-
-            <div className="relative my-5">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">
-                  Or
-                </span>
-              </div>
-            </div>
-
             <Button
               type="button"
-              variant="outline"
               size="lg"
-              className="w-full gap-3"
-              disabled={loading || microsoftLoading}
+              className="mt-8 w-full gap-3"
+              disabled={loading}
               onClick={onMicrosoftLogin}
             >
               <span
@@ -159,9 +78,7 @@ export function DesignOne({
                 <span className="bg-[#00a4ef]" />
                 <span className="bg-[#ffb900]" />
               </span>
-              {microsoftLoading
-                ? "Connecting to Microsoft…"
-                : "Sign in with Microsoft"}
+              {loading ? "Connecting to Microsoft…" : "Sign in with Microsoft"}
             </Button>
 
             <p className="mt-8 text-center text-[11px] text-muted-foreground">

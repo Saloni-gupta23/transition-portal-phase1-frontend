@@ -9,8 +9,8 @@ const EXPLICIT_API_URL = import.meta.env.VITE_API_URL?.trim();
 const CONFIG = {
   /** True for `vite build` (production), false for `vite dev`. */
   DEPLOYMENT: import.meta.env.PROD,
-  LOCAL_API_URL: "http://localhost:81",
-  PRODUCTION_API_URL: EXPLICIT_API_URL || "http://13.233.74.65:81",
+  LOCAL_API_URL: "https://pxc-cip-tms.aks-staging.europe.phoenixcontact.com/",
+  PRODUCTION_API_URL: EXPLICIT_API_URL || "http://127.0.0.1:81",
   get API_URL(): string {
     if (EXPLICIT_API_URL) return EXPLICIT_API_URL;
     return this.DEPLOYMENT ? this.PRODUCTION_API_URL : this.LOCAL_API_URL;

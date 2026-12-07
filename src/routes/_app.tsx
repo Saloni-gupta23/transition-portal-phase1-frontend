@@ -35,15 +35,6 @@ function AppLayoutWrapper() {
     }
   }, [user, loading, navigate]);
 
-  // The API rejects every business route with 403 PASSWORD_RESET_REQUIRED while
-  // this flag is set. Without this redirect the user just saw an empty app —
-  // zero SSC counts, empty dropdowns, "No results found" — and no explanation.
-  useEffect(() => {
-    if (!loading && user?.mustResetPassword && pathname !== "/settings") {
-      navigate({ to: "/settings", replace: true });
-    }
-  }, [user, loading, pathname, navigate]);
-
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">

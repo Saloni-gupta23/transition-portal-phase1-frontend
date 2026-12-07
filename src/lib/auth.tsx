@@ -28,9 +28,6 @@ export interface User {
   email: string;
   role: Role;
   initials: string;
-  mustResetPassword: boolean;
-  /** False for Microsoft-only users, who have no password to change. */
-  hasPassword?: boolean;
   sscScope?: "TSSC" | "CSSC" | "ITSSC" | null;
 }
 
@@ -109,13 +106,8 @@ export function makeInitials(name: string): string {
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
   loginWithMicrosoft: (code: string, nonce: string) => Promise<void>;
   logout: () => Promise<void>;
-  resetPassword: (
-    currentPassword: string,
-    newPassword: string,
-  ) => Promise<void>;
 }
 
 const IDLE_WARN_MS = 10 * 60 * 1000;
@@ -245,7 +237,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email: u.email,
             role: u.role as Role,
             initials: makeInitials(u.name),
-            mustResetPassword: u.mustResetPassword,
             sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
           }),
       }),
@@ -272,8 +263,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: stored.email,
           role: stored.role as Role,
           initials: makeInitials(stored.name),
-          mustResetPassword: stored.mustResetPassword,
-          hasPassword: stored.hasPassword,
           sscScope:
             (stored as any).sscScope ?? (stored as any).ssc_scope ?? null,
         });
@@ -289,8 +278,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: u.email,
           role: u.role as Role,
           initials: makeInitials(u.name),
-          mustResetPassword: u.mustResetPassword,
-          hasPassword: u.hasPassword,
           sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
         });
       } catch {
@@ -306,20 +293,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [clear]);
 
-  const login = async (email: string, password: string) => {
-    const res = await authService.login(email, password);
-    const u = res.data.user;
-    setUser({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      role: u.role as Role,
-      initials: makeInitials(u.name),
-      mustResetPassword: u.mustResetPassword,
-      sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
-    });
-  };
-
   const loginWithMicrosoft = useCallback(
     async (code: string, nonce: string) => {
       const res = await authService.loginWithMicrosoft(code, nonce);
@@ -330,8 +303,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: u.email,
         role: u.role as Role,
         initials: makeInitials(u.name),
-        mustResetPassword: u.mustResetPassword,
-        hasPassword: u.hasPassword,
         sscScope: (u as any).sscScope ?? (u as any).ssc_scope ?? null,
       });
     },
@@ -346,23 +317,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const resetPassword = async (
-    currentPassword: string,
-    newPassword: string,
-  ) => {
-    await authService.resetPassword(currentPassword, newPassword);
-    setUser((prev) => (prev ? { ...prev, mustResetPassword: false } : prev));
-  };
-
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
-        login,
         loginWithMicrosoft,
         logout,
-        resetPassword,
       }}
     >
       {children}

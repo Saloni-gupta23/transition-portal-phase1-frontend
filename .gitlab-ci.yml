@@ -1,0 +1,42 @@
+stages:
+  - build
+  - update-manifest
+
+include:
+  - component: "$CI_SERVER_FQDN/hp/ci/ci-core-container/build-image@3"
+    inputs:
+      stage: "build"
+      job_name: "build-image"
+      image_name: "acrpxchpaksstaging.azurecr.io/tms/pxc-cip-tms-frontend"
+      image_tag: "$CI_COMMIT_SHA"
+
+variables:
+  KUBERNETES_REPO_PATH: "C1NDME/k8s_front"
+  IMAGE_REPO: "acrpxchpaksstaging.azurecr.io/tms/pxc-cip-tms-frontend"
+
+updateImageTag:
+  stage: update-manifest
+  image: alpine:latest
+  needs:
+    - build-image
+  before_script:
+    - apk add --no-cache git sed
+    - git config --global user.email "gitlab-ci@phoenixcontact.com"
+    - git config --global user.name "GitLab CI"
+  script:
+    - git clone "https://oauth2:${KUBERNETES_REPO_TOKEN}@${CI_SERVER_FQDN}/${KUBERNETES_REPO_PATH}.git" k8s-repo
+    - cd k8s-repo
+    - VALUES_FILE=$(find . -name "values.yaml" -exec grep -l "${IMAGE_REPO}" {} + | head -n 1 || true)
+    - |
+      if [ -z "$VALUES_FILE" ]; then
+        echo "ERROR: No values.yaml found referencing ${IMAGE_REPO}. Files in repo:"
+        find . -maxdepth 4 -not -path '*/.*'
+        exit 1
+      fi
+    - echo "Found and updating $VALUES_FILE"
+    - 'sed -i "s|tag:.*|tag: \"${CI_COMMIT_SHA}\"|g" "$VALUES_FILE"'
+    - git add "$VALUES_FILE"
+    - git commit -m "Update image tag to ${CI_COMMIT_SHA}" || echo "No changes to commit"
+    - git push origin HEAD
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

@@ -4,22 +4,10 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import CONFIG from "@/config/config";
 import { DesignOne } from "@/components/login/DesignOne";
-import { DesignTwo } from "@/components/login/DesignTwo";
-import { DesignThree } from "@/components/login/DesignThree";
-import { DesignFour } from "@/components/login/DesignFour";
-import { DesignFive } from "@/components/login/DesignFive";
 
 export const Route = createFileRoute("/login")({
   component: Login,
 });
-
-const DESIGNS = [
-  { id: 1, label: "1" },
-  { id: 2, label: "2" },
-  { id: 3, label: "3" },
-  { id: 4, label: "4" },
-  { id: 5, label: "5" },
-];
 
 // Ties a Microsoft handoff code to the tab that started sign-in, so a code
 // planted in a link (login CSRF) cannot be redeemed by another browser.
@@ -32,33 +20,15 @@ function newNonce(): string {
 }
 
 function Login() {
-  const { login, loginWithMicrosoft, user } = useAuth();
+  const { loginWithMicrosoft, user } = useAuth();
   const navigate = useNavigate();
-  const [active, setActive] = useState(1);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const [microsoftLoading, setMicrosoftLoading] = useState(false);
 
   // Redirect only after the current tab's session has been validated.
   useEffect(() => {
     if (user) navigate({ to: "/projects" });
   }, [user, navigate]);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      await login(email, password);
-      navigate({ to: "/projects" });
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Login failed.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleMicrosoftLogin = () => {
     setError("");
@@ -116,46 +86,11 @@ function Login() {
       .finally(() => setMicrosoftLoading(false));
   }, [loginWithMicrosoft, navigate]);
 
-  const props = {
-    email,
-    setEmail,
-    password,
-    setPassword,
-    error,
-    loading,
-    microsoftLoading,
-    onMicrosoftLogin: handleMicrosoftLogin,
-    onSubmit: handleLogin,
-  };
-
   return (
-    <div className="relative min-h-screen">
-      {/* Design switcher */}
-      {/* <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 rounded-full border border-border bg-card/90 px-2 py-1.5 shadow-elevated backdrop-blur">
-        <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-1">
-          Design
-        </span>
-        {DESIGNS.map((d) => (
-          <button
-            key={d.id}
-            onClick={() => setActive(d.id)}
-            className={[
-              "flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all duration-200",
-              active === d.id
-                ? "bg-brand text-white shadow-sm scale-110"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            ].join(" ")}
-          >
-            {d.label}
-          </button>
-        ))}
-      </div> */}
-
-      {active === 1 && <DesignOne {...props} />}
-      {active === 2 && <DesignTwo {...props} />}
-      {active === 3 && <DesignThree {...props} />}
-      {active === 4 && <DesignFour {...props} />}
-      {active === 5 && <DesignFive {...props} />}
-    </div>
+    <DesignOne
+      error={error}
+      loading={microsoftLoading}
+      onMicrosoftLogin={handleMicrosoftLogin}
+    />
   );
 }
