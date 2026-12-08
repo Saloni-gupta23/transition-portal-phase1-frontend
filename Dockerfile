@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 
 ARG NODE_IMAGE=dockerregistry.europe.phoenixcontact.com/node:lts-slim
 
@@ -13,8 +12,6 @@ COPY package.json package-lock.json ./
 FROM base AS build
 RUN npm ci --legacy-peer-deps --no-audit --no-fund
 COPY . .
-ARG VITE_API_URL=https://pxc-cip-tms.aks-staging.europe.phoenixcontact.com
-ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 
 # --- Runtime dependencies only --------------------------------------------
@@ -27,6 +24,8 @@ RUN npm ci --omit=dev --legacy-peer-deps --ignore-scripts --no-audit --no-fund \
 
 # --- Runtime ---------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime
+# API_URL (the backend's base URL) is read at runtime, so the same image
+# runs in every environment. Kubernetes sets it per deployment.
 ENV NODE_ENV=production \
     PORT=8080
 WORKDIR /app
