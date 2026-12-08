@@ -9,10 +9,12 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  type ErrorComponentProps,
 } from "@tanstack/react-router";
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
+import { runtimeApiUrl } from "@/config/config";
 
 function NotFoundComponent() {
   return (
@@ -38,7 +40,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
 
@@ -117,10 +119,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   },
 );
 
+/**
+ * Hands the server's runtime config (API_URL) to the browser. It is a plain
+ * script in <head>, so it runs before the app's module scripts. `<` is
+ * escaped so a value can never close the script tag.
+ */
+function runtimeConfigScript(): string {
+  const config = { API_URL: runtimeApiUrl() ?? "" };
+  return `window.__APP_CONFIG__=${JSON.stringify(config).replace(/</g, "\\u003c")};`;
+}
+
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: runtimeConfigScript() }}
+        />
         <HeadContent />
       </head>
       <body>
