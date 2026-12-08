@@ -1,18 +1,42 @@
-FROM dockerregistry.europe.phoenixcontact.com/node:lts
+# syntax=docker/dockerfile:1
 
+ARG NODE_IMAGE=dockerregistry.europe.phoenixcontact.com/node:lts-slim
+
+# --- Base ---------------------------------------------------------------
+FROM ${NODE_IMAGE} AS base
+ARG NPM_REGISTRY=http://dockerregistry.europe.phoenixcontact.com/repository/pxc-private-npm-reference/
+WORKDIR /app
+RUN npm config set registry "${NPM_REGISTRY}"
+COPY package.json package-lock.json ./
+
+# --- Build ---------------------------------------------------------------
+FROM base AS build
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
+COPY . .
+ARG VITE_API_URL=https://pxc-cip-tms.aks-staging.europe.phoenixcontact.com
+ENV VITE_API_URL=${VITE_API_URL}
+RUN npm run build
+
+# --- Runtime dependencies only --------------------------------------------
+# The SSR bundle imports react, @tanstack/* and similar at runtime, so the
+# production dependencies are still needed. Dev tooling (vite, typescript,
+# eslint) is left out.
+FROM base AS prod-deps
+RUN npm ci --omit=dev --legacy-peer-deps --ignore-scripts --no-audit --no-fund \
+    && npm cache clean --force
+
+# --- Runtime ---------------------------------------------------------------
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production \
+    PORT=8080
 WORKDIR /app
 
-COPY package*.json ./
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --chown=node:node package.json server.mjs ./
 
-# Remove --omit=dev so devDependencies (like vite) are installed
-RUN npm config set registry http://dockerregistry.europe.phoenixcontact.com/repository/pxc-private-npm-reference/ && \
-    npm install --legacy-peer-deps
+# The official Node image ships an unprivileged "node" user (uid 1000).
+USER node
 
-COPY . .
-
-EXPOSE 81
-
-# Pass --host 0.0.0.0 and --port 81 to Vite so Traefik/Kubernetes can reach it
-
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "81"]
-
+EXPOSE 8080
+CMD ["node", "server.mjs"]

@@ -1,0 +1,20 @@
+# Installed and built inside the image
+node_modules/
+dist/
+.output/
+.tanstack/
+.wrangler/
+
+# Local env files hold developer URLs (tunnels, localhost). The image gets
+# VITE_API_URL from a build argument instead.
+.env
+.env.*
+!.env.example
+
+# Not needed in the build context
+.git/
+.gitlab-ci.yml
+Dockerfile
+.dockerignore
+*.log
+.DS_Store
