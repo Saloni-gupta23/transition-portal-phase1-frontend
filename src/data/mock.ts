@@ -19,7 +19,7 @@ export interface User {
 }
 
 // (Removed: USERS fixture array — unused, and duplicated the seeded users
-//  in the backend's db/setup.sql with a stale email for Gaurav Mishra.)
+//  in the backend's db/setup.sql with a stale email for Gaurav Misra.)
 
 // Matches backend role_key values exactly
 export const ROLE_LABEL: Record<string, string> = {

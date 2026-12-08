@@ -51,14 +51,12 @@ export function canUpdateTransition(role?: Role): boolean {
 }
 
 // --- FRONTEND-ONLY SCOPED VIEWER ---
-// Backend me ssc_scope aane tak naam/email se lock kar rahe hain
-// Neeraj -> ITSSC, Lena -> TSSC, Ashutosh -> CSSC
 export function getScopedSSC(
   user?: { name: string; email: string; sscScope?: string | null } | null,
 ): "TSSC" | "CSSC" | "ITSSC" | null {
   if (!user) return null;
 
-  // 1. Agar Backend se sscScope aa raha hai toh wahi use karo
+ 
   if (
     user.sscScope === "TSSC" ||
     user.sscScope === "CSSC" ||
@@ -67,13 +65,6 @@ export function getScopedSSC(
     return user.sscScope;
   }
 
-  // 2. Nahi toh naam / email se pehchano
-  const email = (user.email || "").toLowerCase();
-  const name = (user.name || "").toLowerCase();
-
-  if (email.includes("neeraj") || name.includes("neeraj")) return "ITSSC";
-  if (email.includes("lena") || name.includes("lena")) return "TSSC";
-  if (email.includes("ashutosh") || name.includes("ashutosh")) return "CSSC";
   return null;
 }
 

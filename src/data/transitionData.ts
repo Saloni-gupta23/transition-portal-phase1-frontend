@@ -50,7 +50,7 @@ export const RESPONSIBLE_SSC_MEMBERS = [
   "Susanta Behra",
   "Abhishek Kumar",
   "Rupak Kumar",
-  "Gaurav Mishra",
+  "Gaurav Misra",
   "TBH",
 ] as const;
 
