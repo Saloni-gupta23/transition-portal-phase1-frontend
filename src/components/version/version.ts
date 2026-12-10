@@ -3,4 +3,4 @@
 // This is the single source of truth for the app version shown in the sidebar.
 
 export const APP_VERSION = "1.0.0";
-export const APP_NAME = "India SSC";
+export const APP_NAME = "SSC India";
