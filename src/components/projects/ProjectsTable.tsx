@@ -56,7 +56,7 @@ const PROJECT_FILTER_GETTERS: Record<
   vertical: (project) => pick(project, "vertical"),
   serviceArea: (project) => pick(project, "serviceArea", "service_area"),
   jobPosition: (project) => pick(project, "jobPosition", "job_position"),
-  responsibleSSC: (project) => pick(project, "responsibleSSC", "responsible_ssc"),
+  responsibleSSC: (project) => pick(project, "owner_name", "responsibleSSC", "responsible_ssc"),
   responsibleHQ: (project) => pick(project, "responsibleHQ", "responsible_hq"),
   requiredFTE: (project) => pick(project, "requiredFTE", "required_fte", "fte"),
   capacityType: (project) => pick(project, "capacityType", "capacity_type"),

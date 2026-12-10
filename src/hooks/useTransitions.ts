@@ -46,7 +46,10 @@ function flattenRow(t: any): any {
 
 function applyAliases(out: any) {
   const groups: string[][] = [
-    ["responsibleSSC", "responsible_ssc", "resp_ssc", "respSSC", "responsibleSsc", "respSsc", "resp_ssc_name", "responsible_ssc_name"],
+    // owner_name first: the backend resolves it to the assigned TSSC user's
+    // name, falling back to responsible_ssc_name. The detail page, On Hold and
+    // Cancelled lists show the same value.
+    ["owner_name", "responsibleSSC", "responsible_ssc", "resp_ssc", "respSSC", "responsibleSsc", "respSsc", "resp_ssc_name", "responsible_ssc_name"],
     ["responsibleHQ", "responsible_hq", "resp_hq", "respHQ", "responsibleHq", "respHq", "resp_hq_name", "responsible_hq_name"],
     ["requiredFTE", "required_fte", "fte", "no_of_fte", "fte_count", "fteCount", "requiredFte"],
     ["agreementDateToHireByHQ", "agreement_date_to_hire_by_hq", "agreementDateToHire", "agreement_date_to_hire", "agreementDate", "agreement_date"],

@@ -338,7 +338,6 @@ function UpdateTransitionPage() {
               onChange={(v) => set("requiredFTE", v)}
               options={["0.5", "1"]}
               placeholder="Select FTE"
-              allowOther
             />
             <FieldError message={errors.requiredFTE} />
           </div>

@@ -77,7 +77,7 @@ export function ProjectRow({ project, index, expandedIndex, activeStage, activeS
   const runningStatusOptions = getRunningStatusOptions([project.overallStatus]);
   const isCancelled = project.overallStatus === "Cancelled";
   const isOnHold = project.overallStatus === "Hold";
-  const responsibleSSC = pick(project, "responsibleSSC", "responsible_ssc", "resp_ssc", "respSSC", "responsibleSsc", "respSsc");
+  const responsibleSSC = pick(project, "owner_name", "responsibleSSC", "responsible_ssc", "resp_ssc", "respSSC", "responsibleSsc", "respSsc");
   const responsibleHQ = pick(project, "responsibleHQ", "responsible_hq", "resp_hq", "respHQ", "responsibleHq", "respHq");
   const requiredFTE = pick(project, "requiredFTE", "required_fte", "fte", "no_of_fte", "fte_count");
   const fteRelease = pick(project, "fteReleaseDate", "fte_release_date", "fteRelease", "fte_release");
