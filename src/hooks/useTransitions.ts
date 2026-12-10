@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { transitionService } from "@/services/transitionService";
+import { normalizeStage, type ApiDOIStage } from "@/services/doiService";
 
 function toCamel(s: string) {
   return s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
@@ -12,9 +13,15 @@ function flattenRow(t: any): any {
     if (Array.isArray(obj)) {
       for (const item of obj) {
         if (item && typeof item === "object") {
-          const k = item.key ?? item.name ?? item.field ?? item.parameter ?? item.label;
+          const k =
+            item.key ?? item.name ?? item.field ?? item.parameter ?? item.label;
           const v = item.value ?? item.val ?? item.data;
-          if (k !== undefined && v !== undefined && v !== null && String(v) !== "") {
+          if (
+            k !== undefined &&
+            v !== undefined &&
+            v !== null &&
+            String(v) !== ""
+          ) {
             out[String(k)] = v;
             out[toCamel(String(k))] = v;
           }
@@ -49,11 +56,50 @@ function applyAliases(out: any) {
     // owner_name first: the backend resolves it to the assigned TSSC user's
     // name, falling back to responsible_ssc_name. The detail page, On Hold and
     // Cancelled lists show the same value.
-    ["owner_name", "responsibleSSC", "responsible_ssc", "resp_ssc", "respSSC", "responsibleSsc", "respSsc", "resp_ssc_name", "responsible_ssc_name"],
-    ["responsibleHQ", "responsible_hq", "resp_hq", "respHQ", "responsibleHq", "respHq", "resp_hq_name", "responsible_hq_name"],
-    ["requiredFTE", "required_fte", "fte", "no_of_fte", "fte_count", "fteCount", "requiredFte"],
-    ["agreementDateToHireByHQ", "agreement_date_to_hire_by_hq", "agreementDateToHire", "agreement_date_to_hire", "agreementDate", "agreement_date"],
-    ["hiringInlineWithHQRequirement", "hiring_inline_with_hq_requirement", "hiringInline", "hiring_inline"],
+    [
+      "owner_name",
+      "responsibleSSC",
+      "responsible_ssc",
+      "resp_ssc",
+      "respSSC",
+      "responsibleSsc",
+      "respSsc",
+      "resp_ssc_name",
+      "responsible_ssc_name",
+    ],
+    [
+      "responsibleHQ",
+      "responsible_hq",
+      "resp_hq",
+      "respHQ",
+      "responsibleHq",
+      "respHq",
+      "resp_hq_name",
+      "responsible_hq_name",
+    ],
+    [
+      "requiredFTE",
+      "required_fte",
+      "fte",
+      "no_of_fte",
+      "fte_count",
+      "fteCount",
+      "requiredFte",
+    ],
+    [
+      "agreementDateToHireByHQ",
+      "agreement_date_to_hire_by_hq",
+      "agreementDateToHire",
+      "agreement_date_to_hire",
+      "agreementDate",
+      "agreement_date",
+    ],
+    [
+      "hiringInlineWithHQRequirement",
+      "hiring_inline_with_hq_requirement",
+      "hiringInline",
+      "hiring_inline",
+    ],
     ["fteReleaseDate", "fte_release_date", "fteRelease", "fte_release"],
     ["startDateAsPerRelease", "start_date_as_per_release", "startAsPerRelease"],
     ["fteJoiningDate", "fte_joining_date", "fteJoining", "fte_joining"],
@@ -61,7 +107,17 @@ function applyAliases(out: any) {
     ["serviceArea", "service_area", "serviceArea"],
     ["jobPosition", "job_position", "jobPosition"],
     ["capacityType", "capacity_type", "capacityType"],
-    ["goLivePlanned", "go_live_planned", "go_live_planned_date", "golive_planned", "goLiveDate", "go_live_date", "golive_date", "goLive", "go_live"],
+    [
+      "goLivePlanned",
+      "go_live_planned",
+      "go_live_planned_date",
+      "golive_planned",
+      "goLiveDate",
+      "go_live_date",
+      "golive_date",
+      "goLive",
+      "go_live",
+    ],
     ["plannedStart", "planned_start_date", "planned_start", "plannedStart"],
     ["unit", "unit"],
     ["vertical", "vertical"],
@@ -73,7 +129,10 @@ function applyAliases(out: any) {
     let found: any = undefined;
     for (const n of names) {
       const v = out[n];
-      if (v !== undefined && v !== null && String(v).trim() !== "") { found = v; break; }
+      if (v !== undefined && v !== null && String(v).trim() !== "") {
+        found = v;
+        break;
+      }
     }
     if (found !== undefined) for (const n of names) out[n] = found;
   }
@@ -97,16 +156,36 @@ export function useTransitions(args: any = {}) {
   const sort = args.sort;
 
   const [rows, setRows] = useState<any[]>([]);
-  const [pagination, setPagination] = useState({ page: 1, requestedPage: 1, total: 0, totalPages: 1 });
+  const [doiStages, setDoiStages] = useState<Record<number, ApiDOIStage[]>>({});
+  const [pagination, setPagination] = useState({
+    page: 1,
+    requestedPage: 1,
+    total: 0,
+    totalPages: 1,
+  });
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
-  const updateTransitionStatus = useCallback((id: number, newStatus: string, rag: any) => {
-    setRows((prev: any[]) => prev.map((t: any) => Number(t.id) === Number(id) ? { ...t, overall_status: newStatus, gantt_rag_status: rag } : t));
-  }, []);
+  const updateTransitionStatus = useCallback(
+    (id: number, newStatus: string, rag: any) => {
+      setRows((prev: any[]) =>
+        prev.map((t: any) =>
+          Number(t.id) === Number(id)
+            ? { ...t, overall_status: newStatus, gantt_rag_status: rag }
+            : t,
+        ),
+      );
+    },
+    [],
+  );
 
   const filters = useMemo(() => {
-    const f: Record<string, string | number> = { page, limit: pageSize, exclude_status: "Hold,Cancelled" };
+    const f: Record<string, string | number> = {
+      page,
+      limit: pageSize,
+      exclude_status: "Hold,Cancelled",
+      include: "doi",
+    };
     if (rawSsc && rawSsc !== "ALL") f.ssc_type = String(rawSsc);
     if (status && status !== "ALL") f.status = String(status);
     if (sort) f.sort = String(sort);
@@ -125,12 +204,32 @@ export function useTransitions(args: any = {}) {
       try {
         const res = await transitionService.getAll(filters);
         if (cancelled) return;
-        setRows(res.data.map((r: any) => applyAliases(flattenRow(r))));
-        setPagination({ page: res.pagination.page, requestedPage: page, total: res.pagination.total, totalPages: Math.max(1, res.pagination.totalPages) });
-      } catch (e) { console.log("LOAD ERROR:", e); }
-      finally { if (!cancelled) setLoading(false); }
+        // DOI stages are kept apart from the rows: flattenRow would copy their
+        // nested fields (start_date, results_text, ...) onto the transition.
+        const stagesById: Record<number, ApiDOIStage[]> = {};
+        setRows(
+          res.data.map(({ doi_stages, ...r }) => {
+            if (doi_stages) stagesById[r.id] = doi_stages.map(normalizeStage);
+            return applyAliases(flattenRow(r));
+          }),
+        );
+        setDoiStages(stagesById);
+        setPagination({
+          page: res.pagination.page,
+          requestedPage: page,
+          total: res.pagination.total,
+          totalPages: Math.max(1, res.pagination.totalPages),
+        });
+      } catch (e) {
+        console.log("LOAD ERROR:", e);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }, delay);
-    return () => { cancelled = true; clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [filters, reloadKey, q, page]);
 
   const projects = useMemo(
@@ -142,7 +241,11 @@ export function useTransitions(args: any = {}) {
         overallStatus: t.overall_status ?? t.overallStatus ?? "",
         serviceTitle: t.service_title ?? t.serviceTitle ?? "",
         plannedStart: t.planned_start_date ?? t.plannedStart ?? null,
-        goLivePlanned: t.goLivePlanned ?? t.go_live_planned ?? t.go_live_planned_date ?? null,
+        goLivePlanned:
+          t.goLivePlanned ??
+          t.go_live_planned ??
+          t.go_live_planned_date ??
+          null,
       })),
     [rows],
   );
@@ -150,11 +253,21 @@ export function useTransitions(args: any = {}) {
   const { total, totalPages } = pagination;
   const start = (pagination.page - 1) * pageSize;
   return {
-    transitions: rows, projects, total, totalPages,
+    transitions: rows,
+    projects,
+    total,
+    totalPages,
+    doiStages,
     /** Set when the server moved a page past the end back to its last page. */
-    clampedPage: pagination.page < pagination.requestedPage ? pagination.page : null,
-    from: total === 0 ? 0 : start + 1, to: Math.min(start + rows.length, total),
-    counts: null, loading, error: null, reload, updateTransitionStatus,
+    clampedPage:
+      pagination.page < pagination.requestedPage ? pagination.page : null,
+    from: total === 0 ? 0 : start + 1,
+    to: Math.min(start + rows.length, total),
+    counts: null,
+    loading,
+    error: null,
+    reload,
+    updateTransitionStatus,
   };
 }
 export default useTransitions;

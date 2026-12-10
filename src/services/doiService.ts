@@ -66,7 +66,7 @@ interface ApiResponse<T> {
  * `complete: 0`, which the API rejected with "complete (boolean) is required."
  * Normalising here means the rest of the app really does get booleans.
  */
-function normalizeStage(stage: ApiDOIStage): ApiDOIStage {
+export function normalizeStage(stage: ApiDOIStage): ApiDOIStage {
   return {
     ...stage,
     is_submitted: Boolean(stage.is_submitted),

@@ -163,6 +163,21 @@ export function useDoiStagesCache() {
     [applyCache],
   );
 
+  /**
+   * Adds stages that arrived with the transitions list. Cached entries win:
+   * they may hold an edit made after the list was requested.
+   */
+  const primeStages = useCallback(
+    (stagesById: Cache) => {
+      const missing = Object.entries(stagesById).filter(
+        ([id]) => !cacheRef.current[Number(id)],
+      );
+      if (!missing.length) return;
+      applyCache({ ...cacheRef.current, ...Object.fromEntries(missing) });
+    },
+    [applyCache],
+  );
+
   /** Single-id convenience wrapper. */
   const loadStages = useCallback(
     (transitionId: number) => loadStagesFor([transitionId]),
@@ -460,6 +475,7 @@ export function useDoiStagesCache() {
     doiRefresh,
     loadStages,
     loadStagesFor,
+    primeStages,
     refetch,
     isWorkPackageChecked,
     getWorkflowDates,

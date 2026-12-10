@@ -32,6 +32,19 @@ function orNull(v: string): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
+interface DateRange {
+  startDate: string;
+  endDate: string;
+}
+
+/** Blank and missing dates are the same thing. */
+function sameDates(a?: Partial<DateRange>, b?: Partial<DateRange>): boolean {
+  return (
+    (a?.startDate ?? "") === (b?.startDate ?? "") &&
+    (a?.endDate ?? "") === (b?.endDate ?? "")
+  );
+}
+
 export function useUpdateTransition(transitionId: string) {
   const nav = useNavigate();
 
@@ -49,6 +62,11 @@ export function useUpdateTransition(transitionId: string) {
   const initialBadgeColors = useRef<Record<string, RagValue>>({});
   // Completion state as loaded, so save only pushes workflows the user changed.
   const initialChecked = useRef<Record<string, Record<number, boolean>>>({});
+  // Dates as loaded, for the same reason.
+  const initialStageDates = useRef<Record<string, DateRange>>({});
+  const initialWorkflowDates = useRef<
+    Record<string, Record<number, DateRange>>
+  >({});
 
   useEffect(() => {
     if (!transitionId) return;
@@ -71,6 +89,8 @@ export function useUpdateTransition(transitionId: string) {
         const doiPlan: DOIPlan = {};
         initialBadgeColors.current = {};
         initialChecked.current = {};
+        initialStageDates.current = {};
+        initialWorkflowDates.current = {};
         for (const stage of doiStages) {
           const checked: Record<number, boolean> = {};
           const workflowDates: Record<
@@ -89,6 +109,11 @@ export function useUpdateTransition(transitionId: string) {
           const badgeColor = (stage.badge_color as RagValue) ?? null;
           initialBadgeColors.current[stage.stage_key] = badgeColor;
           initialChecked.current[stage.stage_key] = { ...checked };
+          initialStageDates.current[stage.stage_key] = {
+            startDate: fmtDate(stage.start_date),
+            endDate: fmtDate(stage.end_date),
+          };
+          initialWorkflowDates.current[stage.stage_key] = { ...workflowDates };
 
           doiPlan[stage.stage_key] = {
             startDate: fmtDate(stage.start_date),
@@ -192,18 +217,27 @@ export function useUpdateTransition(transitionId: string) {
 
       // Update DOI stages + workflows
       for (const [stageKey, stageDates] of Object.entries(form.doiPlan)) {
-        // Sent unconditionally. Guarding on "at least one date is set" meant
-        // clearing both dates on a stage was a no-op — the request that would
-        // have cleared them was the one request never made.
-        await doiService.updateStage(Number(transitionId), stageKey, {
-          start_date: orNull(stageDates.startDate ?? ""),
-          end_date: orNull(stageDates.endDate ?? ""),
-        });
+        // Only dates that differ from what was loaded are sent. Clearing a date
+        // counts as a change, so it still reaches the server. A stage the
+        // server didn't return is always sent, which creates it.
+        const loadedStage = initialStageDates.current[stageKey];
+        if (!loadedStage || !sameDates(stageDates, loadedStage)) {
+          await doiService.updateStage(Number(transitionId), stageKey, {
+            start_date: orNull(stageDates.startDate ?? ""),
+            end_date: orNull(stageDates.endDate ?? ""),
+          });
+          initialStageDates.current[stageKey] = {
+            startDate: stageDates.startDate ?? "",
+            endDate: stageDates.endDate ?? "",
+          };
+        }
         if (stageDates.workflowDates) {
+          const loaded = (initialWorkflowDates.current[stageKey] ??= {});
           for (const [seqStr, dates] of Object.entries(
             stageDates.workflowDates,
           )) {
             const seq = Number(seqStr);
+            if (sameDates(dates, loaded[seq])) continue;
             await doiService.updateWorkflowDates(
               Number(transitionId),
               stageKey,
@@ -211,6 +245,7 @@ export function useUpdateTransition(transitionId: string) {
               dates.startDate || null,
               dates.endDate || null,
             );
+            loaded[seq] = { ...dates };
           }
         }
         if (stageDates.checked) {

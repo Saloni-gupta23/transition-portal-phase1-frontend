@@ -120,6 +120,7 @@ function ProjectsPage() {
     total,
     totalPages: hookTotalPages,
     clampedPage,
+    doiStages,
     from,
     to,
   } = useTransitions({
@@ -169,6 +170,7 @@ function ProjectsPage() {
     doiStagesCache,
     doiRefresh,
     loadStagesFor,
+    primeStages,
     isWorkPackageChecked,
     getWorkflowDates,
     getWorkflowTickColor,
@@ -188,9 +190,12 @@ function ProjectsPage() {
     setTransitionRagMap(map);
   }, [transitions]);
 
+  // The list response carries the DOI stages of its rows. loadStagesFor then
+  // only fetches rows that came without them (a backend without include=doi).
   useEffect(() => {
+    primeStages(doiStages);
     loadStagesFor(transitions.map((t) => t.id));
-  }, [transitions, loadStagesFor]);
+  }, [transitions, doiStages, primeStages, loadStagesFor]);
 
   const expandedIndex = DOI_COLUMNS.findIndex((s) => s.key === expandedStage);
   const activeStage = expandedStage

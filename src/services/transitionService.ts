@@ -1,5 +1,6 @@
 // services/transitionService.ts
 import { api, saveFile } from "./api";
+import type { ApiDOIStage } from "./doiService";
 
 export type RagValue = "green" | "amber" | "red" | null;
 export type YesNoTbd = "Yes" | "No" | "TBD" | "";
@@ -51,6 +52,8 @@ export interface ApiTransition {
   owner_name: string | null;
   support_name?: string | null;
   gantt_rag_status: RagValue;
+  /** Only in list responses requested with `include: "doi"`. */
+  doi_stages?: ApiDOIStage[];
   is_active: number;
   created_at: string;
   updated_at: string;
